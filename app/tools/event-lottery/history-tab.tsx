@@ -1,9 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { disqualifyWinner, formatLotteryTimestamp, winnersToCsv, type LotteryEventState } from "@/lib/event-lottery";
-import { downloadBlob } from "@/lib/download";
-import { type Notice } from "./console-shared";
+import { disqualifyWinner, formatLotteryTimestamp, winnersToRows, type LotteryEventState } from "@/lib/event-lottery";
+import { downloadXlsx, type Notice } from "./console-shared";
 import type { EventLotterySyncMessage } from "./sync";
 import { useArmedConfirm } from "./use-armed-confirm";
 
@@ -34,7 +33,10 @@ export function HistoryTab({ active, state, commit, showNotice }: HistoryTabProp
   }
 
   function handleExportWinnersCsv() {
-    downloadBlob(new Blob([winnersToCsv(state)], { type: "text/csv;charset=utf-8" }), `歷史中獎名單_${Date.now()}.csv`);
+    downloadXlsx(winnersToRows(state), `歷史中獎名單_${Date.now()}.xlsx`, {
+      sheetName: "歷史中獎名單",
+      columns: [{ width: 20 }, { width: 22 }, { width: 14 }, { width: 12 }, { width: 14, text: true }, { width: 12 }],
+    });
   }
 
   if (!active) return null;
@@ -44,7 +46,7 @@ export function HistoryTab({ active, state, commit, showNotice }: HistoryTabProp
       <div className="panel-header"><h2>歷史中獎紀錄</h2><span className="panel-meta">共 {state.winners.length} 筆</span></div>
       <div className="event-lottery-quick-actions">
         <button className="button button-small button-secondary" type="button" onClick={() => setShowDisqualify((current) => !current)}>顯示/關閉 取消重抽按鈕</button>
-        <button className="button button-small button-secondary" type="button" onClick={handleExportWinnersCsv} disabled={state.winners.length === 0}>匯出 Excel (CSV)</button>
+        <button className="button button-small button-secondary" type="button" onClick={handleExportWinnersCsv} disabled={state.winners.length === 0}>匯出 Excel (.xlsx)</button>
       </div>
       {sortedWinners.length === 0
         ? <p className="result-empty"><strong>還沒有得獎紀錄</strong>到「抽獎控制」開始第一輪抽選。</p>

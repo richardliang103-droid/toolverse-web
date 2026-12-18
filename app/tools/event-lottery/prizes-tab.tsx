@@ -13,7 +13,7 @@ import {
   type LotteryEventState,
 } from "@/lib/event-lottery";
 import { encodingLabel, type DetectedTextEncoding, type TextEncodingPreference } from "@/lib/text-encoding";
-import { downloadCsvTemplate, PRIZE_CSV_TEMPLATE, readCsvText, resizeImageToDataUrl, type Notice } from "./console-shared";
+import { downloadXlsx, PRIZE_TEMPLATE_COLUMNS, PRIZE_TEMPLATE_ROWS, readTableFile, resizeImageToDataUrl, type Notice } from "./console-shared";
 import { useArmedConfirm } from "./use-armed-confirm";
 
 type PrizesTabProps = {
@@ -168,16 +168,16 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
 
   async function handlePrizeCsvFile(file: File) {
     try {
-      const decoded = await readCsvText(file, prizeCsvEncoding);
+      const decoded = await readTableFile(file, prizeCsvEncoding);
       setPrizeCsvDetectedEncoding(decoded.encoding);
       applyPrizeCsv(decoded.text);
     } catch {
-      showNotice("讀取 CSV 檔案失敗", "error");
+      showNotice("讀取獎項檔案失敗，請確認是 CSV 或 .xlsx 檔", "error");
     }
   }
 
   async function uploadPrizeCsv() {
-    if (!prizeCsvFile) { showNotice("請先選擇獎項 CSV 檔案", "error"); return; }
+    if (!prizeCsvFile) { showNotice("請先選擇獎項 CSV 或 Excel 檔案", "error"); return; }
     await handlePrizeCsvFile(prizeCsvFile);
     setPrizeCsvFile(null);
     if (prizeCsvFileInputRef.current) prizeCsvFileInputRef.current.value = "";
@@ -218,7 +218,7 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
 
       <div className="event-lottery-subsection">
         <h3>批次匯入:</h3>
-        <p className="lottery-panel-note">欄位：抽獎順序,獎項,數量；自動辨識 UTF-8／Big5／Windows-1252 編碼。CSV 會套用下方勾選的對象名單。{prizeCsvDetectedEncoding && <span>本次讀取：{encodingLabel(prizeCsvDetectedEncoding)}</span>}</p>
+        <p className="lottery-panel-note">欄位：抽獎順序,獎項,數量。可上傳 CSV 或 .xlsx 範本檔；CSV 會自動辨識 UTF-8／Big5／Windows-1252 編碼。匯入的獎項會套用下方勾選的對象名單。{prizeCsvDetectedEncoding && <span>本次讀取：{encodingLabel(prizeCsvDetectedEncoding)}</span>}</p>
         <div className="event-lottery-inline-form">
           <select className="key-input" value={prizeCsvEncoding} onChange={(event) => setPrizeCsvEncoding(event.target.value as TextEncodingPreference)} aria-label="獎項 CSV 編碼">
             <option value="auto">自動偵測</option>
@@ -226,12 +226,12 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
             <option value="big5">Big5／ANSI 繁中</option>
             <option value="windows-1252">Windows-1252／ANSI 西文</option>
           </select>
-          <button className="button button-small button-secondary" type="button" onClick={() => prizeCsvFileInputRef.current?.click()}>選擇獎項 CSV</button>
-          <input ref={prizeCsvFileInputRef} className="file-input" type="file" accept="text/csv,.csv" aria-label="選擇獎項 CSV 檔案" onChange={(event) => setPrizeCsvFile(event.target.files?.[0] ?? null)} />
+          <button className="button button-small button-secondary" type="button" onClick={() => prizeCsvFileInputRef.current?.click()}>選擇獎項 CSV／Excel</button>
+          <input ref={prizeCsvFileInputRef} className="file-input" type="file" accept="text/csv,.csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="選擇獎項 CSV 或 Excel 檔案" onChange={(event) => setPrizeCsvFile(event.target.files?.[0] ?? null)} />
           <span className="panel-meta" title={prizeCsvFile?.name}>{prizeCsvFile?.name ?? "尚未選擇檔案"}</span>
-          <span className="event-lottery-upload-label">上傳獎項清單CSV:</span>
-          <button id="prize-csv-upload-button" className="button button-small button-blue" type="button" onClick={() => void uploadPrizeCsv()} disabled={!prizeCsvFile}>上傳獎項 CSV</button>
-          <button className="button button-small button-secondary" type="button" onClick={() => downloadCsvTemplate(PRIZE_CSV_TEMPLATE, "獎品項目清單範例.csv")}>📥 下載獎品項目清單範例</button>
+          <span className="event-lottery-upload-label">上傳獎項清單CSV／Excel:</span>
+          <button id="prize-csv-upload-button" className="button button-small button-blue" type="button" onClick={() => void uploadPrizeCsv()} disabled={!prizeCsvFile}>上傳獎項清單</button>
+          <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PRIZE_TEMPLATE_ROWS, "獎品項目清單範例.xlsx", { sheetName: "獎項清單", columns: PRIZE_TEMPLATE_COLUMNS })}>📥 下載獎品項目清單範例 (Excel)</button>
         </div>
         <fieldset className="event-lottery-roster-checks">
           <legend>CSV 匯入對象名單</legend>

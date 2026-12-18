@@ -9,7 +9,6 @@ import {
   createEmptyEventState,
   createParticipant,
   createRoster,
-  csvRowsToDownloadText,
   eventBackupFileName,
   exportEventBackup,
   findDuplicateEmployeeId,
@@ -33,7 +32,7 @@ import {
 import { downloadBlob } from "@/lib/download";
 import { encodingLabel, type DetectedTextEncoding, type TextEncodingPreference } from "@/lib/text-encoding";
 import { clearStageAction, prepareStage, previewPrizeWinnersAction, startDraw } from "./actions";
-import { downloadCsvTemplate, PARTICIPANT_CSV_TEMPLATE, readCsvText, type Notice } from "./console-shared";
+import { downloadXlsx, PARTICIPANT_TEMPLATE_COLUMNS, PARTICIPANT_TEMPLATE_ROWS, readTableFile, type Notice } from "./console-shared";
 import { DrawTab } from "./draw-tab";
 import { HistoryTab } from "./history-tab";
 import { PrizesTab } from "./prizes-tab";
@@ -345,16 +344,16 @@ export function EventLotteryConsole() {
 
   async function handleCsvFile(file: File, rosterId = effectiveCsvRosterId, preference: TextEncodingPreference = participantCsvEncoding) {
     try {
-      const decoded = await readCsvText(file, preference);
+      const decoded = await readTableFile(file, preference);
       setParticipantCsvDetectedEncoding(decoded.encoding);
       applyParticipantCsv(decoded.text, rosterId);
     } catch {
-      showNotice("讀取 CSV 檔案失敗", "error");
+      showNotice("讀取名單檔案失敗，請確認是 CSV 或 .xlsx 檔", "error");
     }
   }
 
   async function uploadParticipantCsv() {
-    if (!participantCsvFile) { showNotice("請先選擇 CSV 檔案", "error"); return; }
+    if (!participantCsvFile) { showNotice("請先選擇 CSV 或 Excel 檔案", "error"); return; }
     await handleCsvFile(participantCsvFile);
     setParticipantCsvFile(null);
     if (csvFileInputRef.current) csvFileInputRef.current.value = "";
@@ -510,7 +509,10 @@ export function EventLotteryConsole() {
       participant.employeeId,
       rosterById.get(participant.rosterId)?.name ?? "",
     ])];
-    downloadBlob(new Blob([csvRowsToDownloadText(rows)], { type: "text/csv;charset=utf-8" }), `尚可抽人員名單-${Date.now()}.csv`);
+    downloadXlsx(rows, `尚可抽人員名單-${Date.now()}.xlsx`, {
+      sheetName: "尚可抽人員名單",
+      columns: [{ width: 16 }, { width: 14 }, { width: 14, text: true }, { width: 16 }],
+    });
   }
 
   /** 名單群組卡片只留名稱、人數與清空／刪除——CSV 上傳與手動新增人員統一在下面
@@ -538,7 +540,7 @@ export function EventLotteryConsole() {
             );
           })}
         </div>}
-        <button className="button button-small button-secondary" type="button" onClick={() => downloadCsvTemplate(PARTICIPANT_CSV_TEMPLATE, "人員名單範例.csv")}>📥 下載人員名單範例</button>
+        <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
       </div>
     );
   }
@@ -651,8 +653,8 @@ export function EventLotteryConsole() {
           </div>
 
           <div className="event-lottery-subsection">
-            <h3>CSV 匯入</h3>
-            <p className="lottery-panel-note">欄位：部門,姓名,員工編號（可含標題列，也支援自訂欄位順序）。自動辨識 UTF-8／Big5／Windows-1252 編碼。重複員工編號會先確認；同一名單會更新，跨名單則依確認結果新增。{participantCsvDetectedEncoding && <span>本次讀取：{encodingLabel(participantCsvDetectedEncoding)}</span>}</p>
+            <h3>CSV／Excel 匯入</h3>
+            <p className="lottery-panel-note">欄位：部門,姓名,員工編號（可含標題列，也支援自訂欄位順序）。可上傳 CSV 或 .xlsx 範本檔；CSV 會自動辨識 UTF-8／Big5／Windows-1252 編碼。重複員工編號會先確認；同一名單會更新，跨名單則依確認結果新增。{participantCsvDetectedEncoding && <span>本次讀取：{encodingLabel(participantCsvDetectedEncoding)}</span>}</p>
             <div className="event-lottery-inline-form">
               <select className="key-input" value={effectiveCsvRosterId} onChange={(event) => setCsvRosterId(event.target.value)} aria-label="CSV 匯入到哪個名單群組">
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
@@ -663,11 +665,11 @@ export function EventLotteryConsole() {
                 <option value="big5">Big5／ANSI 繁中</option>
                 <option value="windows-1252">Windows-1252／ANSI 西文</option>
               </select>
-              <button className="button button-small button-secondary" type="button" onClick={() => csvFileInputRef.current?.click()} disabled={state.rosters.length === 0}>選擇 CSV 檔案</button>
-              <input ref={csvFileInputRef} className="file-input" type="file" accept="text/csv,.csv" aria-label="選擇參加者 CSV 檔案" onChange={(event) => setParticipantCsvFile(event.target.files?.[0] ?? null)} />
+              <button className="button button-small button-secondary" type="button" onClick={() => csvFileInputRef.current?.click()} disabled={state.rosters.length === 0}>選擇 CSV／Excel 檔案</button>
+              <input ref={csvFileInputRef} className="file-input" type="file" accept="text/csv,.csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="選擇參加者 CSV 或 Excel 檔案" onChange={(event) => setParticipantCsvFile(event.target.files?.[0] ?? null)} />
               <span className="panel-meta" title={participantCsvFile?.name}>{participantCsvFile?.name ?? "尚未選擇檔案"}</span>
               <button className="button button-small button-blue" type="button" onClick={() => void uploadParticipantCsv()} disabled={!participantCsvFile || state.rosters.length === 0}>上傳</button>
-              <button className="button button-small button-secondary" type="button" onClick={() => downloadCsvTemplate(PARTICIPANT_CSV_TEMPLATE, "人員名單範例.csv")}>📥 下載人員名單範例</button>
+              <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
             </div>
             <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n部門,姓名,員工編號\n業務部,小明,E001"} value={csvText} onChange={(event) => setCsvText(event.target.value)} />
             <button className="button button-small button-secondary" type="button" onClick={() => applyParticipantCsv(csvText)} disabled={!csvText.trim() || state.rosters.length === 0}>匯入貼上的內容</button>
@@ -752,7 +754,7 @@ export function EventLotteryConsole() {
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
               </select>
               <input className="key-input" type="search" placeholder="搜尋姓名或員工編號…" value={remainingSearch} onChange={(event) => setRemainingSearch(event.target.value)} />
-              <button className="button button-small button-secondary" type="button" onClick={handleExportRemainingCsv}>匯出 CSV</button>
+              <button className="button button-small button-secondary" type="button" onClick={handleExportRemainingCsv}>匯出 Excel (.xlsx)</button>
             </div>
             <p className="panel-meta">顯示 {remainingParticipants.length} 人</p>
             <div className="csv-table-scroll">
@@ -828,8 +830,8 @@ export function EventLotteryConsole() {
               <button className="button button-small button-secondary" type="button" onClick={() => setShowHelp(false)} aria-label="關閉操作說明">×</button>
             </div>
             <h3>一、事前準備 (資料匯入)</h3>
-            <p>1. <strong>匯入人員名單</strong>：切到「名單與參加者」分頁上傳 CSV 檔（預設提供 A/B/C 三組名單）。編碼會自動辨識 UTF-8／Big5／Windows-1252，也可以手動指定，<strong>避免產生亂碼</strong>。</p>
-            <p>2. <strong>設定獎項與圖片</strong>：切到「獎項管理」分頁手動新增獎項，或批次匯入 CSV 檔。您可以直接在獎項表格中點選名稱進行<strong>快速修改</strong>，也可以從資料夾將圖片直接<strong>拖曳</strong>進入表格的「圖片(可拖曳)」欄位。</p>
+            <p>1. <strong>匯入人員名單</strong>：切到「名單與參加者」分頁上傳名單（預設提供 A/B/C 三組名單）。建議直接下載 <strong>Excel 範例檔（.xlsx）</strong>，填好後原檔上傳即可，不會有 Excel 亂碼或欄位合併的問題；也可上傳 CSV，編碼會自動辨識 UTF-8／Big5／Windows-1252，也可以手動指定。</p>
+            <p>2. <strong>設定獎項與圖片</strong>：切到「獎項管理」分頁手動新增獎項，或批次匯入 CSV／Excel 檔。您可以直接在獎項表格中點選名稱進行<strong>快速修改</strong>，也可以從資料夾將圖片直接<strong>拖曳</strong>進入表格的「圖片(可拖曳)」欄位。</p>
             <p>3. <strong>獎項排序</strong>：在獎項清單中，按住獎項左側的「☰」符號上下拖曳，即可調整抽獎順序；系統會自動存檔，也可以在新增時指定接在第幾項後。</p>
             <h3>二、抽獎設定與同步</h3>
             <p>1. <strong>選擇抽獎模式</strong>：在上方控制列選擇「逐次抽出」（動畫一張一張翻出）或「一次抽出」（依據設定的<strong>抽獎動畫時間</strong>滾動後一次全開）。有音效需求也可在此開啟。</p>
