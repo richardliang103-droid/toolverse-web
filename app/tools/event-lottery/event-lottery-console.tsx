@@ -22,6 +22,7 @@ import {
   parseParticipantsCsv,
   pendingRevealCompleteAt,
   remainingSlots,
+  resolveStageShortcut,
   resetEventDraws,
   stagePreviewCompleteAt,
   totalParticipantCount,
@@ -99,6 +100,28 @@ export function EventLotteryConsole() {
     }
     setState(loadEventState());
   });
+
+  // ---- 簡報筆／鍵盤快捷鍵：焦點在控制台分頁時轉送給舞台 ----
+  // 活動現場通常用簡報筆（PageDown／→）在舞台頁推進；但需要重抽、準備舞台或
+  // 同步顯示時會切到控制台，若之後忘了點回舞台分頁，簡報筆按鍵就只會送到控制台，
+  // 舞台看起來「卡住」。這裡把同樣的按鍵轉給舞台分頁執行同一套 handleAdvance／
+  // handleBack（舞台仍是唯一執行抽選的地方，控制台不自己算）。輸入框、選單、
+  // 可編輯區或對話框開著時不攔截，避免打字／操作被搶走。
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && (target.isContentEditable || target.closest("input, textarea, select, [contenteditable]"))) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const shortcut = resolveStageShortcut(event.key);
+      if (!shortcut) return;
+      event.preventDefault();
+      post({ type: shortcut === "advance" ? "STAGE_ADVANCE" : "STAGE_BACK" });
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [post]);
 
   useEffect(() => {
     // 還原活動狀態需要一次性的 client hydration。
@@ -836,7 +859,7 @@ export function EventLotteryConsole() {
             <h3>二、抽獎設定與同步</h3>
             <p>1. <strong>選擇抽獎模式</strong>：在上方控制列選擇「逐次抽出」（動畫一張一張翻出）或「一次抽出」（依據設定的<strong>抽獎動畫時間</strong>滾動後一次全開）。有音效需求也可在此開啟。</p>
             <p>2. <strong>準備畫面</strong>：確認控制視窗有選到前台的視窗，會看到最上方前台大標題在閃爍，代表已可進行抽獎，系統即會按照匯入獎項名單順序抽出。若有要臨時改抽後續某個獎項，可在「抽獎控制」選擇獎項並點擊<strong>同步顯示於前台</strong>；若前台螢幕有開啟，此時會切換至該獎項的「即將抽出」預備畫面，上方的黃底提示也會即時更新目前的預定進度。</p>
-            <p>3. <strong>前台快捷操控</strong>：可以直接在擁有前台大螢幕的電腦上按下<strong>空白鍵 / PageDown / 鍵盤方向鍵右鍵</strong>來觸發開獎（也支援 Enter、畫面下方的<strong>開始抽獎按鈕</strong>、投影筆與手機遙控）。前台畫面不會因為點擊背景其他地方而誤觸，只有按鈕、鍵盤、投影筆與手機遙控才會觸發下一步。前台支援<strong>智慧順序記憶</strong>，即使中途從後台跳著開獎，也會自動找到下一個尚未開出的獎項。</p>
+            <p>3. <strong>前台快捷操控</strong>：可以直接在擁有前台大螢幕的電腦上按下<strong>空白鍵 / PageDown / 鍵盤方向鍵右鍵</strong>來觸發開獎（也支援 Enter、畫面下方的<strong>開始抽獎按鈕</strong>、投影筆與手機遙控）。前台畫面不會因為點擊背景其他地方而誤觸，只有按鈕、鍵盤、投影筆與手機遙控才會觸發下一步。前台支援<strong>智慧順序記憶</strong>，即使中途從後台跳著開獎，也會自動找到下一個尚未開出的獎項。若在後台操作完（例如剛按完取消重抽）忘了點回舞台分頁，簡報筆按鍵送到控制台分頁時會<strong>自動轉送給舞台執行</strong>；但游標停在輸入框或開著編輯視窗時不轉送，請先點一下頁面空白處或回到舞台。</p>
             <h3>三、突發狀況與歷史紀錄</h3>
             <p>1. <strong>取消重抽</strong>：若有人不在現場或要捐出來重抽，請在「歷史中獎紀錄」點選<strong>顯示/關閉 取消重抽按鈕</strong>後，點擊該名旁邊的<strong>取消重抽</strong>。前台會顯示「感謝無私奉獻」3 秒，保留取消重抽的歷史紀錄並歸還一個獎項名額，隨後自動切換至重抽 1 人的畫面！</p>
             <p>2. <strong>重新顯示名單</strong>：若不小心切到了其他畫面，可隨時在「獎項管理」分頁的獎項表格點擊<strong>👁️</strong>（顯示名單）按鈕，前台將立即調閱並切回該獎項的歷史中獎名單。</p>

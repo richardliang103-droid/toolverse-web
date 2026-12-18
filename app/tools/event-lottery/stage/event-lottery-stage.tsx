@@ -3,7 +3,7 @@
 import confetti from "canvas-confetti";
 import gsap from "gsap";
 import { useEffect, useRef, useState } from "react";
-import { candidatePool, createEmptyEventState, findNextDrawablePrize, pendingRevealCompleteAt, remainingSlots, resolveStageAdvance, resolveStageDisplay, stagePreviewCompleteAt, visibleWinnerCount, type LotteryEventState, type PendingReveal } from "@/lib/event-lottery";
+import { candidatePool, createEmptyEventState, findNextDrawablePrize, pendingRevealCompleteAt, remainingSlots, resolveStageAdvance, resolveStageDisplay, resolveStageShortcut, stagePreviewCompleteAt, visibleWinnerCount, type LotteryEventState, type PendingReveal } from "@/lib/event-lottery";
 import {
   buildHostStatus,
   commitAcceptedCommand,
@@ -145,6 +145,19 @@ export function EventLotteryStage() {
       if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
       setTransientError(message.message);
       errorTimerRef.current = setTimeout(() => setTransientError(""), 4000);
+      return;
+    }
+    // 控制台分頁聚焦時（例如剛在後台按完重抽／準備舞台，忘記點回前台），
+    // 簡報筆按鍵會送到控制台；控制台只轉送這個訊號，真正執行仍在舞台這裡，
+    // 跟舞台自己收到鍵盤按鍵走同一個 handleAdvance／handleBack。
+    if (message.type === "STAGE_ADVANCE") {
+      setTransientError("");
+      void handleAdvance();
+      return;
+    }
+    if (message.type === "STAGE_BACK") {
+      setTransientError("");
+      void handleBack();
       return;
     }
     setTransientError("");
@@ -554,10 +567,11 @@ export function EventLotteryStage() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.repeat) return;
-      if (event.key === " " || event.key === "Enter" || event.key === "ArrowRight" || event.key === "PageDown") {
+      const shortcut = resolveStageShortcut(event.key);
+      if (shortcut === "advance") {
         event.preventDefault();
         handleAdvance();
-      } else if (event.key === "ArrowLeft" || event.key === "PageUp" || event.key === "Escape" || event.key === "Backspace") {
+      } else if (shortcut === "back") {
         event.preventDefault();
         handleBack();
       } else if (event.key.toLowerCase() === "f") {

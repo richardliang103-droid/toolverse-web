@@ -67,3 +67,23 @@ test("event lottery keeps tab state mounted and guards draw operations at the co
   assert.match(stageSource, /state\.stagePreview\?\.revealAt/);
   assert.match(stageSource, /const completeAt = pending \? pendingRevealCompleteAt\(pending\) : noticeUntil \|\| previewCompleteAt;/);
 });
+
+test("控制台聚焦時簡報筆按鍵轉送舞台執行（後台操作後不必先點回前台）", async () => {
+  const [consoleSource, stageSource, syncSource, lotterySource] = await Promise.all([
+    source("app/tools/event-lottery/event-lottery-console.tsx"),
+    source("app/tools/event-lottery/stage/event-lottery-stage.tsx"),
+    source("app/tools/event-lottery/sync.ts"),
+    source("lib/event-lottery.ts"),
+  ]);
+  assert.match(lotterySource, /export function resolveStageShortcut\(key: string\): "advance" \| "back" \| null/);
+  assert.match(syncSource, /\| \{ type: "STAGE_ADVANCE" \}\s*\n\s*\| \{ type: "STAGE_BACK" \};/);
+  // 控制台只發訊號、不自己抽；輸入框／對話框開著時不攔截
+  assert.match(consoleSource, /resolveStageShortcut\(event\.key\)/);
+  assert.match(consoleSource, /post\(\{ type: shortcut === "advance" \? "STAGE_ADVANCE" : "STAGE_BACK" \}\)/);
+  assert.match(consoleSource, /target\.closest\("input, textarea, select, \[contenteditable\]"\)/);
+  assert.match(consoleSource, /document\.querySelector\('\[role="dialog"\]'\)/);
+  // 舞台收到轉送訊息後走跟鍵盤相同的 handleAdvance／handleBack
+  assert.match(stageSource, /if \(message\.type === "STAGE_ADVANCE"\) \{[\s\S]{0,120}handleAdvance\(\);/);
+  assert.match(stageSource, /if \(message\.type === "STAGE_BACK"\) \{[\s\S]{0,120}handleBack\(\);/);
+  assert.match(stageSource, /const shortcut = resolveStageShortcut\(event\.key\);/);
+});

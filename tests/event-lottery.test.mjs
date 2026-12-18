@@ -32,6 +32,7 @@ import {
   resetEventDraws,
   resolveStageAdvance,
   resolveStageDisplay,
+  resolveStageShortcut,
   sanitizeEventState,
   sequentialStepMs,
   stagePreviewCompleteAt,
@@ -855,4 +856,10 @@ test("eventBackupFileName：檔名清掉不安全字元", () => {
   const name = eventBackupFileName(state, date);
   assert.doesNotMatch(name, /[\\/:*?"<>|]/);
   assert.equal(name, `Lottery_Backup_${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}.json`);
+});
+
+test("resolveStageShortcut：簡報筆／鍵盤按鍵對應（舞台與控制台共用同一張表）", () => {
+  for (const key of [" ", "Enter", "ArrowRight", "PageDown"]) assert.equal(resolveStageShortcut(key), "advance");
+  for (const key of ["ArrowLeft", "PageUp", "Escape", "Backspace"]) assert.equal(resolveStageShortcut(key), "back");
+  for (const key of ["a", "Tab", "Shift", "F", "1"]) assert.equal(resolveStageShortcut(key), null);
 });

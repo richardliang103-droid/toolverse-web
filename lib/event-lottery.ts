@@ -870,6 +870,17 @@ export function findNextDrawablePrize(state: LotteryEventState): EventPrize | nu
 }
 
 /**
+ * 舞台鍵盤捷徑（簡報筆多半送出 PageDown／PageUp 或方向鍵）的唯一對照表：
+ * 「下一步」＝空白鍵、Enter、→、PageDown；「上一步（清除）」＝←、PageUp、Esc、Backspace。
+ * 舞台分頁與控制台分頁共用這份，兩邊才不會各自記一組鍵、改一邊漏一邊。
+ */
+export function resolveStageShortcut(key: string): "advance" | "back" | null {
+  if (key === " " || key === "Enter" || key === "ArrowRight" || key === "PageDown") return "advance";
+  if (key === "ArrowLeft" || key === "PageUp" || key === "Escape" || key === "Backspace") return "back";
+  return null;
+}
+
+/**
  * 舞台可以用簡報筆／鍵盤／固定按鈕／手機遙控控制「下一步」，不需要回到控制台
  * 操作。這個函式純粹依目前狀態決定下一步該做什麼，方便在舞台與（如果同時開
  * 著）控制台共用同一套判斷，也方便單獨測試：
