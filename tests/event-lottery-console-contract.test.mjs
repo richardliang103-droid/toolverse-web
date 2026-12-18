@@ -87,3 +87,18 @@ test("控制台聚焦時簡報筆按鍵轉送舞台執行（後台操作後不�
   assert.match(stageSource, /if \(message\.type === "STAGE_BACK"\) \{[\s\S]{0,120}handleBack\(\);/);
   assert.match(stageSource, /const shortcut = resolveStageShortcut\(event\.key\);/);
 });
+
+test("舞台揭曉動畫與全螢幕背景：一次抽出不再搶先彈出最後一位、逐個抽出不再延遲、背景維持 cover 不拼貼", async () => {
+  const [stageSource, stylesSource] = await Promise.all([
+    source("app/tools/event-lottery/stage/event-lottery-stage.tsx"),
+    source("app/tools/event-lottery/event-lottery.css"),
+  ]);
+  // 一次抽出：只留 CSS animation，index 延遲只在整批同時掛載（同時抽出／歷史預覽）時套用
+  assert.doesNotMatch(stageSource, /gsap/);
+  assert.ok(stageSource.includes("const staggerRevealCards = display.phase === \"preview\""));
+  assert.ok(stageSource.includes("display.pendingReveal.revealMode === \"simultaneous\""));
+  assert.ok(stageSource.includes("style={staggerRevealCards ? { animationDelay: `${Math.min(index * 0.08, 3)}s` } : undefined}"));
+  // 全螢幕只能用 background-color；寫 background  shorthand 會把 background-size 重設 auto、repeat 變 repeat → 背景圖被切格重複
+  assert.ok(stylesSource.includes(".event-lottery-stage:fullscreen { background-color: #05070d; }"));
+  assert.ok(stylesSource.includes(".event-lottery-stage-has-image { background-size: cover; background-position: center; background-repeat: no-repeat; }"));
+});

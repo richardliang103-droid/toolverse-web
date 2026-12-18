@@ -187,8 +187,8 @@
 }
 .event-lottery-stage button { cursor: pointer; }
 .event-lottery-stage button:disabled { cursor: default; }
-.event-lottery-stage:fullscreen { background: #05070d; }
-.event-lottery-stage-has-image { background-size: cover; background-position: center; }
+.event-lottery-stage:fullscreen { background-color: #05070d; }
+.event-lottery-stage-has-image { background-size: cover; background-position: center; background-repeat: no-repeat; }
 .event-lottery-stage-has-image .event-lottery-stage-scrim { background: rgba(15,23,42,.6); }
 .event-lottery-stage-scrim { position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(15,23,42,.4) 0%, rgba(15,23,42,1) 100%); pointer-events: none; }
 .event-lottery-stage-particles { position: absolute; inset: 0; width: 100%; height: 100%; }

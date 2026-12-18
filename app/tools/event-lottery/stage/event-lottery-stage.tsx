@@ -1,7 +1,6 @@
 "use client";
 
 import confetti from "canvas-confetti";
-import gsap from "gsap";
 import { useEffect, useRef, useState } from "react";
 import { candidatePool, createEmptyEventState, findNextDrawablePrize, pendingRevealCompleteAt, remainingSlots, resolveStageAdvance, resolveStageDisplay, resolveStageShortcut, stagePreviewCompleteAt, visibleWinnerCount, type LotteryEventState, type PendingReveal } from "@/lib/event-lottery";
 import {
@@ -383,7 +382,7 @@ export function EventLotteryStage() {
       const now = Date.now();
       setNowTick(now);
       if (now >= completeAt) clearInterval(interval);
-    }, 200);
+    }, 50);
     return () => clearInterval(interval);
     // 刻意只依賴 drawId／revealAt／noticeUntil／previewRevealAt 這些原始值，不用整個 state 物件：其他跟
     // 這一輪無關的狀態變更（例如收到 STATE_UPDATED 重新讀取）不該讓計時器重開。
@@ -472,13 +471,12 @@ export function EventLotteryStage() {
     };
   }, []);
 
-  useEffect(() => {
-    if (visibleCount === 0 || !winnerListRef.current) return;
-    const last = winnerListRef.current.lastElementChild;
-    if (last && !reducedMotion()) {
-      gsap.fromTo(last, { opacity: 0, y: 26, scale: 0.75, rotate: -4 }, { opacity: 1, y: 0, scale: 1, rotate: 0, duration: 0.65, ease: "back.out(2.1)" });
-    }
-  }, [visibleCount]);
+  // 一次揭曉（同時抽出／歷史名單預覽）時，整批卡片同時掛載，才需要依序延遲
+  // 做出「一張張依序彈出」的層次；逐個抽出時每一張卡片本來就是各自在輪到自己
+  // 的那一刻才掛載，若再套上 index×0.08 秒的延遲，會晚一步才彈出、跟下一位的
+  // 節奏錯開，所以逐個抽出固定用 0 秒。
+  const staggerRevealCards = display.phase === "preview"
+    || (display.phase === "revealed" && display.pendingReveal.revealMode === "simultaneous");
 
   useEffect(() => {
     if (winnerAutoScrollRef.current) clearInterval(winnerAutoScrollRef.current);
@@ -686,14 +684,14 @@ export function EventLotteryStage() {
           <div className={`event-lottery-stage-reveal${display.phase === "preview" ? " event-lottery-stage-preview" : ""}`}>
             <div ref={winnerListRef} className={`event-lottery-stage-winner-list ${winnerScale}`}>
               {revealedWinners.map((winner, index) => (
-                <div className={`event-lottery-stage-winner-card${winner.disqualified ? " event-lottery-stage-winner-disqualified" : ""}`} style={{ animationDelay: `${Math.min(index * 0.08, 3)}s` }} key={winner.id}>
+                <div className={`event-lottery-stage-winner-card${winner.disqualified ? " event-lottery-stage-winner-disqualified" : ""}`} style={staggerRevealCards ? { animationDelay: `${Math.min(index * 0.08, 3)}s` } : undefined} key={winner.id}>
                   <span className="event-lottery-stage-winner-dept">{winner.department || "---"}</span>
                   <span className="event-lottery-stage-winner-name">{winner.participantName}</span>
                   <span className="event-lottery-stage-winner-emp">{winner.employeeId || "---"}</span>
                   {winner.disqualified && <span className="event-lottery-stage-winner-tag">已取消重抽</span>}
                 </div>
               ))}
-              {sequentialStillRolling && <div className="event-lottery-stage-winner-card event-lottery-stage-rolling-card"><span>{rollingName}</span></div>}
+              {sequentialStillRolling && <div className="event-lottery-stage-winner-card event-lottery-stage-rolling-card" key="rolling"><span>{rollingName}</span></div>}
             </div>
           </div>
         )}
