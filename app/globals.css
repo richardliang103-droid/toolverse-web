@@ -870,6 +870,7 @@ a.tool-card:hover { transform: translate(-3px,-3px); box-shadow: 7px 7px 0 var(-
 [data-theme="dark"] .spotlight-card::after { background: radial-gradient(230px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(125,155,255,.13), transparent 65%); }
 [data-theme="dark"] .spotlight-card::before { background: linear-gradient(90deg, transparent, rgba(255,255,255,.14), transparent); }
 [data-theme="dark"] .button-primary { color: #10151f; }
+[data-theme="dark"] .button-blue { color: #10151f; }
 [data-theme="dark"] .button:hover { box-shadow: 4px 4px 0 rgba(0,0,0,.45); }
 [data-theme="dark"] .button-coral { color: #1c130f; }
 
@@ -1363,3 +1364,156 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 @media (max-width: 640px) {
   .shot-swatch-grid { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); }
 }
+
+
+/* === 可列印 A4 工具：共用列印版面（賓果、賽程、抽獎券） === */
+.print-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.print-toolbar-meta { color: var(--muted); font-size: 12.5px; }
+.print-area { display: grid; gap: 16px; justify-items: center; }
+.print-sheet { box-sizing: border-box; flex-shrink: 0; background: #fff; color: #101628; border: 1px solid #c9ced6; box-shadow: 3px 3px 0 #101628; overflow: hidden; }
+.print-sheet-portrait { width: 210mm; height: 296.5mm; padding: 10mm; }
+.print-sheet-landscape { width: 297mm; height: 209.5mm; padding: 10mm; }
+.print-sheet-flow { width: 210mm; padding: 12mm 12mm 10mm; overflow: visible; }
+@page { size: A4 portrait; margin: 0; }
+@media screen { .print-area { zoom: .56; } .print-area-landscape { zoom: .40; } }
+/* 861–1100px 還是雙欄，右欄最窄約 293px：先縮小，避免橫向被裁。 */
+@media screen and (max-width: 1100px) { .print-area { zoom: .36; } .print-area-landscape { zoom: .26; } }
+/* ≤860px 變單欄，寬度足夠放大預覽。 */
+@media screen and (max-width: 860px) { .print-area { zoom: .70; } .print-area-landscape { zoom: .54; } }
+@media screen and (max-width: 700px) { .print-area { zoom: .58; } .print-area-landscape { zoom: .42; } }
+@media screen and (max-width: 560px) { .print-area { zoom: .50; } .print-area-landscape { zoom: .34; } }
+@media screen and (max-width: 420px) { .print-area { zoom: .36; } .print-area-landscape { zoom: .26; } }
+
+@media print {
+  html, body { background: #fff !important; }
+  body::after, .click-spark-layer, next-route-announcer { display: none !important; }
+  .site-header, .site-footer, .compact-tool-heading, .tool-info, .no-print, .screen-only { display: none !important; }
+  .tool-page { min-height: 0 !important; }
+  .tool-page > .workspace { display: block !important; width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: none !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; }
+  .tool-page > .workspace > .panel { padding: 0 !important; border: none !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .tool-page > .workspace > .panel > .panel-header { display: none !important; }
+  .print-area { display: block !important; zoom: 1 !important; }
+  .print-sheet { border: none !important; box-shadow: none !important; margin: 0 auto !important; break-after: page; page-break-after: always; }
+  .print-sheet:last-child { break-after: auto; page-break-after: auto; }
+  .print-sheet-flow { margin: 0 !important; }
+  .print-flow-block { break-inside: avoid; page-break-inside: avoid; }
+}
+
+/* 賓果卡與叫號機 */
+.bingo-workspace .field-label { margin-top: 14px; }
+.bingo-words { margin-top: 4px; }
+.bingo-words-label { margin-top: 12px !important; }
+.bingo-words-input { min-height: 128px; }
+.bingo-count-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; }
+.bingo-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+.bingo-page { display: flex; flex-direction: column; padding: 12mm; }
+.bingo-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 2.5mm; }
+.bingo-card + .bingo-card { margin-top: 4mm; padding-top: 5mm; border-top: 1.5px dashed #101628; }
+.bingo-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bingo-card-head strong { font-size: 15pt; font-weight: 800; letter-spacing: .04em; }
+.bingo-card-head span { color: #3d4658; font-size: 11pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bingo-letters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.5mm; text-align: center; font-size: 17pt; font-weight: 850; letter-spacing: .05em; line-height: 1; }
+.bingo-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 1.6mm; }
+.bingo-cell { display: grid; place-items: center; min-width: 0; padding: 1mm; border: 1.4px solid #101628; border-radius: 2.5mm; font-size: 24pt; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; text-align: center; overflow-wrap: anywhere; }
+.bingo-cell-free { background: #eef1ff; font-size: 11pt; font-weight: 800; letter-spacing: .08em; }
+.bingo-cell-word { font-size: 12pt; line-height: 1.2; }
+.bingo-card-foot { color: #4a5364; text-align: center; font-size: 9pt; letter-spacing: .08em; }
+
+.bingo-caller { display: flex; flex-direction: column; gap: 14px; min-height: 380px; }
+.bingo-caller-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.bingo-call-stage { flex: 1 1 auto; min-height: 190px; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: #101628; text-align: center; }
+.bingo-call-stage small { color: #576174; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.bingo-call-stage strong { color: #1c39e0; font-size: clamp(48px, 9vw, 104px); line-height: 1.05; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bingo-call-stage p { margin: 0; color: #576174; font-size: 15px; }
+.bingo-caller-actions { flex-wrap: wrap; }
+.bingo-history h3 { margin: 4px 0 8px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.bingo-history-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bingo-history-list li { padding: 4px 10px; border: 1px solid #c9ced6; border-radius: 999px; background: #fff; color: #101628; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bingo-history-list li:first-child { border-color: #3557ff; background: #dfe5ff; color: #1d2c8c; }
+.bingo-caller-projector { position: fixed; inset: 0; z-index: 95; min-height: 0; margin: 0; padding: clamp(18px, 3.5vw, 48px); overflow: auto; background: var(--paper); border: none; display: flex; flex-direction: column; gap: 18px; }
+.bingo-caller-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: clamp(13px, 1.4vw, 18px); font-weight: 700; }
+.bingo-caller-bar-actions { display: flex; gap: 8px; }
+.bingo-caller-projector .bingo-caller-stats { font-size: clamp(13px, 1.5vw, 20px); }
+.bingo-caller-projector .bingo-call-stage { min-height: 46vh; padding: 24px; }
+.bingo-caller-projector .bingo-call-stage small { font-size: clamp(13px, 1.6vw, 22px); }
+.bingo-caller-projector .bingo-call-stage strong { font-size: clamp(84px, 22vw, 260px); }
+
+/* 交換禮物配對 */
+.santa-workspace .field-label { margin-top: 14px; }
+.santa-workspace .panel-header + .field-label { margin-top: 0; }
+.santa-meta-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.santa-meta-fields .field-label { margin-top: 0; }
+.santa-meta-fields input { min-width: 0; }
+.santa-link-list { display: grid; gap: 9px; }
+.santa-link-row { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 11px; background: transparent; }
+.santa-link-name { padding-left: 4px; font-size: 14px; overflow-wrap: anywhere; }
+.santa-link-input { width: 100%; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #faf9f6; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; outline: none; }
+.santa-link-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.santa-copy-btn { min-width: 88px; white-space: nowrap; }
+[data-theme="dark"] .santa-link-input { background: #0e1421; color: var(--ink); }
+
+.santa-reveal-workspace { grid-template-columns: 1fr; }
+.santa-reveal-panel { width: 100%; max-width: 600px; margin: 0 auto; padding: clamp(26px, 5vw, 52px); display: grid; justify-items: center; gap: 14px; text-align: center; }
+.santa-kicker { padding: 5px 12px; border: 1px solid #101628; border-radius: 999px; background: #b8ebd0; color: #101628; font-size: 12px; font-weight: 750; letter-spacing: .06em; }
+.santa-reveal-title { margin: 0; font-size: clamp(22px, 3.2vw, 32px); letter-spacing: -.02em; }
+.santa-reveal-hint { max-width: 430px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
+.santa-reveal-button { min-height: 54px; padding-inline: 30px; font-size: 17px; }
+.santa-reveal-result { display: grid; justify-items: center; gap: 4px; animation: santa-pop .28s ease-out both; }
+.santa-reveal-result > span { color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+.santa-reveal-result strong { font-size: clamp(40px, 8vw, 72px); line-height: 1.1; font-weight: 850; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.santa-reveal-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+@keyframes santa-pop { from { transform: translateY(8px) scale(.96); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .santa-reveal-result { animation: none; } }
+@media (max-width: 640px) {
+  .santa-meta-fields { grid-template-columns: 1fr; }
+  .santa-link-row { grid-template-columns: 1fr auto; }
+  .santa-link-input { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* 賽程表 */
+.tournament-teams-label { margin-top: 14px !important; }
+.tournament-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.tournament-actions .draw-button { flex: 1 1 170px; width: auto; margin-top: 0; }
+.bracket-sheet { display: flex; flex-direction: column; }
+.bracket-sheet-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 3mm; }
+.bracket-sheet-head h2, .rr-head h2 { margin: 0; font-size: 17pt; letter-spacing: -.02em; }
+.bracket-sheet-head p, .rr-head p { margin: 1.5mm 0 0; color: #4a5364; font-size: 9.5pt; }
+.bracket-sheet-head > span { color: #4a5364; font-size: 9pt; white-space: nowrap; }
+.bracket-svg { display: block; width: 100%; height: auto; max-height: 170mm; }
+.rr-head { margin-bottom: 4mm; }
+.rr-rounds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4mm; align-items: start; }
+.rr-round { border: 1px solid #101628; border-radius: 3mm; padding: 3mm 3.5mm; break-inside: avoid; page-break-inside: avoid; }
+.rr-round-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 2mm; padding-bottom: 1.5mm; border-bottom: 1px solid #c9ced6; font-size: 10.5pt; }
+.rr-round-head strong { font-size: 11pt; }
+.rr-round-head span { color: #576174; font-size: 8.5pt; }
+.rr-matches { display: grid; gap: 1.8mm; margin: 0; padding: 0; list-style: none; }
+.rr-matches li { display: grid; grid-template-columns: minmax(0, 1fr) 22mm minmax(0, 1fr); align-items: center; gap: 1.5mm; font-size: 9.5pt; line-height: 1.25; }
+.rr-team { font-weight: 650; overflow-wrap: anywhere; }
+.rr-team-away { text-align: right; }
+.rr-score { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2mm; }
+.rr-score i { display: block; height: 5.2mm; border: 1px solid #101628; border-radius: 1mm; }
+.rr-foot { margin-top: 4mm; color: #576174; font-size: 8.5pt; text-align: center; }
+
+/* 抽獎券 */
+.raffle-workspace .field-label { margin-top: 14px; }
+.raffle-workspace .panel-header + .field-label { margin-top: 0; }
+.raffle-number-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.raffle-number-fields .field-label { margin-top: 0; }
+.raffle-field-options { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px; }
+.raffle-page { display: flex; flex-direction: column; padding: 10mm; }
+.raffle-ticket { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 7mm 46mm; align-items: stretch; }
+.raffle-ticket + .raffle-ticket { border-top: 1.4px dashed #101628; }
+.raffle-main { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 3mm 4mm 3mm 0; }
+.raffle-ticket-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.raffle-title { color: #3d4658; font-size: 10pt; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raffle-kind { color: #576174; font-size: 8.5pt; font-weight: 700; letter-spacing: .1em; white-space: nowrap; }
+.raffle-number { font-size: 32pt; font-weight: 850; line-height: 1; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.raffle-fields { display: flex; flex-wrap: wrap; gap: 1mm 6mm; color: #3d4658; font-size: 9pt; }
+.raffle-field { display: inline-flex; align-items: baseline; gap: 1mm; white-space: nowrap; }
+.raffle-field i { display: inline-block; width: 24mm; border-bottom: 1px solid #101628; }
+.raffle-cut { display: grid; place-items: center; border-left: 1.4px dashed #101628; color: #576174; font-size: 10pt; }
+.raffle-stub { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; min-width: 0; padding: 2mm 0 2mm 3mm; text-align: center; }
+.raffle-stub-title { max-width: 100%; color: #576174; font-size: 8pt; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raffle-stub-number { font-size: 19pt; font-weight: 850; line-height: 1.05; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.raffle-stub-kind { color: #576174; font-size: 8pt; letter-spacing: .14em; }
