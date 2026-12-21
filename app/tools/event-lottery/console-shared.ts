@@ -1,8 +1,10 @@
 "use client";
 
 import { downloadBlob } from "@/lib/download";
+import { toDelimitedText } from "@/lib/csv";
 import { MAX_IMAGE_DATA_URL_LENGTH } from "@/lib/event-lottery";
-import { decodeTextBytes, type TextEncodingPreference } from "@/lib/text-encoding";
+import { buildXlsx, isXlsxBytes, parseXlsx, type XlsxCell, type XlsxColumn } from "@/lib/xlsx";
+import { decodeTextBytes, type DecodedText, type TextEncodingPreference } from "@/lib/text-encoding";
 
 /**
  * 控制台各分頁共用的小工具：CSV 範本／讀檔解碼／圖片縮圖，以及畫面提示的型別。
@@ -14,23 +16,46 @@ import { decodeTextBytes, type TextEncodingPreference } from "@/lib/text-encodin
 /** 畫面上方的提示訊息（綠色資訊／紅色錯誤）。 */
 export type Notice = { text: string; tone: "info" | "error" };
 
-/** CSV 匯入格式容易猜錯，提供範例檔案讓使用者照著填，而不是只靠文字說明。 */
-export const PARTICIPANT_CSV_TEMPLATE = "部門,姓名,員工編號\r\n法金資訊部,梁O強,99999\r\n";
-export const PRIZE_CSV_TEMPLATE = "抽獎順序,獎項,數量\r\n1,頭獎 台積電1張,1\r\n2,二獎 歐洲機票1張,1\r\n3,參加獎 電影票,10\r\n";
+/**
+ * CSV 匯入格式容易猜錯，提供範例檔案讓使用者照著填。
+ *
+ * 範本改為 Excel 原生 .xlsx，不再下載 CSV：CSV 交給 Excel 雙擊開啟時，Excel 靠
+ * UTF-8 BOM 判斷編碼，但只要檔案同時有 `sep=,` 宣告列，部分 Excel 版本（含 Mac）
+ * 會忽略 BOM，中文就變亂碼；拿掉 `sep=,` 又會讓非逗號地區設定的電腦把整列併成
+ * 一欄。.xlsx 自帶編碼宣告，兩個問題都不存在，還能讓員工編號欄固定為文字格式。
+ */
+export const PARTICIPANT_TEMPLATE_ROWS: XlsxCell[][] = [
+  ["部門", "姓名", "員工編號"],
+  ["法金資訊部", "梁O強", "99999"],
+];
+export const PRIZE_TEMPLATE_ROWS: XlsxCell[][] = [
+  ["抽獎順序", "獎項", "數量"],
+  ["1", "頭獎 台積電1張", "1"],
+  ["2", "二獎 歐洲機票1張", "1"],
+  ["3", "參加獎 電影票", "10"],
+];
+/** 範本欄寬；員工編號欄（第 3 欄）用文字格式，避免 Excel 吃掉前導零或轉科學記號。 */
+export const PARTICIPANT_TEMPLATE_COLUMNS: XlsxColumn[] = [{ width: 16 }, { width: 14 }, { width: 14, text: true }];
+export const PRIZE_TEMPLATE_COLUMNS: XlsxColumn[] = [{ width: 10 }, { width: 24 }, { width: 8 }];
 
-/** 讀檔並解碼：優先信任 BOM，沒有 BOM 時先試 UTF-8，失敗才落回 Big5／
- *  Windows-1252 的啟發式判斷（見 lib/text-encoding.ts，跟 CSV 編輯器／隨機分組
- *  共用同一套邏輯）。使用者也可以手動指定編碼覆蓋自動判斷。 */
-export async function readCsvText(file: File, preference: TextEncodingPreference) {
-  const bytes = await file.arrayBuffer();
-  return decodeTextBytes(new Uint8Array(bytes), preference);
+/** 下載 .xlsx（範本與各項匯出共用）。 */
+export function downloadXlsx(rows: XlsxCell[][], filename: string, options: { sheetName?: string; columns?: XlsxColumn[] } = {}) {
+  const bytes = buildXlsx({ name: options.sheetName ?? "Sheet1", rows, columns: options.columns });
+  downloadBlob(
+    new Blob([bytes as unknown as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    filename,
+  );
 }
 
-/** 範例 CSV 開頭加上 Excel 認得的 sep=, 宣告列，避免使用者 Windows 地區設定的
- *  清單分隔符號不是逗號時，雙擊開啟會整列被塞進同一欄；`lib/csv.ts` 重新上傳
- *  這份檔案時也認得這一行，不會誤判成一筆資料。 */
-export function downloadCsvTemplate(content: string, filename: string) {
-  downloadBlob(new Blob([`﻿sep=,\r\n${content}`], { type: "text/csv;charset=utf-8" }), filename);
+/** 讀檔並解碼：.xlsx 先解析成表格再轉成 CSV 文字餵給既有 parser，其餘照舊
+ *  信任 BOM，沒有 BOM 時先試 UTF-8，失敗才落回 Big5／Windows-1252 的啟發式
+ *  判斷（見 lib/text-encoding.ts，跟 CSV 編輯器／隨機分組共用同一套邏輯）。 */
+export async function readTableFile(file: File, preference: TextEncodingPreference): Promise<DecodedText> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (/\.xlsx$/i.test(file.name) || isXlsxBytes(bytes)) {
+    return { text: toDelimitedText(parseXlsx(bytes)), encoding: "utf-8", source: "manual" };
+  }
+  return decodeTextBytes(bytes, preference);
 }
 
 type DecodedUploadImage = {

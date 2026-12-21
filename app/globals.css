@@ -546,8 +546,16 @@ a.tool-card:hover { transform: translate(-3px,-3px); box-shadow: 7px 7px 0 var(-
   from { transform: translateY(14px) scale(.96); }
   to { transform: none; }
 }
-.group-card h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 10px; font-size: 17px; letter-spacing: -.02em; }
+.group-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.group-card h3 { flex: 1 1 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; font-size: 17px; letter-spacing: -.02em; }
 .group-card h3 span { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 11px; font-weight: 600; color: var(--muted); }
+.group-lock-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 4px 12px; border: 1px solid #101628; border-radius: 999px; background: transparent; color: #101628; font: inherit; font-size: 11.5px; font-weight: 750; letter-spacing: .02em; white-space: nowrap; cursor: pointer; }
+.group-lock-btn:hover { background: rgba(16,22,40,.08); }
+.group-lock-btn[aria-pressed="true"] { background: #101628; color: #f5f1e8; }
+.group-lock-btn[aria-pressed="true"]:hover { background: #101628; }
+.group-card-locked { box-shadow: 4px 4px 0 #101628; }
+/* 組長徽章與鎖定鈕固定在淺色和平版卡上，不隨深色模式翻轉（卡片在深色模式仍是和色底＋深字）。 */
+.group-leader-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #101628; color: #f5f1e8; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; vertical-align: 1px; }
 .group-card ol { margin: 0; padding-left: 22px; line-height: 1.9; font-size: 14.5px; font-weight: 600; }
 .group-card ol li::marker { color: var(--muted); font-weight: 400; }
 .group-member-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -557,7 +565,23 @@ a.tool-card:hover { transform: translate(-3px,-3px); box-shadow: 7px 7px 0 var(-
 .group-card-tone-1 { background: #f9e9ec; }
 .group-card-tone-2 { background: #ebf1e2; }
 .group-card-tone-3 { background: #ece7f5; }
+.groups-lock-note { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
 .groups-workspace .result-actions { flex-wrap: wrap; }
+
+/* 全螢幕投影：大字、只留結果；requestFullscreen 被拒時仍以全視窗覆蓋層顯示。 */
+.groups-projector { position: fixed; inset: 0; z-index: 90; margin: 0; padding: clamp(18px, 3vw, 44px); overflow: auto; border: none; border-radius: 0; background: var(--paper); box-shadow: none; }
+.groups-projector-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; color: var(--muted); font-size: 14px; font-weight: 700; }
+.groups-projector-actions { display: inline-flex; flex-wrap: wrap; gap: 10px; }
+.groups-projector .panel-header h2 { font-size: clamp(22px, 2.2vw, 36px); }
+.groups-projector .panel-meta { font-size: clamp(12px, 1.1vw, 18px); }
+.groups-projector .groups-result-grid { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: clamp(14px, 1.6vw, 26px); }
+.groups-projector .group-card { padding: clamp(16px, 2vw, 30px); }
+.groups-projector .group-card-head h3 { font-size: clamp(22px, 2.2vw, 40px); }
+.groups-projector .group-card h3 span { font-size: clamp(12px, 1vw, 17px); }
+.groups-projector .group-card ol { padding-left: clamp(24px, 2.6vw, 44px); font-size: clamp(20px, 2vw, 34px); line-height: 1.75; }
+.groups-projector .group-member-row small { font-size: clamp(12px, 1vw, 18px); }
+.groups-projector .group-leader-tag { font-size: clamp(12px, 1vw, 18px); }
+.groups-projector .group-lock-btn { min-height: 40px; padding: 6px 16px; font-size: clamp(12px, 1vw, 17px); }
 
 @media (max-width: 560px) {
   .groups-result-grid { grid-template-columns: 1fr; }
@@ -667,6 +691,11 @@ a.tool-card:hover { transform: translate(-3px,-3px); box-shadow: 7px 7px 0 var(-
 .lottery-neon .roster-chip-delete { color: #8fa0bd; }
 .lottery-neon .roster-save { border-color: #53637c; color: #e8eef9; }
 
+.groups-leaders { margin-top: 16px; }
+.groups-leaders-input { min-height: 62px; max-height: 190px; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
+.groups-option-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 12px; }
+.groups-dept-option.is-disabled { opacity: .55; }
+.groups-dept-option.is-disabled input { cursor: not-allowed; }
 .groups-separations { margin-top: 16px; }
 .groups-separations-input { min-height: 74px; font-size: 13px; }
 

@@ -268,7 +268,7 @@ export const toolManifests: readonly ToolManifest[] = [
   {
     slug: "random-groups",
     name: "隨機分組",
-    description: "貼上名單，公平隨機分成小組：可指定組數或每組人數，結果可複製或下載 CSV。",
+    description: "貼上名單，公平隨機分成小組：可指定組長、鎖定組別重抽、依部門平均分配，結果可複製或下載 CSV。",
     category: "random",
     symbol: "⁘",
     accent: "toki",
