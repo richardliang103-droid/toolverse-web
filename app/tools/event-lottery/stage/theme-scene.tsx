@@ -21,7 +21,7 @@ export const ThemeScene = memo(function ThemeScene({state}: {state: LotteryEvent
         : [];
       cleanup = mountTheme(canvas.current, backdrop.current, theme, pool,
         pending ? Date.parse(pending.startedAt) : 0, pending ? Date.parse(pending.revealAt) : 0,
-        pending?.waiting ?? false, pending?.winnerIds.length ?? 1);
+        pending?.waiting ?? false, pending?.winnerIds.length ?? 1, pending?.playMode === "semi");
       setFailed(!cleanup);
     }).catch(() => { if (!stopped) setFailed(true); });
     return () => { stopped = true; cleanup?.(); };

@@ -953,16 +953,38 @@ test("舊獎項與非法覆寫回到活動設定，不採用未知欄位",()=>{
 
 import { effectFrame, scanLights, vaultPosition } from "../app/tools/event-lottery/stage/prize-effects.js";
 
-test("stage exit uses a 350 ms fade; waiting and reduced motion never hold a white screen", () => {
-  for (const theme of "DEFG") {
-    assert.equal(effectFrame(theme, 1, 0).flash, .85);
-    assert.equal(effectFrame(theme, 1, 175).scale, 1.09);
-    assert.equal(effectFrame(theme, 1, 175).flash, .425);
-    assert.equal(effectFrame(theme, 1, 350).opacity, 0);
-    assert.equal(effectFrame(theme, 1, null, true).flash, 0);
-    assert.equal(effectFrame(theme, 1, 0, false, true).flash, 0);
+test("v6: soft automatic handoff and continuous 430ms manual release", () => {
+  for (const [theme,peak,hold] of [["D",.26,.81],["E",.82,.835],["F",.88,.86],["G",.28,.92]]) {
+    assert.equal(effectFrame(theme,1,null).flash,peak);
+    assert.equal(effectFrame(theme,1,0).flash,peak);
+    assert.equal(effectFrame(theme,1,175).scale,1.09);
+    assert.equal(effectFrame(theme,1,175).flash,peak/2);
+    assert.equal(effectFrame(theme,1,350).opacity,0);
+    assert.equal(effectFrame(theme,1,null,true).progress,hold);
+    assert.deepEqual(effectFrame(theme,1,0,true),effectFrame(theme,1,null,true));
+    assert.equal(effectFrame(theme,1,0,true).flash,0);
+    assert.equal(effectFrame(theme,1,250,true).progress,1);
+    assert.ok(effectFrame(theme,1,350,true).opacity>0);
+    assert.equal(effectFrame(theme,1,430,true).opacity,0);
+    assert.equal(effectFrame(theme,1,100,true,true).flash,0);
   }
-  assert.equal(effectFrame("F", 1, null).flash, .9);
+});
+
+test("v6: semi unlocks at the visual hold and survives release, backup and changing settings", () => {
+  const {state,prize} = buildBasicState();
+  for (const [stageTheme,ms] of [["D",8100],["E",8350],["F",8600],["G",9200],["B",10000]]) {
+    const {nextState}=drawEventWinners({...state,stageTheme,animationDurationMs:10000,playMode:"semi"},prize.id,2);
+    const p=nextState.pendingReveal;
+    assert.equal(Date.parse(p.revealAt)-Date.parse(p.startedAt),ms);
+    const unlock=new Date(p.revealAt);
+    assert.equal(resolveStageAdvance(nextState,new Date(+unlock-1)).action,"none");
+    assert.equal(resolveStageAdvance(nextState,unlock).action,"reveal");
+    const after=releaseReveal(nextState,p.drawId,new Date(+unlock+60000));
+    const saved=parseEventBackup(JSON.parse(exportEventBackup({...after,playMode:"auto"})));
+    assert.equal(saved.pendingReveal.playMode,"semi");
+    assert.equal(saved.pendingReveal.waiting,false);
+    assert.deepEqual(saved.pendingReveal.winnerIds,p.winnerIds);
+  }
 });
 
 test("vault stops three times before retraction and holds a five percent gap", () => {

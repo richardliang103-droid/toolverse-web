@@ -1,6 +1,7 @@
 "use client";
 
 import confetti from "canvas-confetti";
+import { confettiColors, exitMs } from "@/lib/event-lottery-motion.js";
 import { useEffect, useRef, useState } from "react";
 import { candidatePool, resolvePresentation, createEmptyEventState, findNextDrawablePrize, pendingRevealCompleteAt, remainingSlots, resolveStageAdvance, resolveStageDisplay, resolveStageShortcut, stagePreviewCompleteAt, visibleWinnerCount, type LotteryEventState, type PendingReveal } from "@/lib/event-lottery";
 import {
@@ -38,9 +39,10 @@ function cleanPrizeName(name: string) {
   return name.replace(/^\d+[\.、\s]+/, "");
 }
 
-function fireConfetti(finale: boolean) {
+function fireConfetti(finale: boolean, theme: PendingReveal["stageTheme"]) {
   if (reducedMotion()) return;
-  confetti({ particleCount: finale ? 90 : 55, spread: finale ? 100 : 72, startVelocity: 34, ticks: 140, scalar: finale ? 1 : 0.8, origin: { y: 0.55 } });
+  const palette = theme === "classic" ? {} : { colors: confettiColors[theme] };
+  confetti({ ...palette, ...(theme === "D" ? { shapes: ["square" as const] } : {}), particleCount: finale ? 90 : 55, spread: finale ? 100 : 72, startVelocity: 34, ticks: 140, scalar: finale ? 1 : 0.8, origin: { y: 0.55 } });
 }
 
 type AudioContextLike = AudioContext;
@@ -136,8 +138,8 @@ export function EventLotteryStage() {
   const stageTheme = state.pendingReveal?.stageTheme ?? resolvePresentation(state, state.activePrizeId).stageTheme;
   const themed = stageTheme !== "classic";
   // Keep the canvas mounted during the visual handoff. Draw and winner timestamps are unchanged.
-  const leaving = display.phase === "revealed" && ["D", "E", "F", "G"].includes(stageTheme)
-    && nowTick - Date.parse(display.pendingReveal.revealAt) < 350;
+  const leaving = display.phase === "revealed" && themed
+    && nowTick - Date.parse(display.pendingReveal.revealAt) < exitMs(stageTheme, display.pendingReveal.playMode === "semi");
   const previewRolling = display.phase === "preview" && display.rolling;
   const sequentialRevealMode = display.phase === "revealed" ? display.pendingReveal.revealMode : null;
   const sequentialRevealTotal = display.phase === "revealed" ? display.pendingReveal.winnerIds.length : 0;
@@ -436,7 +438,7 @@ export function EventLotteryStage() {
       const isFirst = index === 0;
       const isLast = index === total - 1;
       if (celebrateEvery || isFirst || isLast || (pending.revealMode === "batch" && already === 0)) {
-        fireConfetti(isLast);
+        fireConfetti(isLast, pending.stageTheme);
         if (pending.soundEnabled) {
           const context = getSharedAudioContext(audioContextRef);
           if (context) playChime(context);
@@ -571,6 +573,13 @@ export function EventLotteryStage() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable]") || document.querySelector('dialog[open], [role="dialog"]')) return;
+      if ((event.key === "Enter" || event.key === " ") && target?.closest('button, a, [role="button"]')) {
+        if (event.repeat) event.preventDefault();
+        return;
+      }
       if (event.repeat) return;
       const shortcut = resolveStageShortcut(event.key);
       if (shortcut === "advance") {
@@ -663,7 +672,11 @@ export function EventLotteryStage() {
         {!transientError && display.phase === "notice" && <h2>{display.message}</h2>}
         {!transientError && display.phase !== "idle" && display.phase !== "notice" && activePrize && (
           <>
-            {activePrize.imageDataUrl && (!themed || display.phase !== "revealed" || leaving) && <img key={activePrize.id} className="event-lottery-stage-prize-image" src={activePrize.imageDataUrl} alt="" />}
+            {activePrize.imageDataUrl && (!themed || display.phase !== "revealed" || leaving) && (
+              // Local data URL uploaded by the host, not a remote image to optimize.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={activePrize.id} className="event-lottery-stage-prize-image" src={activePrize.imageDataUrl} alt="" />
+            )}
             <h2>
               {display.phase === "prepared"
                 ? activePrizeNoEligible ? `「${activePrizeDisplayName}」目前沒有符合資格的人員` : `即將抽出：${activePrizeDisplayName} 共 ${stageDrawCount} 名`

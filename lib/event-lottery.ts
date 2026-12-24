@@ -1,4 +1,5 @@
 import { detectDelimiter, parseDelimited } from "./csv.ts";
+import { leadInMs } from "./event-lottery-motion.js";
 import { drawWinners } from "./lottery.ts";
 
 export const EVENT_LOTTERY_STORAGE_KEY = "toolverse:event-lottery:v1";
@@ -117,6 +118,7 @@ export type PendingReveal = {
   stageTheme: StageTheme;
   /** 半自動時 revealAt 是最早可解封時間；解封後改為實際揭曉時間。 */
   waiting: boolean;
+  playMode: PlayMode;
   startedAt: string;
   soundEnabled: boolean;
   /** 逐一揭曉時每位得獎者之間的間隔（毫秒）；一次揭曉時不使用。 */
@@ -394,6 +396,7 @@ function sanitizePendingReveal(value: unknown, prizeIds: Set<string>, winnerIds:
     batchSize: clampInt(value.batchSize, 2, MAX_DRAW_COUNT_PER_ROUND, 5),
     stageTheme: parseTheme(value.stageTheme),
     waiting: value.waiting === true,
+    playMode: value.waiting === true || value.playMode === "semi" ? "semi" : "auto",
     startedAt: validIsoDate(value.startedAt) ?? revealAt,
     soundEnabled: value.soundEnabled !== false,
     stepMs: clampInt(value.stepMs, 0, 15_000, sequentialStepMs(winnerIdList.length)),
@@ -761,7 +764,7 @@ export function drawEventWinners(state: LotteryEventState, prizeId: string, requ
   const show = resolvePresentation(state, prizeId);
   const revealLeadInMs = show.revealMode === "sequential" && show.stageTheme === "classic"
     ? winners.length === 1 ? DEFAULT_SINGLE_SEQUENTIAL_MS : DEFAULT_SEQUENTIAL_STEP_MS
-    : state.animationDurationMs;
+    : leadInMs(show.stageTheme, state.animationDurationMs, show.playMode === "semi");
   const pendingReveal: PendingReveal = {
     drawId: generateId("draw"),
     prizeId,
@@ -770,6 +773,7 @@ export function drawEventWinners(state: LotteryEventState, prizeId: string, requ
     batchSize: show.batchSize,
     stageTheme: show.stageTheme,
     waiting: show.playMode === "semi",
+    playMode: show.playMode,
     startedAt: drawnAt,
     soundEnabled: state.soundEnabled,
     stepMs: sequentialStepMs(revealPlan(winners.length, show.revealMode, show.batchSize).length),

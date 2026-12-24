@@ -39,7 +39,14 @@ export function PresentationControls(props: Props) {
       }
     }
     return <label className="number-field">{label}
-      <select id={prefix + id} className="key-input" value={selected} onChange={e => update(e.target.value)}>
+      <select id={prefix + id} className="key-input" value={selected} onChange={e => update(e.target.value)}
+        onKeyDown={key === "stageTheme" ? event => {
+          if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return;
+          if (/^[1-7]$/.test(event.key)) {
+            event.preventDefault();
+            update("ABCDEFG"[Number(event.key) - 1]);
+          }
+        } : undefined} title={key === "stageTheme" ? "聚焦後按 1–7 選擇 A–G" : undefined}>
         {local && <option value="">沿用 · {choices[state[key]]}</option>}
         {Object.entries(choices).map(([value, title]) => <option value={value} key={value}>{title}</option>)}
       </select>

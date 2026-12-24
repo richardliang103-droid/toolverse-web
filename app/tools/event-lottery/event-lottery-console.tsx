@@ -113,7 +113,12 @@ export function EventLotteryConsole() {
   // 可編輯區或對話框開著時不攔截，避免打字／操作被搶走。
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.repeat) return;
+      if (event.defaultPrevented || event.isComposing || event.shiftKey) return;
+      if ((event.key === "Enter" || event.key === " ") && event.target instanceof Element && event.target.closest('button, a, [role="button"]')) {
+        if (event.repeat) event.preventDefault();
+        return;
+      }
+      if (event.repeat || document.querySelector("dialog[open]")) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target && (target.isContentEditable || target.closest("input, textarea, select, [contenteditable]"))) return;
@@ -877,7 +882,7 @@ export function EventLotteryConsole() {
             <p>2. <strong>設定獎項與圖片</strong>：切到「獎項管理」分頁手動新增獎項，或批次匯入 CSV／Excel 檔。您可以直接在獎項表格中點選名稱進行<strong>快速修改</strong>，也可以從資料夾將圖片直接<strong>拖曳</strong>進入表格的「圖片(可拖曳)」欄位。</p>
             <p>3. <strong>獎項排序</strong>：在獎項清單中，按住獎項左側的「☰」符號上下拖曳，即可調整抽獎順序；系統會自動存檔，也可以在新增時指定接在第幾項後。</p>
             <h3>二、抽獎設定與同步</h3>
-            <p>1. <strong>設定前台演出</strong>：在「活動設定」選預設主題；「獎項管理」新增或編輯時可指定各獎項的演出，也可以在「抽獎控制」選好獎項後調整。未指定的欄位會沿用活動設定。全自動按一次開始，半自動在動畫結束後再按一次揭曉。得獎名單只抽一次；逐一是每次公布一人，分批則依每批人數公布，例如抽 3 人、每批 2 人就是 2 人 → 1 人。要分輪抽選請調整「本輪抽出人數」。</p>
+            <p>1. <strong>設定前台演出</strong>：在「活動設定」選預設主題；「獎項管理」新增或編輯時可指定各獎項的演出，也可以在「抽獎控制」選好獎項後調整。未指定的欄位會沿用活動設定。全自動按一次開始，半自動在顯示「等待揭曉」後再按一次。主題選單取得焦點時可按 1–7 選擇 A–G；焦點在按鈕上時，Enter／空白鍵操作該按鈕。得獎名單只抽一次；逐一是每次公布一人，分批則依每批人數公布，例如抽 3 人、每批 2 人就是 2 人 → 1 人。要分輪抽選請調整「本輪抽出人數」。</p>
             <p>2. <strong>準備畫面</strong>：確認控制視窗有選到前台的視窗，會看到最上方前台大標題在閃爍，代表已可進行抽獎，系統即會按照匯入獎項名單順序抽出。若有要臨時改抽後續某個獎項，可在「抽獎控制」選擇獎項並點擊<strong>同步顯示於前台</strong>；若前台螢幕有開啟，此時會切換至該獎項的「即將抽出」預備畫面，上方的黃底提示也會即時更新目前的預定進度。</p>
             <p>3. <strong>前台快捷操控</strong>：可以直接在擁有前台大螢幕的電腦上按下<strong>空白鍵 / PageDown / 鍵盤方向鍵右鍵</strong>來觸發開獎（也支援 Enter、畫面下方的<strong>開始抽獎按鈕</strong>、投影筆與手機遙控）。前台畫面不會因為點擊背景其他地方而誤觸，只有按鈕、鍵盤、投影筆與手機遙控才會觸發下一步。前台支援<strong>智慧順序記憶</strong>，即使中途從後台跳著開獎，也會自動找到下一個尚未開出的獎項。若在後台操作完（例如剛按完取消重抽）忘了點回舞台分頁，簡報筆按鍵送到控制台分頁時會<strong>自動轉送給舞台執行</strong>；但游標停在輸入框或開著編輯視窗時不轉送，請先點一下頁面空白處或回到舞台。</p>
             <h3>三、突發狀況與歷史紀錄</h3>
