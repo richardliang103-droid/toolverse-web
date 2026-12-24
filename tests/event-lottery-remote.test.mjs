@@ -256,3 +256,12 @@ test("PendingRemoteCommand：2 秒未 ACK 且未達重送上限時應重送，�
   assert.equal(shouldResendCommand(current, current.sentAt + 2000), false, "已達最多重送 3 次，不應再重送");
   assert.equal(hasExhaustedRetries(current, current.sentAt + 2000), true);
 });
+test("半自動末輪即使沒有剩下候選人，遙控也能揭曉", () => {
+  const roster = createRoster("內場");
+  const prize = createPrize({name:"頭獎",order:0,totalCount:3});
+  const state = {...createEmptyEventState(),rosters:[roster],prizes:[prize],playMode:"semi",
+    participants:[createParticipant({name:"測試",rosterId:roster.id})]};
+  const {nextState} = drawEventWinners(state,prize.id,1);
+  const status = buildHostStatus(nextState,2,new Date(nextState.pendingReveal.revealAt));
+  assert.deepEqual(resolveRemoteButtonState(status,false),{kind:"reveal"});
+});

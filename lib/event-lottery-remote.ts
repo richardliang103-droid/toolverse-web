@@ -166,7 +166,7 @@ export function buildHostStatus(state: LotteryEventState, revision: number, now 
   const activePrize = state.activePrizeId ? state.prizes.find((prize) => prize.id === state.activePrizeId) ?? null : null;
   const hasRemainingPrizes = state.prizes.some((prize) => remainingSlots(prize) > 0);
   const hasDrawablePrize = findNextDrawablePrize(state) !== null;
-  const blockedReason = hasRemainingPrizes && !hasDrawablePrize ? "no-eligible-participants" as const : null;
+  const blockedReason = advance.action !== "reveal" && hasRemainingPrizes && !hasDrawablePrize ? "no-eligible-participants" as const : null;
 
   return {
     type: "HOST_STATUS",
@@ -223,12 +223,14 @@ export type RemoteButtonState =
   | { kind: "disabled"; reason: "offline" | "locked" | "no-eligible-participants" }
   | { kind: "prepare" }
   | { kind: "draw" }
+  | { kind: "reveal" }
   | { kind: "clear" };
 
 export function resolveRemoteButtonState(status: (RemoteMessage & { type: "HOST_STATUS" }) | null, isStale: boolean): RemoteButtonState {
   if (isStale || !status) return { kind: "disabled", reason: "offline" };
   if (status.blockedReason === "no-eligible-participants") return { kind: "disabled", reason: "no-eligible-participants" };
   if (status.locked || status.nextAction === "none") return { kind: "disabled", reason: "locked" };
+  if (status.nextAction === "reveal") return { kind: "reveal" };
   if (status.nextAction === "prepare") return { kind: "prepare" };
   if (status.nextAction === "clear") return { kind: "clear" };
   return { kind: "draw" };

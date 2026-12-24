@@ -52,18 +52,45 @@ export type WinnerRecord = {
   disqualifiedAt: string | null;
 };
 
-export type RevealMode = "sequential" | "simultaneous";
+export type RevealMode = "sequential" | "simultaneous" | "batch";
+export type StageTheme = "classic" | "A" | "B" | "C";
+export type PlayMode = "auto" | "semi";
+
+function parseTheme(value: unknown): StageTheme {
+  return value === "A" || value === "B" || value === "C" ? value : "classic";
+}
+
+function parseMode(value: unknown): RevealMode {
+  return value === "batch" || value === "simultaneous" ? value : "sequential";
+}
+
+function batchWidth(count: number, mode: RevealMode, size: number) {
+  if (mode === "sequential") return 1;
+  return mode === "batch" ? clampInt(size, 2, MAX_DRAW_COUNT_PER_ROUND, 5) : Math.max(1, count);
+}
+
+/** 預告使用每次新增人數，不是累計；與舞台共用同一個批寬。 */
+export function revealPlan(count: number, mode: RevealMode, size: number): number[] {
+  const total = clampInt(count, 0, MAX_DRAW_COUNT_PER_ROUND, 0);
+  const width = batchWidth(total, mode, size);
+  return Array.from({length: Math.ceil(total / width)}, (_, i) => Math.min(width, total - i * width));
+}
 
 /**
  * 一輪已經確定、但可能還沒到揭曉時間的抽選結果。`revealAt` 之前，任何分頁
- * （包含重新整理過的舞台或控制台）都應該顯示「抽選中」；`revealAt` 之後就
- * 是「已揭曉」——這個判斷只看目前時間與這筆資料，不依賴任何計時器活著。
+ * （包含重新整理過的舞台或控制台）都應該顯示「抽選中」；時間到且 waiting 為 false 後才
+ * 開始揭曉——這個判斷只看目前時間與這筆資料，不依賴任何計時器活著。
  */
 export type PendingReveal = {
   drawId: string;
   prizeId: string;
   winnerIds: string[];
   revealMode: RevealMode;
+  batchSize: number;
+  stageTheme: StageTheme;
+  /** 半自動時 revealAt 是最早可解封時間；解封後改為實際揭曉時間。 */
+  waiting: boolean;
+  startedAt: string;
   soundEnabled: boolean;
   /** 逐一揭曉時每位得獎者之間的間隔（毫秒）；一次揭曉時不使用。 */
   stepMs: number;
@@ -92,6 +119,9 @@ export type LotteryEventState = {
   prizes: EventPrize[];
   winners: WinnerRecord[];
   revealMode: RevealMode;
+  batchSize: number;
+  stageTheme: StageTheme;
+  playMode: PlayMode;
   animationDurationMs: number;
   soundEnabled: boolean;
   /** 舞台畫面上那顆固定的「開始抽獎」按鈕是否顯示；關閉後只能用鍵盤／簡報筆／手機遙控前進。 */
@@ -159,6 +189,9 @@ export function createEmptyEventState(now = new Date()): LotteryEventState {
     prizes: [],
     winners: [],
     revealMode: "sequential",
+    batchSize: 5,
+    stageTheme: "classic",
+    playMode: "auto",
     animationDurationMs: 3000,
     soundEnabled: true,
     stageButtonVisible: true,
@@ -328,7 +361,11 @@ function sanitizePendingReveal(value: unknown, prizeIds: Set<string>, winnerIds:
     drawId: typeof value.drawId === "string" && value.drawId !== "" ? value.drawId : generateId("draw"),
     prizeId,
     winnerIds: winnerIdList,
-    revealMode: value.revealMode === "simultaneous" ? "simultaneous" : "sequential",
+    revealMode: parseMode(value.revealMode),
+    batchSize: clampInt(value.batchSize, 2, MAX_DRAW_COUNT_PER_ROUND, 5),
+    stageTheme: parseTheme(value.stageTheme),
+    waiting: value.waiting === true,
+    startedAt: validIsoDate(value.startedAt) ?? revealAt,
     soundEnabled: value.soundEnabled !== false,
     stepMs: clampInt(value.stepMs, 0, 15_000, sequentialStepMs(winnerIdList.length)),
     revealAt,
@@ -376,7 +413,10 @@ export function sanitizeEventState(value: unknown, now = new Date()): LotteryEve
     participants,
     prizes,
     winners,
-    revealMode: data.revealMode === "simultaneous" ? "simultaneous" : "sequential",
+    revealMode: parseMode(data.revealMode),
+    batchSize: clampInt(data.batchSize, 2, MAX_DRAW_COUNT_PER_ROUND, 5),
+    stageTheme: parseTheme(data.stageTheme),
+    playMode: data.playMode === "semi" ? "semi" : "auto",
     animationDurationMs: clampInt(data.animationDurationMs, 1_000, 60_000, 3_000),
     soundEnabled: data.soundEnabled !== false,
     // 舊 localStorage／舊備份沒有這個欄位時安全回退為顯示（true）。
@@ -637,9 +677,10 @@ export function sequentialStepMs(winnerCount: number): number {
 
 /** 這一輪揭曉動畫與原版最後的展示緩衝都完成的時間點（毫秒 epoch）。 */
 export function pendingRevealCompleteAt(pendingReveal: PendingReveal): number {
-  const revealAtMs = Date.parse(pendingReveal.revealAt);
-  if (pendingReveal.revealMode !== "sequential" || pendingReveal.winnerIds.length <= 1) return revealAtMs + PRESENTATION_SETTLE_MS;
-  return revealAtMs + (pendingReveal.winnerIds.length - 1) * pendingReveal.stepMs + PRESENTATION_SETTLE_MS;
+  if (pendingReveal.waiting) return Infinity;
+  const { winnerIds, revealMode, batchSize, revealAt, stepMs } = pendingReveal;
+  const waves = Math.ceil(winnerIds.length / batchWidth(winnerIds.length, revealMode, batchSize));
+  return Date.parse(revealAt) + Math.max(0, waves - 1) * stepMs + PRESENTATION_SETTLE_MS;
 }
 
 /** 歷史名單預覽沿用原版一次揭曉的最後展示緩衝。 */
@@ -655,11 +696,11 @@ export function stagePreviewCompleteAt(stagePreview: StagePreview): number {
  */
 export function visibleWinnerCount(pendingReveal: PendingReveal, now = new Date()): number {
   const total = pendingReveal.winnerIds.length;
-  if (pendingReveal.revealMode === "simultaneous" || total <= 1) return total;
   const elapsed = now.getTime() - Date.parse(pendingReveal.revealAt);
-  if (elapsed < 0) return 0;
+  if (pendingReveal.waiting || elapsed < 0) return 0;
   if (pendingReveal.stepMs <= 0) return total;
-  return Math.min(total, Math.floor(elapsed / pendingReveal.stepMs) + 1);
+  const width = batchWidth(total, pendingReveal.revealMode, pendingReveal.batchSize);
+  return Math.min(total, width * (Math.floor(elapsed / pendingReveal.stepMs) + 1));
 }
 
 /**
@@ -688,7 +729,7 @@ export function drawEventWinners(state: LotteryEventState, prizeId: string, requ
     disqualifiedAt: null,
   }));
 
-  const revealLeadInMs = state.revealMode === "sequential"
+  const revealLeadInMs = state.revealMode === "sequential" && state.stageTheme === "classic"
     ? winners.length === 1 ? DEFAULT_SINGLE_SEQUENTIAL_MS : DEFAULT_SEQUENTIAL_STEP_MS
     : state.animationDurationMs;
   const pendingReveal: PendingReveal = {
@@ -696,8 +737,12 @@ export function drawEventWinners(state: LotteryEventState, prizeId: string, requ
     prizeId,
     winnerIds: winners.map((winner) => winner.id),
     revealMode: state.revealMode,
+    batchSize: state.batchSize,
+    stageTheme: state.stageTheme,
+    waiting: state.playMode === "semi",
+    startedAt: drawnAt,
     soundEnabled: state.soundEnabled,
-    stepMs: sequentialStepMs(winners.length),
+    stepMs: sequentialStepMs(revealPlan(winners.length, state.revealMode, state.batchSize).length),
     revealAt: new Date(now.getTime() + revealLeadInMs).toISOString(),
   };
 
@@ -840,7 +885,7 @@ export function resolveStageDisplay(state: LotteryEventState, now = new Date()):
   if (!state.activePrizeId) return { phase: "idle" };
   const pending = state.pendingReveal;
   if (pending && pending.prizeId === state.activePrizeId) {
-    const revealed = now.getTime() >= Date.parse(pending.revealAt);
+    const revealed = !pending.waiting && now.getTime() >= Date.parse(pending.revealAt);
     return revealed
       ? { phase: "revealed", prizeId: pending.prizeId, pendingReveal: pending }
       : { phase: "drawing", prizeId: pending.prizeId, pendingReveal: pending };
@@ -856,7 +901,18 @@ export function resolveStageDisplay(state: LotteryEventState, now = new Date()):
   return { phase: "prepared", prizeId: state.activePrizeId };
 }
 
+export function readyToReveal(p: PendingReveal | null, time: number): boolean {
+  return !!p?.waiting && time >= Date.parse(p.revealAt);
+}
+
+export function releaseReveal(state: LotteryEventState, drawId: string, now = new Date()): LotteryEventState {
+  const p = state.pendingReveal;
+  if (!p || p.drawId !== drawId || !readyToReveal(p, now.getTime())) return state;
+  return { ...state, pendingReveal: { ...p, waiting: false, revealAt: now.toISOString() } };
+}
+
 export type StageAdvanceAction =
+  | { action: "reveal"; drawId: string }
   | { action: "none" }
   | { action: "clear" }
   | { action: "prepare"; prizeId: string }
@@ -896,6 +952,9 @@ export function resolveStageShortcut(key: string): "advance" | "back" | null {
 export function resolveStageAdvance(state: LotteryEventState, now = new Date()): StageAdvanceAction {
   if (state.stageNotice !== null && now.getTime() < Date.parse(state.stageNotice.until)) {
     return { action: "none" };
+  }
+  if (state.pendingReveal && readyToReveal(state.pendingReveal, now.getTime())) {
+    return { action: "reveal", drawId: state.pendingReveal.drawId };
   }
   if (state.pendingReveal !== null && now.getTime() < pendingRevealCompleteAt(state.pendingReveal)) {
     return { action: "none" };

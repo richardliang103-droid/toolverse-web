@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  candidatePool,
+  candidatePool, releaseReveal, revealPlan,
   canDeleteParticipant,
   canDeletePrize,
   canDeleteRoster,
@@ -862,4 +862,46 @@ test("resolveStageShortcut：簡報筆／鍵盤按鍵對應（舞台與控制台
   for (const key of [" ", "Enter", "ArrowRight", "PageDown"]) assert.equal(resolveStageShortcut(key), "advance");
   for (const key of ["ArrowLeft", "PageUp", "Escape", "Backspace"]) assert.equal(resolveStageShortcut(key), "back");
   for (const key of ["a", "Tab", "Shift", "F", "1"]) assert.equal(resolveStageShortcut(key), null);
+});
+test("一次抽足，只改公布節奏；分批最後不足一批與逐一不同", () => {
+  const { state, prize } = buildBasicState();
+  assert.deepEqual(revealPlan(20, "batch", 5), [5,5,5,5]);
+  assert.deepEqual(revealPlan(3, "batch", 5), [3]);
+  assert.deepEqual(revealPlan(3, "batch", 1), [2,1]);
+  assert.deepEqual(revealPlan(0, "batch", 2), []);
+  for (const [revealMode, increments] of [["batch", [2,1]], ["simultaneous", [3]], ["sequential", [1,1,1]]]) {
+    const input = {...state, prizes:[{...prize,totalCount:3}], revealMode, batchSize:2};
+    const {nextState} = drawEventWinners(input,prize.id,3);
+    const p = sanitizeEventState(nextState).pendingReveal;
+    assert.equal(new Set(p.winnerIds).size,3);
+    const at = Date.parse(p.revealAt);
+    assert.equal(visibleWinnerCount(p,new Date(at-1)),0);
+    let total = 0;
+    increments.forEach((size,index) => {
+      total += size;
+      assert.equal(visibleWinnerCount(p,new Date(at+index*p.stepMs)),total);
+    });
+    assert.equal(pendingRevealCompleteAt(p),at+(increments.length-1)*p.stepMs+PRESENTATION_SETTLE_MS);
+  }
+});
+
+test("半自動等待一次，重新整理與重複揭曉不改結果；舊活動仍全自動", () => {
+  const {state,prize} = buildBasicState();
+  assert.equal(sanitizeEventState({}).playMode,"auto");
+  assert.equal(sanitizeEventState({}).stageTheme,"classic");
+  const {nextState} = drawEventWinners({...state,playMode:"semi",stageTheme:"B"},prize.id,2);
+  const saved = parseEventBackup(JSON.parse(exportEventBackup(nextState)));
+  const p = saved.pendingReveal;
+  const now = new Date(Date.parse(p.revealAt)+60000);
+  assert.equal(p.stageTheme,"B");
+  assert.equal(visibleWinnerCount(p,now),0);
+  assert.equal(resolveStageDisplay(saved,now).phase,"drawing");
+  assert.equal(resolveStageAdvance(saved,new Date(Date.parse(p.revealAt)-1)).action,"none");
+  assert.equal(resolveStageAdvance(saved,now).action,"reveal");
+  const after = releaseReveal(saved,p.drawId,now);
+  assert.deepEqual(after.winners,saved.winners);
+  assert.equal(visibleWinnerCount(after.pendingReveal,now),1);
+  assert.equal(resolveStageAdvance(after,now).action,"none");
+  assert.equal(releaseReveal(after,p.drawId,now),after);
+  assert.equal(releaseReveal(saved,"wrong-id",now),saved);
 });

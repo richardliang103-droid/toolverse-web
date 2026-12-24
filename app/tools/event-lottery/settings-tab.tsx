@@ -1,5 +1,7 @@
 "use client";
 
+import { PresentationControls } from "./presentation-controls";
+
 import { useRef } from "react";
 import { MAX_TITLE_LENGTH, totalParticipantCount, type LotteryEventState } from "@/lib/event-lottery";
 import { resizeImageToDataUrl, type Notice } from "./console-shared";
@@ -9,6 +11,7 @@ import type { useRemoteSession } from "./use-remote-session";
 type SettingsTabProps = {
   /** 見 prizes-tab.tsx 的說明：元件保持掛載，只是不輸出 DOM。 */
   active: boolean;
+  drawLocked: boolean;
   state: LotteryEventState;
   commit: (next: LotteryEventState) => void;
   showNotice: (text: string, tone?: Notice["tone"]) => void;
@@ -23,7 +26,7 @@ type SettingsTabProps = {
 };
 
 export function SettingsTab({
-  active, state, commit, showNotice,
+  active, drawLocked, state, commit, showNotice,
   eventTitleDraft, onEventTitleDraftChange, onUpdateEventTitle, availableCount, remote,
 }: SettingsTabProps) {
   const backgroundInputRef = useRef<HTMLInputElement>(null);
@@ -54,13 +57,8 @@ export function SettingsTab({
             <button className="button button-small button-blue" type="button" onClick={onUpdateEventTitle}>更新</button>
           </div>
         </label>
+        <PresentationControls state={state} commit={commit} disabled={drawLocked} />
         <div className="form-controls">
-          <label className="number-field" htmlFor="reveal-mode">抽獎模式
-            <select id="reveal-mode" className="key-input" value={state.revealMode} onChange={(event) => commit({ ...state, revealMode: event.target.value === "simultaneous" ? "simultaneous" : "sequential" })}>
-              <option value="sequential">逐次抽出</option>
-              <option value="simultaneous">一次抽出</option>
-            </select>
-          </label>
           <label className="number-field" htmlFor="animation-duration">抽獎動畫時間
             <input id="animation-duration" className="number-input" type="number" min={1} max={60} step={1} value={Math.round(state.animationDurationMs / 1000)} onChange={(event) => commit({ ...state, animationDurationMs: Math.min(60000, Math.max(1000, (Math.round(Number(event.target.value)) || 3) * 1000)) })} />
             <span className="event-lottery-field-suffix">秒</span>

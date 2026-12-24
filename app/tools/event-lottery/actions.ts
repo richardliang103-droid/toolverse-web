@@ -4,6 +4,8 @@ import {
   advanceStateRevision,
   clearStage as clearStageState,
   drawEventWinners,
+  releaseReveal,
+  pendingRevealCompleteAt,
   previewPrizeWinners,
   prepareStagePrize as prepareStagePrizeState,
   type LotteryEventState,
@@ -26,10 +28,15 @@ export type DrawActionResult = { ok: true; state: LotteryEventState } | { ok: fa
 
 type Post = (message: EventLotterySyncMessage) => void;
 
-export function prepareStage(prizeId: string, post: Post): Promise<DrawActionResult> {
+export function prepareStage(prizeId: string, post: Post, count?: number): Promise<DrawActionResult> {
   return withEventLotteryLock((): DrawActionResult => {
     const current = loadEventState();
-    const next = advanceStateRevision(prepareStagePrizeState(current, prizeId));
+    if (current.pendingReveal && Date.now() < pendingRevealCompleteAt(current.pendingReveal)) {
+      return { ok: false, reason: "請先完成本輪揭曉" };
+    }
+    const prepared = prepareStagePrizeState(current, prizeId);
+    if (count !== undefined) prepared.stageDrawCount = Math.min(prepared.stageDrawCount, count);
+    const next = advanceStateRevision(prepared);
     if (!saveEventState(next)) return { ok: false, reason: "儲存失敗，可能是瀏覽器儲存空間不足，請刪減圖片或紀錄後再試" };
     post({ type: "PREPARE_PRIZE", prizeId });
     return { ok: true, state: next };
@@ -47,6 +54,10 @@ export function prepareStage(prizeId: string, post: Post): Promise<DrawActionRes
 export function startDraw(prizeId: string, count: number, post: Post): Promise<DrawActionResult> {
   return withEventLotteryLock((): DrawActionResult => {
     const current = loadEventState();
+    // 在取得跨分頁鎖之後才檢查，避免舞台和控制台同時觸發兩輪。
+    if (current.pendingReveal && Date.now() < pendingRevealCompleteAt(current.pendingReveal)) {
+      return { ok: false, reason: "本輪尚未揭曉完畢" };
+    }
     let outcome;
     try {
       outcome = drawEventWinners(current, prizeId, count);
@@ -64,7 +75,7 @@ export function startDraw(prizeId: string, count: number, post: Post): Promise<D
     post({ type: "START_DRAW", prizeId });
     return { ok: true, state: nextState };
   }).then((result) => {
-    if (result.ok && result.state.pendingReveal) {
+    if (result.ok && result.state.pendingReveal && !result.state.pendingReveal.waiting) {
       const revealAt = result.state.pendingReveal.revealAt;
       const delay = Math.max(0, Date.parse(revealAt) - Date.now());
       window.setTimeout(() => post({ type: "DRAW_RESULT", prizeId }), delay);
@@ -94,5 +105,17 @@ export function previewPrizeWinnersAction(prizeId: string, post: Post): Promise<
     } catch (error) {
       return { ok: false, reason: error instanceof Error ? error.message : "無法顯示歷史得獎名單" };
     }
+  });
+}
+/** 不重抽、不消耗名額；同一輪只認第一次有效的揭曉指令。 */
+export function revealDraw(drawId: string, post: Post): Promise<DrawActionResult> {
+  return withEventLotteryLock((): DrawActionResult => {
+    const current = loadEventState();
+    const released = releaseReveal(current, drawId);
+    if (released === current) return { ok: true, state: current };
+    const next = advanceStateRevision(released);
+    if (!saveEventState(next)) return { ok: false, reason: "無法儲存揭曉狀態，請再試一次" };
+    post({ type: "DRAW_RESULT", prizeId: next.activePrizeId! });
+    return { ok: true, state: next };
   });
 }

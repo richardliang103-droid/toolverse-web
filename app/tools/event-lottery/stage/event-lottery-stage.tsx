@@ -20,8 +20,9 @@ import {
 import { connectRemoteChannel, type RemoteChannelHandle } from "@/lib/event-lottery-remote-channel";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase-browser";
 import type { RemoteMessage } from "@/lib/event-lottery-remote-types";
-import { clearStageAction, prepareStage, startDraw } from "../actions";
+import { clearStageAction, prepareStage, revealDraw, startDraw } from "../actions";
 import { loadEventState, useEventLotterySync } from "../sync";
+import { ThemeScene } from "./theme-scene";
 import { StageParticles } from "./stage-particles";
 
 /** 單輪超過這個人數時，只在第一位與最後一位放彩帶／出聲音，避免上百人逐一揭曉時
@@ -131,6 +132,9 @@ export function EventLotteryStage() {
   // 舞台不再讓「點擊畫面任何地方」都觸發抽獎，避免主持人或觀眾不小心點到背景
   // 就誤觸下一輪；改成一個明確的按鈕，這裡算出按鈕當下該顯示什麼、能不能按。
   const advanceAction = resolveStageAdvance(state, new Date(nowTick));
+  const holding = advanceAction.action === "reveal";
+  const stageTheme = state.pendingReveal?.stageTheme ?? state.stageTheme;
+  const themed = stageTheme !== "classic";
   const previewRolling = display.phase === "preview" && display.rolling;
   const sequentialRevealMode = display.phase === "revealed" ? display.pendingReveal.revealMode : null;
   const sequentialRevealTotal = display.phase === "revealed" ? display.pendingReveal.winnerIds.length : 0;
@@ -267,7 +271,7 @@ export function EventLotteryStage() {
       sendHostStatus();
       return;
     }
-    const result = action.action === "clear"
+    const result = action.action === "reveal" ? await revealDraw(action.drawId, post) : action.action === "clear"
       ? await clearStageAction(post)
       : action.action === "prepare"
         ? await prepareStage(action.prizeId, post)
@@ -377,17 +381,17 @@ export function EventLotteryStage() {
     const previewCompleteAt = state.stagePreview ? stagePreviewCompleteAt(state.stagePreview) : 0;
     if (!pending && !noticeUntil && !previewCompleteAt) return;
     const completeAt = pending ? pendingRevealCompleteAt(pending) : noticeUntil || previewCompleteAt;
-    if (Date.now() >= completeAt) return;
+    if (nowTick >= completeAt) return;
     const interval = setInterval(() => {
       const now = Date.now();
       setNowTick(now);
-      if (now >= completeAt) clearInterval(interval);
+      if (now >= completeAt || (pending?.waiting && now >= Date.parse(pending.revealAt))) clearInterval(interval);
     }, 50);
     return () => clearInterval(interval);
     // 刻意只依賴 drawId／revealAt／noticeUntil／previewRevealAt 這些原始值，不用整個 state 物件：其他跟
     // 這一輪無關的狀態變更（例如收到 STATE_UPDATED 重新讀取）不該讓計時器重開。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.pendingReveal?.drawId, state.pendingReveal?.revealAt, state.stageNotice?.until, state.stagePreview?.revealAt]);
+  }, [state.pendingReveal?.drawId, state.pendingReveal?.waiting, state.pendingReveal?.revealAt, state.stageNotice?.until, state.stagePreview?.revealAt]);
 
   useEffect(() => {
     if (display.phase === "drawing") liveDrawIdsRef.current.add(display.pendingReveal.drawId);
@@ -399,7 +403,7 @@ export function EventLotteryStage() {
   useEffect(() => {
     if (rollingSoundRef.current) clearInterval(rollingSoundRef.current);
     rollingSoundRef.current = null;
-    if (display.phase !== "drawing" && !previewRolling) return;
+    if (holding || (display.phase !== "drawing" && !previewRolling)) return;
     const soundEnabled = display.phase === "drawing" ? display.pendingReveal.soundEnabled : state.soundEnabled;
     if (!soundEnabled) return;
     rollingSoundRef.current = setInterval(() => {
@@ -411,7 +415,7 @@ export function EventLotteryStage() {
       rollingSoundRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [display.phase, previewRolling, state.pendingReveal?.drawId, state.pendingReveal?.soundEnabled, state.stagePreview?.revealAt, state.soundEnabled]);
+  }, [display.phase, holding, previewRolling, state.pendingReveal?.drawId, state.pendingReveal?.soundEnabled, state.stagePreview?.revealAt, state.soundEnabled]);
 
   // 慶祝效果（彩帶／音效）：只有全程在場的分頁才播放，且用「目前該顯示到第幾位」
   // 跟「上次已經慶祝到第幾位」的差距來補放，就算某一次 tick 一口氣跳過好幾位
@@ -425,10 +429,10 @@ export function EventLotteryStage() {
     if (visibleCount <= already) return;
     const total = pending.winnerIds.length;
     const celebrateEvery = total <= CELEBRATE_ALL_THRESHOLD;
-    for (let index = already; index < visibleCount; index += 1) {
+    for (let index = pending.revealMode === "batch" ? visibleCount - 1 : already; index < visibleCount; index += 1) {
       const isFirst = index === 0;
       const isLast = index === total - 1;
-      if (celebrateEvery || isFirst || isLast) {
+      if (celebrateEvery || isFirst || isLast || (pending.revealMode === "batch" && already === 0)) {
         fireConfetti(isLast);
         if (pending.soundEnabled) {
           const context = getSharedAudioContext(audioContextRef);
@@ -476,7 +480,7 @@ export function EventLotteryStage() {
   // 的那一刻才掛載，若再套上 index×0.08 秒的延遲，會晚一步才彈出、跟下一位的
   // 節奏錯開，所以逐個抽出固定用 0 秒。
   const staggerRevealCards = display.phase === "preview"
-    || (display.phase === "revealed" && display.pendingReveal.revealMode === "simultaneous");
+    || (!themed && display.phase === "revealed" && display.pendingReveal.revealMode === "simultaneous");
 
   useEffect(() => {
     if (winnerAutoScrollRef.current) clearInterval(winnerAutoScrollRef.current);
@@ -485,7 +489,7 @@ export function EventLotteryStage() {
     winnerAutoScrollDelayRef.current = null;
     const list = winnerListRef.current;
     const sequentialStillRolling = display.phase === "revealed"
-      && sequentialRevealMode === "sequential"
+      && sequentialRevealMode !== "simultaneous"
       && visibleCount < sequentialRevealTotal;
     if (!list || previewRolling || sequentialStillRolling || reducedMotion()) return;
     list.scrollTop = 0;
@@ -547,7 +551,7 @@ export function EventLotteryStage() {
       if (allPrizesDone && !currentState.activePrizeId) showTransientError("目前所有獎項皆已抽完！");
       return;
     }
-    const result = action.action === "clear"
+    const result = action.action === "reveal" ? await revealDraw(action.drawId, post) : action.action === "clear"
       ? await clearStageAction(post)
       : action.action === "prepare"
         ? await prepareStage(action.prizeId, post)
@@ -588,14 +592,14 @@ export function EventLotteryStage() {
     .map((id) => state.winners.find((winner) => winner.id === id))
     .filter((winner): winner is NonNullable<typeof winner> => Boolean(winner));
   const hasBackground = Boolean(state.backgroundImageDataUrl);
-  const rollingPool = activePrize ? candidatePool(state, activePrize.id) : [];
+  const rollingPool = activePrize && (!themed || display.phase === "prepared" || previewRolling) ? candidatePool(state, activePrize.id) : [];
   const rollingNames = rollingPool.length > 0 ? rollingPool.map((participant) => participant.name) : ["? ? ?", "- - -"];
   const rollingName = rollingNames[Math.floor(nowTick / 50) % rollingNames.length] ?? "? ? ?";
   const stageDrawCount = activePrize ? Math.min(state.stageDrawCount, remainingSlots(activePrize), rollingPool.length) : 0;
   const nextDrawablePrize = findNextDrawablePrize(state);
   const hasRemainingPrizes = state.prizes.some((prize) => remainingSlots(prize) > 0);
   const noEligibleParticipants = hasRemainingPrizes && !nextDrawablePrize;
-  const activePrizeNoEligible = Boolean(activePrize && remainingSlots(activePrize) > 0 && rollingPool.length === 0);
+  const activePrizeNoEligible = Boolean(display.phase === "prepared" && activePrize && remainingSlots(activePrize) > 0 && rollingPool.length === 0);
   // 原版會在抽獎開始時就依「本輪總人數」決定版型；逐一揭曉時不能因為
   // 目前只出現第一張卡片，就先套用單人超大版型，否則第二張出現時畫面會跳動。
   const winnerLayoutCount = display.phase === "revealed"
@@ -604,11 +608,11 @@ export function EventLotteryStage() {
       ? display.pendingReveal.winnerIds.length
     : display.phase === "preview" ? display.winnerIds.length : revealedWinners.length;
   const winnerScale = winnerLayoutCount === 1 ? "count-1" : winnerLayoutCount <= 4 ? "count-few" : winnerLayoutCount <= 10 ? "count-medium" : winnerLayoutCount <= 20 ? "count-many" : winnerLayoutCount <= 40 ? "count-huge" : "count-massive";
-  const sequentialStillRolling = display.phase === "revealed" && display.pendingReveal.revealMode === "sequential" && visibleCount < display.pendingReveal.winnerIds.length;
+  const sequentialStillRolling = display.phase === "revealed" && display.pendingReveal.revealMode !== "simultaneous" && visibleCount < display.pendingReveal.winnerIds.length;
   const presentationStillRolling = previewRolling || display.phase === "drawing" || sequentialStillRolling;
 
   const allPrizesDone = state.prizes.length > 0 && state.prizes.every((prize) => remainingSlots(prize) === 0);
-  const advanceLabel = advanceAction.action === "draw"
+  const advanceLabel = advanceAction.action === "reveal" ? "揭曉本輪" : advanceAction.action === "draw"
     ? "🎲 開始抽獎"
     : advanceAction.action === "prepare"
       ? "▶ 準備下一個獎項"
@@ -625,11 +629,12 @@ export function EventLotteryStage() {
   return (
     <div
       ref={stageRef}
+      data-theme-stage={stageTheme}
       className={`event-lottery-stage${hasBackground ? " event-lottery-stage-has-image" : ""}`}
       style={hasBackground ? { backgroundImage: `url(${state.backgroundImageDataUrl})` } : undefined}
       aria-label="活動抽獎舞台展示"
     >
-      <StageParticles />
+      {!themed && <StageParticles />}
       <div className="event-lottery-stage-scrim" aria-hidden="true" />
 
       <button
@@ -655,10 +660,13 @@ export function EventLotteryStage() {
         {!transientError && display.phase === "notice" && <h2>{display.message}</h2>}
         {!transientError && display.phase !== "idle" && display.phase !== "notice" && activePrize && (
           <>
-            {activePrize.imageDataUrl && <img key={activePrize.id} className="event-lottery-stage-prize-image" src={activePrize.imageDataUrl} alt="" />}
+            {activePrize.imageDataUrl && (!themed || display.phase !== "revealed") && <img key={activePrize.id} className="event-lottery-stage-prize-image" src={activePrize.imageDataUrl} alt="" />}
             <h2>
               {display.phase === "prepared"
                 ? activePrizeNoEligible ? `「${activePrizeDisplayName}」目前沒有符合資格的人員` : `即將抽出：${activePrizeDisplayName} 共 ${stageDrawCount} 名`
+                : holding ? `【${activePrizeDisplayName}】等待揭曉`
+                : display.phase === "revealed" && display.pendingReveal.revealMode === "batch" && sequentialStillRolling
+                  ? `【${activePrizeDisplayName}】已公布 ${visibleCount} / ${winnerLayoutCount} 名`
                 : presentationStillRolling
                   ? `【${activePrizeDisplayName}】 抽獎進行中...`
                   : `🎉 恭喜【${activePrizeDisplayName}】得獎者 🎉`}
@@ -670,7 +678,9 @@ export function EventLotteryStage() {
       <main className="event-lottery-stage-main">
         {transientError && <p className="event-lottery-stage-error">{transientError}</p>}
 
-        {!transientError && display.phase === "drawing" && activePrize && (
+        {!transientError && themed && (display.phase === "prepared" || display.phase === "drawing") && activePrize && <ThemeScene state={state} />}
+        {!transientError && !themed && holding && <p className="lottery-sealed">得獎名單已鎖定</p>}
+        {!transientError && !themed && !holding && display.phase === "drawing" && activePrize && (
           display.pendingReveal.revealMode === "sequential"
             ? <div className={`event-lottery-stage-winner-list ${winnerScale}`} aria-live="polite"><div className="event-lottery-stage-winner-card event-lottery-stage-rolling-card"><span>{rollingName}</span></div></div>
             : <div className="event-lottery-stage-slot-machine" aria-live="polite"><div className="event-lottery-stage-slot-window"><span>{rollingName}</span></div></div>
@@ -691,7 +701,7 @@ export function EventLotteryStage() {
                   {winner.disqualified && <span className="event-lottery-stage-winner-tag">已取消重抽</span>}
                 </div>
               ))}
-              {sequentialStillRolling && <div className="event-lottery-stage-winner-card event-lottery-stage-rolling-card" key="rolling"><span>{rollingName}</span></div>}
+              {sequentialStillRolling && sequentialRevealMode === "sequential" && !themed && <div className="event-lottery-stage-winner-card event-lottery-stage-rolling-card" key="rolling"><span>{rollingName}</span></div>}
             </div>
           </div>
         )}

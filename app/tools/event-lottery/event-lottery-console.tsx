@@ -21,6 +21,7 @@ import {
   parseEventBackup,
   parseParticipantsCsv,
   pendingRevealCompleteAt,
+  readyToReveal,
   remainingSlots,
   resolveStageShortcut,
   resetEventDraws,
@@ -32,7 +33,7 @@ import {
 } from "@/lib/event-lottery";
 import { downloadBlob } from "@/lib/download";
 import { encodingLabel, type DetectedTextEncoding, type TextEncodingPreference } from "@/lib/text-encoding";
-import { clearStageAction, prepareStage, previewPrizeWinnersAction, startDraw } from "./actions";
+import { clearStageAction, prepareStage, previewPrizeWinnersAction, revealDraw, startDraw } from "./actions";
 import { downloadXlsx, PARTICIPANT_TEMPLATE_COLUMNS, PARTICIPANT_TEMPLATE_ROWS, readTableFile, type Notice } from "./console-shared";
 import { DrawTab } from "./draw-tab";
 import { HistoryTab } from "./history-tab";
@@ -211,6 +212,7 @@ export function EventLotteryConsole() {
   // 解鎖優先看舞台的 DRAW_FINISHED 回報；如果舞台分頁根本沒開、或訊息漏接，
   // 用「理論播完時間 + 安全緩衝」當備援，避免控制台永遠鎖死。
   const pendingReveal = state.pendingReveal;
+  const revealReady = readyToReveal(pendingReveal, nowTick);
   const pendingAcked = pendingReveal !== null && ackedDrawIds.has(pendingReveal.drawId);
   const noticeLocked = state.stageNotice !== null && nowTick < Date.parse(state.stageNotice.until);
   const previewLocked = state.stagePreview !== null && nowTick < stagePreviewCompleteAt(state.stagePreview);
@@ -481,7 +483,7 @@ export function EventLotteryConsole() {
   // DrawTab 的 disabled 與 guard 是 UX；控制台 callback 才是跨入口共用的操作邊界。
   async function handlePrepareStage(prize: EventPrize) {
     if (drawLocked) return;
-    const result = await prepareStage(prize.id, post);
+    const result = await prepareStage(prize.id, post, state.stageDrawCount);
     if (!result.ok) { showNotice(result.reason, "error"); return; }
     setState(result.state);
     showNotice(`舞台已準備顯示「${prize.name}」`);
@@ -494,6 +496,13 @@ export function EventLotteryConsole() {
     if (!result.ok) { showNotice(result.reason, "error"); return; }
     setNotice(null);
     setState(result.state);
+  }
+
+  async function handleReveal() {
+    if (!revealReady || !pendingReveal) return;
+    const result = await revealDraw(pendingReveal.drawId, post);
+    if (result.ok) setState(result.state);
+    else showNotice(result.reason, "error");
   }
 
   async function handleClearStage() {
@@ -587,7 +596,7 @@ export function EventLotteryConsole() {
           👉 {nextAvailablePrize ? <>下一個：<strong>{nextAvailablePrize.name}</strong>（剩 {remainingSlots(nextAvailablePrize)}）</> : "—"}
         </span>
         <span className={`event-lottery-status-item ${drawLocked ? "event-lottery-status-locked" : "event-lottery-status-ready"}`}>
-          {drawLocked ? "🔒 前台播放中，請稍候" : "🔓 可以抽獎"}
+          {revealReady ? "等待揭曉本輪" : drawLocked ? "🔒 前台播放中，請稍候" : "🔓 可以抽獎"}
         </span>
         <span className="event-lottery-status-item">📱 {remoteStatusLabel}</span>
         <Link className="button button-small button-blue" href="/tools/event-lottery/stage" target="_blank" rel="noopener">開啟舞台展示 ↗</Link>
@@ -636,6 +645,7 @@ export function EventLotteryConsole() {
 
       <SettingsTab
         active={activeTab === "settings"}
+        drawLocked={drawLocked}
         state={state}
         commit={commit}
         showNotice={showNotice}
@@ -741,6 +751,8 @@ export function EventLotteryConsole() {
         previewLocked={previewLocked}
         onPrepareStage={handlePrepareStage}
         onStartDraw={handleStartDraw}
+        revealReady={revealReady}
+        onReveal={handleReveal}
         onClearStage={handleClearStage}
         onResetEvent={handleResetEvent}
         resetArmed={resetConfirm.armedId === "reset"}
@@ -857,7 +869,7 @@ export function EventLotteryConsole() {
             <p>2. <strong>設定獎項與圖片</strong>：切到「獎項管理」分頁手動新增獎項，或批次匯入 CSV／Excel 檔。您可以直接在獎項表格中點選名稱進行<strong>快速修改</strong>，也可以從資料夾將圖片直接<strong>拖曳</strong>進入表格的「圖片(可拖曳)」欄位。</p>
             <p>3. <strong>獎項排序</strong>：在獎項清單中，按住獎項左側的「☰」符號上下拖曳，即可調整抽獎順序；系統會自動存檔，也可以在新增時指定接在第幾項後。</p>
             <h3>二、抽獎設定與同步</h3>
-            <p>1. <strong>選擇抽獎模式</strong>：在上方控制列選擇「逐次抽出」（動畫一張一張翻出）或「一次抽出」（依據設定的<strong>抽獎動畫時間</strong>滾動後一次全開）。有音效需求也可在此開啟。</p>
+            <p>1. <strong>設定前台演出</strong>：在「活動設定」或「抽獎控制」選舞台主題。全自動按一次開始，半自動在動畫結束後再按一次揭曉。得獎名單只抽一次；逐一是每次公布一人，分批則依每批人數公布，例如抽 3 人、每批 2 人就是 2 人 → 1 人。要分輪抽選請調整「本輪抽出人數」。</p>
             <p>2. <strong>準備畫面</strong>：確認控制視窗有選到前台的視窗，會看到最上方前台大標題在閃爍，代表已可進行抽獎，系統即會按照匯入獎項名單順序抽出。若有要臨時改抽後續某個獎項，可在「抽獎控制」選擇獎項並點擊<strong>同步顯示於前台</strong>；若前台螢幕有開啟，此時會切換至該獎項的「即將抽出」預備畫面，上方的黃底提示也會即時更新目前的預定進度。</p>
             <p>3. <strong>前台快捷操控</strong>：可以直接在擁有前台大螢幕的電腦上按下<strong>空白鍵 / PageDown / 鍵盤方向鍵右鍵</strong>來觸發開獎（也支援 Enter、畫面下方的<strong>開始抽獎按鈕</strong>、投影筆與手機遙控）。前台畫面不會因為點擊背景其他地方而誤觸，只有按鈕、鍵盤、投影筆與手機遙控才會觸發下一步。前台支援<strong>智慧順序記憶</strong>，即使中途從後台跳著開獎，也會自動找到下一個尚未開出的獎項。若在後台操作完（例如剛按完取消重抽）忘了點回舞台分頁，簡報筆按鍵送到控制台分頁時會<strong>自動轉送給舞台執行</strong>；但游標停在輸入框或開著編輯視窗時不轉送，請先點一下頁面空白處或回到舞台。</p>
             <h3>三、突發狀況與歷史紀錄</h3>
