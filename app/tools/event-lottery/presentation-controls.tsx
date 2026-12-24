@@ -1,50 +1,67 @@
 "use client";
 
-import { MAX_DRAW_COUNT_PER_ROUND, revealPlan, type LotteryEventState, type StageTheme, type RevealMode } from "@/lib/event-lottery";
+import { MAX_DRAW_COUNT_PER_ROUND, STAGE_THEMES, revealPlan, type LotteryEventState, type Presentation } from "@/lib/event-lottery";
 
 type Props = {
   state: LotteryEventState;
-  commit: (next: LotteryEventState) => void;
   disabled?: boolean;
   count?: number;
-};
+  prefix?: string;
+} & (
+  | { commit: (next: LotteryEventState) => void; scope?: undefined }
+  | { scope: string; overrides: Partial<Presentation>; change: (value: Partial<Presentation>) => void }
+);
 
-export function PresentationControls({ state, commit, disabled = false, count }: Props) {
-  const waves = revealPlan(count ?? 0, state.revealMode, state.batchSize);
+const playback = {auto: "全自動", semi: "半自動"};
+const reveal = {simultaneous: "一次公布", sequential: "逐一公布", batch: "分批公布"};
+
+/** 活動設定改預設值；指定獎項時只寫入逐欄差異。 */
+export function PresentationControls(props: Props) {
+  const { state, disabled, count, prefix = "" } = props;
+  const local = props.scope !== undefined;
+  const overrides = local ? props.overrides : {};
+  const show = {...state, ...overrides};
+  const waves = revealPlan(count ?? 0, show.revealMode, show.batchSize);
   const sequence = waves.length > 8
     ? `${waves[0]} 人 × ${waves.length - 1} 次 → ${waves[waves.length - 1]} 人`
     : waves.map(size => `${size} 人`).join(" → ");
-  return (
-    <fieldset className="lottery-presentation" disabled={disabled}>
-      <legend>前台演出</legend>
-      <div className="event-lottery-inline-form">
-        <label className="number-field">舞台主題
-          <select className="key-input" id="stage-theme" value={state.stageTheme} onChange={e => commit({...state, stageTheme: e.target.value as StageTheme})}>
-            <option value="classic">經典舞台</option><option value="A">A · 星際姓名矩陣</option>
-            <option value="B">B · 黑金典藏卡牌</option><option value="C">C · 透明樂透機</option>
-          </select>
-        </label>
-        <label className="number-field">播放模式
-          <select className="key-input" id="play-mode" value={state.playMode} onChange={e => commit({...state, playMode: e.target.value === "semi" ? "semi" : "auto"})}>
-            <option value="auto">全自動 · 按一次</option><option value="semi">半自動 · 再按揭曉</option>
-          </select>
-        </label>
-        <label className="number-field">揭曉方式
-          <select className="key-input" id="reveal-mode" value={state.revealMode} onChange={e => commit({...state, revealMode: e.target.value as RevealMode})}>
-            <option value="simultaneous">一次公布</option><option value="sequential">逐一公布</option><option value="batch">分批公布</option>
-          </select>
-        </label>
-        {state.revealMode === "batch" && <label className="number-field">每批人數
-          <select id="batch-size" className="key-input" value={state.batchSize} onChange={e => commit({...state, batchSize: Number(e.target.value)})}>
-            {Array.from({length: Math.min(MAX_DRAW_COUNT_PER_ROUND, Math.max(20, count ?? 0, state.batchSize)) - 1}, (_, i) => <option key={i} value={i+2}>{i+2} 人</option>)}
-          </select>
-        </label>}
-      </div>
-      <p aria-live="polite">{waves.length > 0 ? <><strong>本輪 {count} 人：{sequence}</strong>　</> : ""}
-        {state.revealMode === "batch" && (waves.length === 1 ? "不超過每批人數，本輪一次公布。" : "同一批一起出現，最後一批只公布剩餘人數。")}
-        {state.revealMode === "sequential" && "每次公布一人。"}
-        {state.playMode === "auto" ? "開始後自動播完。" : "開始後再按一次揭曉全輪。"}
-      </p>
-    </fieldset>
-  );
+
+  function field(key: keyof Presentation, id: string, label: string, choices: Record<string, string>) {
+    const selected = local ? overrides[key] ?? "" : show[key];
+    function update(raw: string) {
+      const value = key === "batchSize" ? Number(raw) : raw;
+      if (props.scope === undefined) {
+        props.commit({...state, [key]: value});
+      } else {
+        const next = {...overrides, [key]: value};
+        if (!raw) delete next[key];
+        props.change(next);
+      }
+    }
+    return <label className="number-field">{label}
+      <select id={prefix + id} className="key-input" value={selected} onChange={e => update(e.target.value)}>
+        {local && <option value="">沿用 · {choices[state[key]]}</option>}
+        {Object.entries(choices).map(([value, title]) => <option value={value} key={value}>{title}</option>)}
+      </select>
+    </label>;
+  }
+
+  return <fieldset className="lottery-presentation" disabled={disabled}>
+    <legend>{local ? props.scope : "前台演出 · 活動預設"}</legend>
+    <div className="event-lottery-inline-form">
+      {field("stageTheme", "stage-theme", "舞台主題", STAGE_THEMES)}
+      {field("playMode", "play-mode", "播放模式", playback)}
+      {field("revealMode", "reveal-mode", "揭曉方式", reveal)}
+      {show.revealMode === "batch" && field("batchSize", "batch-size", "每批人數", Object.fromEntries(
+        Array.from({length: Math.min(MAX_DRAW_COUNT_PER_ROUND, Math.max(20, count ?? 0, state.batchSize, show.batchSize)) - 1}, (_, i) => [i + 2, `${i + 2} 人`])
+      ))}
+      {props.scope !== undefined && Object.keys(overrides).length > 0 && <button type="button" className="button button-small button-secondary" onClick={() => props.change({})}>全部沿用活動設定</button>}
+    </div>
+    <p aria-live="polite">{waves.length > 0 && <><strong>本輪 {count} 人：{sequence}</strong>　</>}
+      {show.revealMode === "batch" && (waves.length === 1 ? "不超過每批人數，本輪一次公布。" : "同一批一起出現，最後一批只公布剩餘人數。")}
+      {show.revealMode === "sequential" && "每次公布一人。"}
+      {show.playMode === "auto" ? "開始後自動播完。" : "開始後再按一次揭曉全輪。"}
+      {show.stageTheme === "G" && "光牆為候選姓名抽樣展示，熄燈不代表淘汰。"}
+    </p>
+  </fieldset>;
 }

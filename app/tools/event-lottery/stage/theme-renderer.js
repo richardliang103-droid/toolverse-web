@@ -1,9 +1,12 @@
+import { makePrizeEffect } from "./prize-effects.js";
+
 // Presentation only: sampled name textures never participate in winner selection.
 export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt) {
     const ctx = canvas.getContext('2d'), bg = backdrop.getContext('2d');
     if (!ctx || !bg || !ctx.roundRect)
         return null;
     let W = 0, H = 0, X = 0, Y = 0, R = 0, tier = 1, spin = 0, raf = 0, last = -100, slow = 0;
+    const effect = makePrizeEffect(theme, pool);
     const points = [], names = [];
     const { sin, cos, PI, min, max, sqrt, abs, round, floor } = Math, TAU = 2 * PI, clamp = v => max(0, min(v, 1)), mix = (a, b, p) => a + (b - a) * p, sm = v => (v = clamp(v), v * v * (3 - 2 * v)), pad = v => String(v).padStart(3, '0');
     function sprite(w, h, fn) { let c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c; }
@@ -40,6 +43,15 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt) {
         seed = 2028;
         let c = bg;
         c.clearRect(0, 0, W, H);
+        if (effect) {
+            const hue = {D:'#714494',E:'#23309d',F:'#466071',G:'#006052'}[theme];
+            glow(c,X,Y,R*1.65,hue+'85');
+            for (const [u,v,j] of stars.slice(0,130)) {
+                c.fillStyle = j>.7 ? '#fff7cf99' : '#dbeafe4a';
+                c.fillRect(W*u,H*v,1+j,1+j);
+            }
+            return;
+        }
         c.save();
         let gold = theme === 'B', sky = theme === 'A', tone = gold ? '#ffcd7a' : sky ? '#72eaff' : '#86caff';
         glow(c, X, Y, R * 2.22, sky ? '#143d70' : gold ? '#693f2088' : '#3164a7');
@@ -334,6 +346,11 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt) {
         c.clearRect(0, 0, W, H);
         c.save();
         c.translate(X, Y);
+        if (effect) {
+            effect(c, R, t, reduced.matches ? Number(m === 1) : m, !tier, W/H);
+            c.restore();
+            return;
+        }
         let active = reduced.matches ? 0 : sin(PI * m);
         {
             let n = [28, 70, 150][tier];

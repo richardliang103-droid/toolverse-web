@@ -1,5 +1,7 @@
 "use client";
 
+import { PresentationControls } from "./presentation-controls";
+
 import { useMemo, useRef, useState } from "react";
 import {
   canDeletePrize,
@@ -10,6 +12,8 @@ import {
   parsePrizesCsv,
   remainingSlots,
   type EventPrize,
+  type Presentation,
+  STAGE_THEMES,
   type LotteryEventState,
 } from "@/lib/event-lottery";
 import { encodingLabel, type DetectedTextEncoding, type TextEncodingPreference } from "@/lib/text-encoding";
@@ -34,6 +38,7 @@ type PrizesTabProps = {
 };
 
 export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEditPrize, onUpdatePrize, onShowPrizeWinners }: PrizesTabProps) {
+  const [presentation, setPresentation] = useState<Partial<Presentation>>({});
   const [prizeName, setPrizeName] = useState("");
   const [prizeCount, setPrizeCount] = useState(1);
   const [prizeAllowRepeat, setPrizeAllowRepeat] = useState(false);
@@ -93,10 +98,11 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
     const ordered = [...state.prizes].sort((a, b) => a.order - b.order);
     const insertIndex = Number.isInteger(insertAfter) && insertAfter >= 1 && insertAfter <= ordered.length ? insertAfter : ordered.length;
     const nextOrdered = [...ordered];
-    const created = createPrize({ name, totalCount: prizeCount, eligibleRosterIds: effectivePrizeRosterIds, allowRepeatWinners: prizeAllowRepeat, imageDataUrl: prizeImageDataUrl, order: insertIndex });
+    const created = createPrize({ name, presentation, totalCount: prizeCount, eligibleRosterIds: effectivePrizeRosterIds, allowRepeatWinners: prizeAllowRepeat, imageDataUrl: prizeImageDataUrl, order: insertIndex });
     nextOrdered.splice(insertIndex, 0, created);
     const prizes = nextOrdered.map((prize, index) => ({ ...prize, order: index }));
     commit({ ...state, prizes });
+    setPresentation({});
     setPrizeName(""); setPrizeCount(1); setPrizeAllowRepeat(false); setPrizeImageDataUrl(null); setPrizeRosterIds(firstRosterId ? [firstRosterId] : []); setPrizeInsertAfter("");
   }
 
@@ -191,6 +197,7 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
 
       <div className="event-lottery-subsection">
         <h3>手動新增獎項</h3>
+        <PresentationControls state={state} prefix="new-" scope="新獎項演出" overrides={presentation} change={setPresentation} count={prizeCount} />
         <div className="event-lottery-inline-form">
           <input className="key-input" type="text" placeholder="獎項名稱" value={prizeName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setPrizeName(event.target.value)} />
           <label className="number-field" htmlFor="prize-count">總數量
@@ -274,6 +281,7 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
                 <span className="event-lottery-prize-order" aria-label={`第 ${index + 1} 項`}>{index + 1}</span>
                 <div className="event-lottery-prize-name">
                   <input key={`${prize.id}:${prize.name}`} className="key-input" type="text" defaultValue={prize.name} maxLength={MAX_NAME_LENGTH} onBlur={(event) => onUpdatePrize(prize.id, { name: event.target.value.trim().slice(0, MAX_NAME_LENGTH) || prize.name })} aria-label={`獎項名稱：${prize.name}`} />
+                  <small>{prize.presentation?.stageTheme ? "指定" : "沿用"} · {STAGE_THEMES[prize.presentation?.stageTheme ?? state.stageTheme]}</small>
                 </div>
                 <div className="event-lottery-prize-qty">
                   <span className="event-lottery-prize-count"><strong>{prize.drawnCount}</strong><span aria-hidden="true">/</span>{prize.totalCount}</span>

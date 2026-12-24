@@ -380,3 +380,27 @@
 @keyframes lottery-turn { from { transform: perspective(800px) rotateY(90deg); } to { transform: perspective(800px) rotateY(0); } }
 @keyframes lottery-drop { from { transform: translateY(-40%) scale(.1); } 70% { transform: translateY(4%) scale(1.04); } to { transform: none; } }
 @keyframes lottery-hover { from { transform: perspective(600px) rotateY(-14deg); } to { transform: perspective(600px) translateY(-3%) rotateY(14deg); } }
+
+.event-lottery-prize-name { flex-direction: column; gap: 4px; align-items: stretch; }
+.event-lottery-prize-name small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.lottery-presentation legend { overflow-wrap: anywhere; max-width: 100%; }
+.lottery-presentation .number-field { flex: 1 1 160px; }
+.event-lottery-stage[data-theme-stage="D"] { --scene-ink: #221637; --scene-light: #ffda4d; }
+.event-lottery-stage[data-theme-stage="E"] { --scene-ink: #060d25; --scene-light: #b5e6ff; }
+.event-lottery-stage[data-theme-stage="F"] { --scene-ink: #101c2a; --scene-light: #ffd581; }
+.event-lottery-stage[data-theme-stage="G"] { --scene-ink: #021611; --scene-light: #89ffcd; }
+.event-lottery-stage[data-theme-stage="D"] .event-lottery-stage-winner-card { border-radius: 2px; border-width: 3px; box-shadow: 5px 5px #ae3054; }
+@media (prefers-reduced-motion: no-preference) {
+  .event-lottery-stage[data-theme-stage="D"] .event-lottery-stage-winner-card { animation-name: lottery-drop; animation-timing-function: steps(9); }
+  .event-lottery-stage[data-theme-stage="E"] .event-lottery-stage-winner-card { animation-name: prize-warp; }
+  .event-lottery-stage[data-theme-stage="F"] .event-lottery-stage-winner-card { animation-name: prize-vault; }
+  .event-lottery-stage[data-theme-stage="G"] .event-lottery-stage-winner-card { animation-name: prize-light; }
+}
+@keyframes prize-warp { from { transform: scale(.04) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes prize-vault { from { transform: perspective(800px) rotateY(80deg); } to { transform: none; } }
+@keyframes prize-light { from { transform: scaleY(.04); opacity: .2; } to { transform: none; opacity: 1; } }
+
+/* Keep the stage button below the canvas even when a prize has its own artwork. */
+.event-lottery-stage:has(.event-lottery-stage-advance-button) .lottery-theme-scene {
+  height: calc(100% - clamp(78px, 12vh, 120px));
+}

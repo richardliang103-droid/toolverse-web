@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
-import { candidatePool, type LotteryEventState } from "@/lib/event-lottery";
+import { candidatePool, resolvePresentation, type LotteryEventState } from "@/lib/event-lottery";
 
 export const ThemeScene = memo(function ThemeScene({state}: {state: LotteryEventState}) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -11,12 +11,12 @@ export const ThemeScene = memo(function ThemeScene({state}: {state: LotteryEvent
     let stopped = false;
     let cleanup: (() => void) | null = null;
     const pending = state.pendingReveal;
-    const theme = pending?.stageTheme ?? state.stageTheme;
+    const theme = pending?.stageTheme ?? resolvePresentation(state, state.activePrizeId).stageTheme;
     void import("./theme-renderer.js").then(({mountTheme}) => {
       if (stopped || !canvas.current || !backdrop.current) return;
       // Reconstruct the eligible pool as it stood before this round. Never highlight a chosen name.
       const ids = new Set(pending?.winnerIds);
-      const pool = theme === "A" && state.activePrizeId
+      const pool = (theme === "A" || theme === "G") && state.activePrizeId
         ? candidatePool({...state, winners: state.winners.filter(w => !ids.has(w.id))}, state.activePrizeId).map(p => p.name)
         : [];
       cleanup = mountTheme(canvas.current, backdrop.current, theme, pool,

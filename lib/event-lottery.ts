@@ -28,6 +28,7 @@ export type EventParticipant = {
 };
 
 export type EventPrize = {
+  presentation?: Partial<Presentation>;
   id: string;
   name: string;
   totalCount: number;
@@ -53,11 +54,37 @@ export type WinnerRecord = {
 };
 
 export type RevealMode = "sequential" | "simultaneous" | "batch";
-export type StageTheme = "classic" | "A" | "B" | "C";
+export const STAGE_THEMES = {
+  classic: "經典舞台", A: "A · 星際姓名矩陣", B: "B · 黑金典藏卡牌", C: "C · 透明樂透機",
+  D: "D · 像素扭蛋機", E: "E · 宇宙星際穿梭", F: "F · 金庫解鎖", G: "G · 萬人光牆",
+} as const;
+export type StageTheme = keyof typeof STAGE_THEMES;
+export type Presentation = { stageTheme: StageTheme; playMode: PlayMode; revealMode: RevealMode; batchSize: number };
 export type PlayMode = "auto" | "semi";
 
+function isTheme(value: unknown): value is StageTheme {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(STAGE_THEMES, value);
+}
+
 function parseTheme(value: unknown): StageTheme {
-  return value === "A" || value === "B" || value === "C" ? value : "classic";
+  return isTheme(value) ? value : "classic";
+}
+
+// 缺少欄位即繼承，不把目前活動的值寫死到獎項或舊備份。
+function parseOverrides(value: unknown): Partial<Presentation> {
+  const out: Partial<Presentation> = {};
+  if (!isRecord(value)) return out;
+  if (isTheme(value.stageTheme)) out.stageTheme = value.stageTheme;
+  if (value.playMode === "auto" || value.playMode === "semi") out.playMode = value.playMode;
+  if (value.revealMode === "sequential" || value.revealMode === "simultaneous" || value.revealMode === "batch") out.revealMode = value.revealMode;
+  if (typeof value.batchSize === "number" && Number.isInteger(value.batchSize) && value.batchSize >= 2 && value.batchSize <= MAX_DRAW_COUNT_PER_ROUND) out.batchSize = value.batchSize;
+  return out;
+}
+
+export function resolvePresentation(state: LotteryEventState, prizeId: string | null): Presentation {
+  const {stageTheme, playMode, revealMode, batchSize} = state;
+  const prize = prizeId ? state.prizes.find(p => p.id === prizeId) : undefined;
+  return {stageTheme, playMode, revealMode, batchSize, ...parseOverrides(prize?.presentation)};
 }
 
 function parseMode(value: unknown): RevealMode {
@@ -221,7 +248,7 @@ export function createParticipant(input: { name: string; employeeId?: string; de
   };
 }
 
-export function createPrize(input: { name: string; totalCount: number; eligibleRosterIds?: string[]; allowRepeatWinners?: boolean; imageDataUrl?: string | null; order: number }): EventPrize {
+export function createPrize(input: { presentation?: Partial<Presentation>; name: string; totalCount: number; eligibleRosterIds?: string[]; allowRepeatWinners?: boolean; imageDataUrl?: string | null; order: number }): EventPrize {
   return {
     id: generateId("prize"),
     name: clampString(input.name, MAX_NAME_LENGTH),
@@ -230,6 +257,7 @@ export function createPrize(input: { name: string; totalCount: number; eligibleR
     imageDataUrl: isValidImageDataUrl(input.imageDataUrl) ? input.imageDataUrl : null,
     eligibleRosterIds: [...new Set(input.eligibleRosterIds ?? [])],
     allowRepeatWinners: input.allowRepeatWinners === true,
+    presentation: parseOverrides(input.presentation),
     order: input.order,
   };
 }
@@ -309,6 +337,7 @@ function sanitizePrizeList(value: unknown, rosters: Roster[]): EventPrize[] {
       imageDataUrl: isValidImageDataUrl(item.imageDataUrl) ? item.imageDataUrl : null,
       eligibleRosterIds,
       allowRepeatWinners: item.allowRepeatWinners === true,
+      presentation: parseOverrides(item.presentation),
       order: clampInt(item.order, 0, 1_000_000, prizes.length),
     });
     if (prizes.length >= MAX_PRIZES) break;
@@ -729,20 +758,21 @@ export function drawEventWinners(state: LotteryEventState, prizeId: string, requ
     disqualifiedAt: null,
   }));
 
-  const revealLeadInMs = state.revealMode === "sequential" && state.stageTheme === "classic"
+  const show = resolvePresentation(state, prizeId);
+  const revealLeadInMs = show.revealMode === "sequential" && show.stageTheme === "classic"
     ? winners.length === 1 ? DEFAULT_SINGLE_SEQUENTIAL_MS : DEFAULT_SEQUENTIAL_STEP_MS
     : state.animationDurationMs;
   const pendingReveal: PendingReveal = {
     drawId: generateId("draw"),
     prizeId,
     winnerIds: winners.map((winner) => winner.id),
-    revealMode: state.revealMode,
-    batchSize: state.batchSize,
-    stageTheme: state.stageTheme,
-    waiting: state.playMode === "semi",
+    revealMode: show.revealMode,
+    batchSize: show.batchSize,
+    stageTheme: show.stageTheme,
+    waiting: show.playMode === "semi",
     startedAt: drawnAt,
     soundEnabled: state.soundEnabled,
-    stepMs: sequentialStepMs(revealPlan(winners.length, state.revealMode, state.batchSize).length),
+    stepMs: sequentialStepMs(revealPlan(winners.length, show.revealMode, show.batchSize).length),
     revealAt: new Date(now.getTime() + revealLeadInMs).toISOString(),
   };
 

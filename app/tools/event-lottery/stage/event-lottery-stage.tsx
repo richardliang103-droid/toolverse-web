@@ -2,7 +2,7 @@
 
 import confetti from "canvas-confetti";
 import { useEffect, useRef, useState } from "react";
-import { candidatePool, createEmptyEventState, findNextDrawablePrize, pendingRevealCompleteAt, remainingSlots, resolveStageAdvance, resolveStageDisplay, resolveStageShortcut, stagePreviewCompleteAt, visibleWinnerCount, type LotteryEventState, type PendingReveal } from "@/lib/event-lottery";
+import { candidatePool, resolvePresentation, createEmptyEventState, findNextDrawablePrize, pendingRevealCompleteAt, remainingSlots, resolveStageAdvance, resolveStageDisplay, resolveStageShortcut, stagePreviewCompleteAt, visibleWinnerCount, type LotteryEventState, type PendingReveal } from "@/lib/event-lottery";
 import {
   buildHostStatus,
   commitAcceptedCommand,
@@ -133,7 +133,7 @@ export function EventLotteryStage() {
   // 就誤觸下一輪；改成一個明確的按鈕，這裡算出按鈕當下該顯示什麼、能不能按。
   const advanceAction = resolveStageAdvance(state, new Date(nowTick));
   const holding = advanceAction.action === "reveal";
-  const stageTheme = state.pendingReveal?.stageTheme ?? state.stageTheme;
+  const stageTheme = state.pendingReveal?.stageTheme ?? resolvePresentation(state, state.activePrizeId).stageTheme;
   const themed = stageTheme !== "classic";
   const previewRolling = display.phase === "preview" && display.rolling;
   const sequentialRevealMode = display.phase === "revealed" ? display.pendingReveal.revealMode : null;

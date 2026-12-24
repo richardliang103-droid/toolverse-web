@@ -68,6 +68,8 @@ export function DrawTab({
   // 避免剛開頁面就誤觸第一個獎項。
   const effectiveDrawPrizeId = orderedPrizes.some((prize) => prize.id === drawPrizeId) ? drawPrizeId : "";
   const drawTargetPrize = orderedPrizes.find((prize) => prize.id === effectiveDrawPrizeId) ?? null;
+  const presentationPrize = drawLocked && state.pendingReveal
+    ? orderedPrizes.find(p => p.id === state.pendingReveal?.prizeId) : drawTargetPrize;
   const drawCandidates = drawTargetPrize ? candidatePool(state, drawTargetPrize.id) : [];
   const drawRemaining = drawTargetPrize ? remainingSlots(drawTargetPrize) : 0;
   const remainingPrizes = orderedPrizes.filter((prize) => remainingSlots(prize) > 0);
@@ -114,7 +116,11 @@ export function DrawTab({
                 <input id="draw-count" className="number-input" type="number" min={1} max={Math.max(1, drawRemaining)} value={state.stageDrawCount} disabled={drawLocked} onChange={(event) => handleStageDrawCountChange(Number(event.target.value))} />
               </label>
             </div>
-            <PresentationControls state={state} commit={commit} disabled={drawLocked} count={drawLocked && state.pendingReveal ? state.pendingReveal.winnerIds.length : drawTargetPrize ? Math.min(state.stageDrawCount, drawRemaining, drawCandidates.length) : undefined} />
+            {presentationPrize ? <PresentationControls state={state} disabled={drawLocked}
+              scope={`獎項演出 · ${presentationPrize.name}`} overrides={presentationPrize.presentation ?? {}}
+              change={presentation => commit({...state, prizes: state.prizes.map(p => p.id === presentationPrize.id ? {...p, presentation} : p)})}
+              count={drawLocked && state.pendingReveal ? state.pendingReveal.winnerIds.length : Math.min(state.stageDrawCount, drawRemaining, drawCandidates.length)} />
+              : <PresentationControls state={state} commit={commit} disabled={drawLocked} />}
             {drawTargetPrize && <p className="panel-meta">符合資格的候選人：{drawCandidates.length} 位 · 獎項剩餘名額：{drawRemaining} 個</p>}
             <div className="event-lottery-quick-actions">
               <button className="button button-secondary" type="button" onClick={handlePrepareStage} disabled={drawLocked || !drawTargetPrize}>同步顯示於前台</button>

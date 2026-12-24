@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  candidatePool, releaseReveal, revealPlan,
+  candidatePool, releaseReveal, revealPlan, resolvePresentation,
   canDeleteParticipant,
   canDeletePrize,
   canDeleteRoster,
@@ -904,4 +904,49 @@ test("半自動等待一次，重新整理與重複揭曉不改結果；舊活�
   assert.equal(resolveStageAdvance(after,now).action,"none");
   assert.equal(releaseReveal(after,p.drawId,now),after);
   assert.equal(releaseReveal(saved,"wrong-id",now),saved);
+});
+
+test("每項逐欄沿用活動設定，改活動或調序不會覆蓋指定值", () => {
+  const {state, prize} = buildBasicState();
+  const other = createPrize({ name:"普獎", order:1, totalCount:2, presentation:{stageTheme:"F", playMode:"semi"} });
+  const input = {...state, stageTheme:"D", revealMode:"batch", batchSize:7, prizes:[prize,other]};
+  const saved = parseEventBackup(JSON.parse(exportEventBackup(input)));
+  assert.equal(resolvePresentation(saved,prize.id).stageTheme,"D");
+  const updated = {...saved,stageTheme:"G",batchSize:3,prizes:[...saved.prizes].reverse()};
+  assert.equal(resolvePresentation(updated,prize.id).stageTheme,"G");
+  assert.equal(resolvePresentation(updated,other.id).stageTheme,"F");
+  assert.equal(resolvePresentation(updated,other.id).batchSize,3);
+  assert.equal(resolvePresentation(updated,other.id).playMode,"semi");
+  const reset = {...updated,prizes:[{...other,presentation:{}}]};
+  assert.equal(resolvePresentation(reset,other.id).stageTheme,"G");
+});
+
+test("經典及 A–G：新建、抽選、還原保留本輪主題與播放、分批設定", () => {
+  const {state, prize} = buildBasicState();
+  for (const stageTheme of ["classic",..."ABCDEFG"]) {
+    const presentation = {stageTheme, playMode:"semi",revealMode:"batch",batchSize:2};
+    const input = {...state,stageTheme:"A", prizes:[{...prize,totalCount:3,presentation}]};
+    const {nextState} = drawEventWinners(input,prize.id,3);
+    const saved = sanitizeEventState({...nextState,prizes:[{...nextState.prizes[0], presentation:{stageTheme:"B"}}]});
+    const pending = saved.pendingReveal;
+    assert.equal(pending.stageTheme,stageTheme);
+    assert.equal(pending.waiting,true);
+    assert.equal(pending.revealMode,"batch");
+    assert.equal(pending.batchSize,2);
+    const at = new Date(pending.revealAt);
+    const released = releaseReveal(saved,pending.drawId,at);
+    assert.equal(visibleWinnerCount(released.pendingReveal,at),2);
+    assert.deepEqual(released.winners,nextState.winners);
+  }
+});
+
+test("舊獎項與非法覆寫回到活動設定，不採用未知欄位",()=>{
+  const {state,prize}=buildBasicState();
+  for (const presentation of [undefined,null,{stageTheme:"Z",playMode:"bad",revealMode:"no",batchSize:-2,unknown:1}]) {
+    const s=sanitizeEventState({...state,stageTheme:"E",playMode:"semi",batchSize:8,prizes:[{...prize,presentation}]});
+    assert.equal(resolvePresentation(s,prize.id).stageTheme,"E");
+    assert.equal(resolvePresentation(s,prize.id).batchSize,8);
+    assert.equal(resolvePresentation(s,prize.id).playMode,"semi");
+    assert.equal(s.prizes[0].presentation?.unknown,undefined);
+  }
 });
