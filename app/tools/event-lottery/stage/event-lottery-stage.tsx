@@ -135,6 +135,9 @@ export function EventLotteryStage() {
   const holding = advanceAction.action === "reveal";
   const stageTheme = state.pendingReveal?.stageTheme ?? resolvePresentation(state, state.activePrizeId).stageTheme;
   const themed = stageTheme !== "classic";
+  // Keep the canvas mounted during the visual handoff. Draw and winner timestamps are unchanged.
+  const leaving = display.phase === "revealed" && ["D", "E", "F", "G"].includes(stageTheme)
+    && nowTick - Date.parse(display.pendingReveal.revealAt) < 350;
   const previewRolling = display.phase === "preview" && display.rolling;
   const sequentialRevealMode = display.phase === "revealed" ? display.pendingReveal.revealMode : null;
   const sequentialRevealTotal = display.phase === "revealed" ? display.pendingReveal.winnerIds.length : 0;
@@ -660,7 +663,7 @@ export function EventLotteryStage() {
         {!transientError && display.phase === "notice" && <h2>{display.message}</h2>}
         {!transientError && display.phase !== "idle" && display.phase !== "notice" && activePrize && (
           <>
-            {activePrize.imageDataUrl && (!themed || display.phase !== "revealed") && <img key={activePrize.id} className="event-lottery-stage-prize-image" src={activePrize.imageDataUrl} alt="" />}
+            {activePrize.imageDataUrl && (!themed || display.phase !== "revealed" || leaving) && <img key={activePrize.id} className="event-lottery-stage-prize-image" src={activePrize.imageDataUrl} alt="" />}
             <h2>
               {display.phase === "prepared"
                 ? activePrizeNoEligible ? `「${activePrizeDisplayName}」目前沒有符合資格的人員` : `即將抽出：${activePrizeDisplayName} 共 ${stageDrawCount} 名`
@@ -678,7 +681,7 @@ export function EventLotteryStage() {
       <main className="event-lottery-stage-main">
         {transientError && <p className="event-lottery-stage-error">{transientError}</p>}
 
-        {!transientError && themed && (display.phase === "prepared" || display.phase === "drawing") && activePrize && <ThemeScene state={state} />}
+        {!transientError && themed && (display.phase === "prepared" || display.phase === "drawing" || leaving) && activePrize && <ThemeScene state={state} />}
         {!transientError && !themed && holding && <p className="lottery-sealed">得獎名單已鎖定</p>}
         {!transientError && !themed && !holding && display.phase === "drawing" && activePrize && (
           display.pendingReveal.revealMode === "sequential"

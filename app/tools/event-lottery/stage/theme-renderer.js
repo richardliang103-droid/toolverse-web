@@ -1,12 +1,13 @@
-import { makePrizeEffect } from "./prize-effects.js";
+import { makePrizeEffect, effectFrame } from "./prize-effects.js";
 
 // Presentation only: sampled name textures never participate in winner selection.
-export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt) {
+export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, waiting, count) {
     const ctx = canvas.getContext('2d'), bg = backdrop.getContext('2d');
     if (!ctx || !bg || !ctx.roundRect)
         return null;
     let W = 0, H = 0, X = 0, Y = 0, R = 0, tier = 1, spin = 0, raf = 0, last = -100, slow = 0;
     const effect = makePrizeEffect(theme, pool);
+    const stage = canvas.closest('.event-lottery-stage');
     const points = [], names = [];
     const { sin, cos, PI, min, max, sqrt, abs, round, floor } = Math, TAU = 2 * PI, clamp = v => max(0, min(v, 1)), mix = (a, b, p) => a + (b - a) * p, sm = v => (v = clamp(v), v * v * (3 - 2 * v)), pad = v => String(v).padStart(3, '0');
     function sprite(w, h, fn) { let c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c; }
@@ -341,13 +342,19 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt) {
         }
         last = now;
         const c = ctx, t = reduced.matches ? 0 : now / 1000;
-        const m = readyAt ? clamp((Date.now() - startedAt) / max(1, readyAt - startedAt)) : 0;
+        const clock = Date.now();
+        const m = readyAt ? clamp((clock - startedAt) / max(1, readyAt - startedAt)) : 0;
         const p = reduced.matches ? 0 : sm(m / .86), u = reduced.matches ? Number(m === 1) : clamp((m - .635) / .365), z = sm(u);
         c.clearRect(0, 0, W, H);
         c.save();
         c.translate(X, Y);
         if (effect) {
-            effect(c, R, t, reduced.matches ? Number(m === 1) : m, !tier, W/H);
+            const elapsed = readyAt && !waiting && clock >= readyAt ? clock - readyAt : null;
+            const view = effectFrame(theme, m, elapsed, waiting, reduced.matches);
+            canvas.style.opacity = backdrop.style.opacity = String(view.opacity);
+            stage?.style.setProperty('--stage-flash', String(view.flash));
+            stage?.style.setProperty('--stage-enter', String(view.leave));
+            if (view.opacity > 0) effect(c, R, t, view, !tier, W/H, count, startedAt);
             c.restore();
             return;
         }
@@ -381,5 +388,13 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt) {
     observer.observe(canvas);
     resize();
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); };
+    return () => {
+        cancelAnimationFrame(raf);
+        observer.disconnect();
+        if (effect) {
+            canvas.style.opacity = backdrop.style.opacity = '';
+            stage?.style.removeProperty('--stage-flash');
+            stage?.style.removeProperty('--stage-enter');
+        }
+    };
 }

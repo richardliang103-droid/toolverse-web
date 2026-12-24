@@ -20,7 +20,8 @@ export const ThemeScene = memo(function ThemeScene({state}: {state: LotteryEvent
         ? candidatePool({...state, winners: state.winners.filter(w => !ids.has(w.id))}, state.activePrizeId).map(p => p.name)
         : [];
       cleanup = mountTheme(canvas.current, backdrop.current, theme, pool,
-        pending ? Date.parse(pending.startedAt) : 0, pending ? Date.parse(pending.revealAt) : 0);
+        pending ? Date.parse(pending.startedAt) : 0, pending ? Date.parse(pending.revealAt) : 0,
+        pending?.waiting ?? false, pending?.winnerIds.length ?? 1);
       setFailed(!cleanup);
     }).catch(() => { if (!stopped) setFailed(true); });
     return () => { stopped = true; cleanup?.(); };

@@ -404,3 +404,15 @@
 .event-lottery-stage:has(.event-lottery-stage-advance-button) .lottery-theme-scene {
   height: calc(100% - clamp(78px, 12vh, 120px));
 }
+
+/* Only the animated exit overlaps the results; neither grid resizes its sibling. */
+.lottery-theme-scene + .event-lottery-stage-reveal {
+  position: absolute; inset: 0; opacity: var(--stage-enter, 1);
+}
+.event-lottery-stage:has(.lottery-theme-scene)::after {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: white; opacity: var(--stage-flash, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .event-lottery-stage:has(.lottery-theme-scene)::after { display: none; }
+}

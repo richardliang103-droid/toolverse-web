@@ -950,3 +950,42 @@ test("舊獎項與非法覆寫回到活動設定，不採用未知欄位",()=>{
     assert.equal(s.prizes[0].presentation?.unknown,undefined);
   }
 });
+
+import { effectFrame, scanLights, vaultPosition } from "../app/tools/event-lottery/stage/prize-effects.js";
+
+test("stage exit uses a 350 ms fade; waiting and reduced motion never hold a white screen", () => {
+  for (const theme of "DEFG") {
+    assert.equal(effectFrame(theme, 1, 0).flash, .85);
+    assert.equal(effectFrame(theme, 1, 175).scale, 1.09);
+    assert.equal(effectFrame(theme, 1, 175).flash, .425);
+    assert.equal(effectFrame(theme, 1, 350).opacity, 0);
+    assert.equal(effectFrame(theme, 1, null, true).flash, 0);
+    assert.equal(effectFrame(theme, 1, 0, false, true).flash, 0);
+  }
+  assert.equal(effectFrame("F", 1, null).flash, .9);
+});
+
+test("vault stops three times before retraction and holds a five percent gap", () => {
+  for (const end of [.12, .25, .38]) {
+    assert.equal(vaultPosition(end - .029).turn, vaultPosition(end).turn);
+  }
+  assert.equal(vaultPosition(.52).unlock, 1);
+  assert.equal(vaultPosition(.55).open, 0);
+  assert.equal(vaultPosition(.61).open, .05);
+  assert.equal(vaultPosition(1).open, 1);
+});
+
+test("wall highlights unique tiles on a stable tick and narrows to the center", () => {
+  for (const m of [.01, .23, .479]) {
+    const hot = scanLights(9, 7, 63, m, 3, 42);
+    assert.ok(hot.size >= 8 && hot.size <= 12);
+    assert.deepEqual(hot, scanLights(9, 7, 63, m, 3, 42));
+  }
+  for (const k of scanLights(9, 7, 63, .819, 3, 42)) {
+    assert.ok(Math.abs(k % 9 - 4) <= 1 && Math.abs(Math.floor(k / 9) - 3) <= 1);
+  }
+  assert.deepEqual(scanLights(9, 7, 63, .82, 3, 42), new Set([30, 31, 32]));
+  assert.deepEqual(scanLights(9, 7, 63, .819, 3, 42), scanLights(9, 7, 63, .82, 3, 42));
+  assert.equal(scanLights(1, 1, 1, 1, 3, 42).size, 1);
+  assert.equal(scanLights(9, 7, 63, .96, 1, 42).size, 1);
+});

@@ -106,91 +106,233 @@ function arcade() {
   };
 }
 
-// E — A tilted spiral accelerates through a vanishing point, then a star ignites.
-function warp(c,t,m,low) {
-  const speed=ramp(m,.05,.47)*(1-ramp(m,.57,.88));
-  const star=ramp(m,.62,.97), flight=ramp(m,0,.89);
-  const count=low?310:650;
-  beam(c,0,0,420,'#243f967e');beam(c,0,0,208,'#4078fa94');
-  c.save();c.rotate(-.23+.46*flight);c.globalCompositeOperation='lighter';
-  for(let i=0;i<count;i++) {
-    const f=(i*.61803398875+.018*t+flight*1.48)%1;
-    const a=i*2.39996+t*.094+(1-speed)*f*3.2;
-    const r=12+f*f*390, x=cos(a)*r, y=sin(a)*(r*(.44+.53*speed))+26*sin(41*i);
-    const length=speed*(.09+.61*f), s=(.36+f*1.9)*(i%17===0?1.65:1);
-    const col=i%5===0?'#ffa96d':i%3?'#5088f9':'#8be4ff';
-    c.globalAlpha=(.26+.71*f)*(1-.74*star);
-    if(speed>.024){
-      c.lineWidth=s*.77;c.strokeStyle=col;c.beginPath();c.moveTo(x*(1-length),y*(1-length));c.lineTo(x,y);c.stroke();
-    }else{c.fillStyle=col;c.fillRect(x,y,s,s);}
-    if(i%49===0)glint(c,x,y,s*4,'#f0feff');
-  }
-  c.globalAlpha=1;
-  for(let j=0;j<5;j++){
-    const w=62+j*15+speed*82, angle=t*.35+j*.12+flight*3;
-    c.beginPath();c.ellipse(0,0,w,w*(.32+.5*speed),-.22,angle,angle+PI*1.58);
-    c.strokeStyle=j%2?'#78bdfd93':'#ffb99580';c.lineWidth=1+j*.45;c.stroke();
+// Visual clock only. A held draw stays lit without parking on the final flash.
+export function effectFrame(theme, m, elapsed, waiting = false, reduced = false) {
+  const leaving = elapsed !== null;
+  const leave = leaving ? (reduced ? 1 : min(1, max(0, elapsed / 350))) : 0;
+  const bloom = theme === 'F' ? .9 * ramp(m, .88, 1) : theme === 'E' ? .85 * ramp(m, .93, 1) : 0;
+  return {
+    leave, scale: 1 + .18 * leave, opacity: 1 - leave,
+    flash: reduced || waiting ? 0 : leaving ? .85 * (1 - leave) : bloom,
+    progress: reduced ? 0 : waiting && (theme === 'E' || theme === 'F') ? min(m, .88) : m,
+  };
+}
+
+// One bounded translation in CSS pixels, before mapping the 480-unit scene.
+function shake(ctx, intensity, t) {
+  const angle = t * 193 + 2 * sin(t * 87);
+  ctx.translate(intensity * cos(angle), intensity * sin(angle));
+}
+function flare(c, x, y, width, height, color) {
+  c.save(); c.translate(x,y); c.scale(1,height/width);
+  beam(c,0,0,width,color); c.restore();
+}
+function rays(c, n, angle, length, width, color) {
+  c.save(); c.rotate(angle); c.fillStyle=color;
+  for(let i=0;i<n;i++) {
+    const r=length*(.68+.32*sin(31*i+1));
+    c.rotate(TAU/n); c.beginPath(); c.moveTo(0,0);
+    c.lineTo(r,0); c.lineTo(r*.94,width*(i%3+1)); c.fill();
   }
   c.restore();
-  const core=30+6*sin(t*1.6)+star*49;
-  beam(c,0,0,core*3.1,'#76ceffe3');
-  disc(c,0,0,core,'#061535','#fde1b0',2.5);
-  if(star>0){
-    beam(c,0,0,core*2.7,'#ffe8b3');
-    disc(c,0,0,core*star*.88,'#fffbf2');
-    glint(c,0,0,star*(186+14*sin(t*2)),'#fffef4');
-    c.save();c.scale(1,.045);beam(c,0,0,star*480,'#fffde6');c.restore();
+}
+function atmosphere(c, t, low, color) {
+  c.save(); c.globalCompositeOperation='lighter';
+  c.globalAlpha=.055; rays(c,19,.07*t,615,22,color);
+  for(let i=0;i<(low?32:78);i++) {
+    const depth=(i%5+1)/5, y=275-((i*93+t*(9+depth*24))%550);
+    const x=490*sin(i*19.23)+11*cos(t*.6+i), size=.6+depth*1.65;
+    c.globalAlpha=.35+.24*sin(t*1.8+i*2.4); c.fillStyle=color;
+    c.fillRect(x,y,size,size);
+    if(i%9===0)beam(c,x,y,9,color+'62');
+  }
+  c.restore();
+}
+
+// E — Rings inhale, the star field stretches, then the point of light detonates.
+function warp(c,t,m,low) {
+  const inhale=ramp(m,0,.18), kick=ramp(m,.18,.207), brake=ramp(m,.68,.762);
+  const speed=kick*(1-brake), flight=max(0,min(1,(m-.18)/.5));
+  const collapse=ramp(m,.72,.85), nova=ramp(m,.85,.892), wave=ramp(m,.85,1);
+  const span=(1-.66*inhale+1.04*kick)*(1-.989*brake);
+  c.save(); c.globalCompositeOperation='lighter';
+  beam(c,0,0,365,'#233ab181'); beam(c,0,0,184,'#24468e77');
+  c.rotate(-.31+t*.055+flight*2.35);
+  for(let i=0;i<(low?240:535);i++) {
+    const f=(i*.618033989+t*.014+flight*2.4)%1;
+    const a=i*2.39996+.68*f*(1-speed), r=(17+f*f*409)*span;
+    const dx=cos(a),dy=sin(a)*(.64+.36*speed), x=r*dx,y=r*dy;
+    const len=min(.89*r,speed*11*Math.expm1(r/110));
+    const col=i%4===0?(i%3?'#c255ff':'#ff70ae'):i%3?'#5898ff':'#bcf4ff';
+    const sz=(.44+f*1.5)*(i%13===0?1.45:1);
+    c.globalAlpha=(.28+.68*f)*(1-brake);
+    if(len>1) {
+      c.strokeStyle=col; c.lineWidth=sz*.86; c.beginPath();
+      c.moveTo(x-len*dx,y-len*dy); c.lineTo(x,y); c.stroke();
+    }
+    c.fillStyle=i%7?col:'#fff'; c.fillRect(x,y,sz,sz);
+    if(i%47===0)glint(c,x,y,sz*4,'#edffff');
+  }
+  for(let j=0;j<3;j++) {
+    const r=(109+52*j)*(1-.78*inhale)+kick*(42+j*26);
+    c.globalAlpha=(.84-.54*kick)*(1-brake);
+    c.strokeStyle=['#cffcff','#7dbdff','#d28aff'][j]; c.lineWidth=1.6;
+    const a=t*.52+j*1.3+flight*4;
+    c.beginPath(); c.ellipse(0,0,r,r*(.46+.47*speed),.09*j,a,a+PI*1.85); c.stroke();
+  }
+  c.restore();
+  const core=(31+4*sin(t*4)-19*inhale+21*kick+14*brake)*(1-.94*collapse);
+  beam(c,0,0,core*3.9,'#6cbeffe1');
+  disc(c,0,0,core,'#0a1648','#a5edff',2);
+  beam(c,0,0,core*.99,'#747bff');
+  disc(c,0,0,core*(.26+.39*inhale+.07*sin(t*6)),'#e4fdff');
+  if(m>=.85) {
+    const pulse=1-(1-wave)**3;
+    c.save(); c.globalCompositeOperation='lighter';
+    c.globalAlpha=1-wave;
+    disc(c,0,0,6+pulse*307,null,'#c8faff',4-wave*3);
+    disc(c,0,0,5+pulse*281,null,'#7e99ff',2);
+    rays(c,37,t*.13,395*nova,3,'#6aa8ff51');
+    c.globalAlpha=1;
+    beam(c,0,0,18+nova*149+wave*256,'#508bff');
+    beam(c,0,0,12+nova*74+wave*190,'#bafaff');
+    flare(c,0,0,260+nova*336,12+nova*14,'#68caff');
+    flare(c,0,0,320+nova*265,3.7,'#ffffff');
+    glint(c,0,0,9+nova*98,'#ffffff'); c.restore();
   }
 }
 
-// F — Retract eight bolts before rotating the door around its left hinge.
+// F — Mechanical stops are flat intervals rather than a continuously drifting dial.
+const stops=[.09,.22,.35];
+export function vaultPosition(m) {
+  const dial=(a,b)=>1-(1-max(0,min(1,(m-a)/(b-a))))**1.45;
+  return {
+    turn: dial(0,stops[0])*1.24-dial(.12,stops[1])*.87+dial(.25,stops[2])*.51,
+    unlock: ramp(m,.38,.52),
+    open: .05*ramp(m,.56,.575)+.95*ramp(m,.64,1),
+  };
+}
 function vault(c,t,m) {
+  const {turn,unlock,open}=vaultPosition(m);
   const steel=metal(c,229,['#19273a','#b9c9cd','#526781','#26374a','#dae0e0','#4a6377','#122538']);
   const brass=metal(c,145,['#875120','#fff1b9','#bc772d','#fff5bf','#9c5e24']);
   const navy='#101c2a', light='#ffda80';
-  const unlock=ramp(m,.33,.61), open=ramp(m,.60,.98);
-  const turn=ramp(m,.03,.29)*1.5-ramp(m,.27,.45)*.64+ramp(m,.41,.58)*.38;
   beam(c,0,0,336,'#d7a45552');
-  box(c,-246,-246,492,492,52,navy);box(c,-239,-239,478,478,46,steel);box(c,-226,-226,452,452,39,'#1a3042');
-  disc(c,0,0,230,navy,steel,9);disc(c,0,0,205,'#060b13',brass,9);
+  box(c,-246,-246,492,492,52,navy); box(c,-239,-239,478,478,46,steel); box(c,-226,-226,452,452,39,'#1a3042');
+  disc(c,0,0,230,navy,steel,9); disc(c,0,0,205,'#060b13',brass,9);
   for(let i=0;i<4;i++){
     const x=i%2?204:-204,y=i<2?-204:204;
     disc(c,x,y,10,steel,navy,3);box(c,x-5,y-1,10,2,1,navy);
   }
-  c.save();c.globalAlpha=open;
-  beam(c,0,0,202,'#ffb938');
-  for(let j=0;j<28;j++){
-    const a=j*TAU/28+t*.10;
-    c.beginPath();c.moveTo(0,0);c.lineTo(186*cos(a),186*sin(a));c.lineTo(184*cos(a+.106),184*sin(a+.106));
-    c.fillStyle=j%2?'#ffca4c49':'#ffeca927';c.fill();
+  const crack=ramp(open,0,.05);
+  if(open>0) {
+    c.save(); disc(c,0,0,201,'#20130b'); c.clip();
+    c.globalAlpha=crack*(.26+.74*open);
+    beam(c,0,0,300,'#ff981e'); rays(c,32,t*.32,430,22,'#ffe875ac');
+    beam(c,0,0,125+open*129,'#fff1a9'); c.restore();
   }
-  glint(c,0,0,118+10*sin(t*2),'#fff3b9');glint(c,0,0,74,'#fff');c.restore();
-  c.save();c.translate(-189+89*open,0);c.transform(1-.72*open,-.067*open,0,1+.05*open,0,0);c.translate(189,0);
-  disc(c,18*open,0,203,navy,steel,12);
+  // Project the front and rear rims separately. Join their tangents with steel.
+  const angle=open*1.36, sx=cos(angle), sy=1+.056*open;
+  const dx=-195*(1-sx)-24*sin(angle), edge=43*sin(angle);
+  c.save(); c.translate(dx,0); c.scale(1,sy);
+  if(edge>0) {
+    const side=c.createLinearGradient(0,-197,0,197);
+    ['#0f1926','#617389','#263349','#bccad1','#43556c','#172438','#8093a0','#101a2d'].forEach((col,i)=>side.addColorStop(i/7,col));
+    c.beginPath(); c.ellipse(edge,0,196*sx,196,0,-PI/2,PI/2);
+    c.ellipse(0,0,196*sx,196,0,PI/2,3*PI/2); c.closePath();
+    c.fillStyle=side; c.fill(); c.lineWidth=3; c.strokeStyle='#161f2c'; c.stroke();
+    for(const z of [.17,.8,.95]) {
+      c.beginPath(); c.ellipse(z*edge,0,196*sx,196,0,-PI/2,PI/2);
+      c.lineWidth=1.65; c.strokeStyle=z>.9?'#ffeda5':'#13283a'; c.stroke();
+    }
+  }
+  c.scale(sx,1);
   for(let i=0;i<8;i++){
-    c.rotate(PI/4);box(c,-18,162,36,65-30*unlock,6,steel);box(c,-12,181,24,4,1,brass);
+    c.save(); c.rotate(i*PI/4); c.translate(0,-33*unlock);
+    box(c,-17,165,34,64,6,navy); box(c,-14,169,28,57,5,steel);
+    box(c,-12,211,24,5,1,brass); c.restore();
   }
-  disc(c,0,0,196,steel,navy,4);disc(c,0,0,177,navy,brass,4);disc(c,0,0,147,steel,'#53687a',3);
-  for(let i=0;i<48;i++){
-    const a=i*TAU/48; c.save();c.rotate(a);
-    if(i%6===0){disc(c,0,-162,10,'#060e1e',steel,2);disc(c,0,-162,5,m>=(.10+.055*(i/6))?'#6effbf':light);}
-    else box(c,-1,-166,2,9,0,'#b7d5dd');
+  disc(c,0,0,196,steel,navy,4); disc(c,0,0,177,navy,brass,4); disc(c,0,0,147,steel,'#53687a',3);
+  for(let i=0;i<60;i++) {
+    c.save(); c.rotate(i*TAU/60);
+    if(i%20===0){
+      const dt=m-stops[i/20], lit=dt>=0;
+      disc(c,0,-162,12,'#060e1e',steel,2); disc(c,0,-162,7,lit?'#6effbf':light);
+      if(lit){
+        beam(c,0,-162,23,'#4bffa997');
+        c.globalAlpha=1-ramp(dt,0,.046); disc(c,0,-162,9+19*ramp(dt,0,.046),null,'#baffd6',2);
+      }
+    } else box(c,-1,-169,2,i%5?8:14,0,i%5?'#aac7d4':light);
     c.restore();
   }
-  disc(c,0,0,122,'#192c41',navy,8);disc(c,0,0,110,null,brass,2);
-  c.save();c.rotate(turn*TAU+.08*sin(t));
+  disc(c,0,0,122,'#192c41',navy,8); disc(c,0,0,110,null,brass,2);
+  c.save(); c.rotate(turn*TAU);
   for(let i=0;i<6;i++){
-    c.rotate(PI/3);box(c,-12,-127,24,105,9,navy);box(c,-8,-122,16,100,7,brass);
-    disc(c,0,-114,16,steel,navy,3);disc(c,0,-114,8,brass);
+    c.rotate(PI/3); box(c,-12,-127,24,105,9,navy); box(c,-8,-122,16,100,7,brass);
+    disc(c,0,-114,16,steel,navy,3); disc(c,0,-114,8,brass);
   }
-  disc(c,0,0,55,brass,navy,5);disc(c,0,0,38,navy,steel,4);
-  box(c,-5,-31,10,28,4,light);disc(c,0,0,12,brass);c.restore();
-  for(const y of [-110,104]){box(c,-212,y-30,37,60,7,steel);box(c,-212,y-7,37,14,3,brass);}
-  c.restore();
-  if(open>0){beam(c,0,0,open*134,'#fff8cecd');glint(c,0,0,open*68,'#ffffff');}
+  disc(c,0,0,55,brass,navy,5); disc(c,0,0,38,navy,steel,4);
+  box(c,-5,-31,10,28,4,light); disc(c,0,0,12,brass); c.restore(); c.restore();
+  for(const y of [-106,106]) { box(c,-221,y-28,43,56,7,steel); box(c,-221,y-7,43,14,3,brass); }
+  if(m>=.52 && m<.67) {
+    c.save();
+    for(let j=0;j<14;j++) {
+      const p=min(1,(m-.52)/(.105+j%4*.014)), a=j*TAU/14+.13*sin(92*j), r=198+(54+j%3*24)*p;
+      c.globalAlpha=(1-p)**1.3; beam(c,cos(a)*r,sin(a)*r-30*p,15+48*p,'#f1ffffd6');
+    }
+    c.restore();
+  }
+  if(open>0) {
+    const x=190*(1-ramp(open,.05,.73)), power=ramp(open,.05,.88);
+    c.save(); c.globalCompositeOperation='lighter'; c.globalAlpha=crack;
+    // Keep the spill off the steel until the final bloom, so the edge stays legible.
+    c.save();
+    c.beginPath(); c.rect(-640,-520,1280,1040);
+    c.moveTo(dx+edge+sx*192,0); c.ellipse(dx+edge,0,192*sx,192*sy,0,0,TAU);
+    c.clip('evenodd');
+    flare(c,x,0,38+power*198,200+power*66,'#ffc249');
+    flare(c,x,0,7+power*136,149,'#fff3b7');
+    c.save(); c.translate(x,0); rays(c,22,t*.35,175+power*310,2+power*7,'#ffcf655e'); c.restore();
+    if(power>0) {
+      c.globalAlpha=power; beam(c,0,0,168+power*92,'#ffbe4c');
+      glint(c,0,0,116*power,'#fffef7'); flare(c,0,0,330,9,'#ffffdc');
+    }
+    c.restore();
+    // Rim reflection and the last wash are the only light drawn over the door.
+    c.globalAlpha=crack*.7;
+    flare(c,dx+edge+196*sx,0,15,119,'#ffd170');
+    const bloom=ramp(m,.88,1);
+    if(bloom>0){c.globalAlpha=.9*bloom; beam(c,0,0,50+675*bloom,'#fffbe2');}
+    c.restore();
+  }
 }
 
-// G — Fixed pool sample in roster order. Darkness is a stage cue, not elimination.
+// G — The scan is decorative. Seed it from the round clock, never from the draw RNG.
+function cell(k,cols,rows,n) {
+  const row=floor(k/cols);
+  return [k%cols-(min(cols,n-row*cols)-1)/2,row-(rows-1)/2];
+}
+export function scanLights(cols,rows,n,m,count,seed) {
+  const wave=ramp(m,.48,.82), tick=floor(60*m-30*m*m);
+  const keys=[];
+  for(let k=0;k<n;k++) {
+    const [x,y]=cell(k,cols,rows,n);
+    if(abs(x)<=1+(1-wave)*cols/2 && abs(y)<=1+(1-wave)*rows/2)keys.push(k);
+  }
+  // The last scanning tick already illuminates the exact tiles that will fly forward.
+  if(m>=.795) {
+    const weight=k=>{const [x,y]=cell(k,cols,rows,n);return abs(x)+abs(y)*2;};
+    return new Set(keys.sort((a,b)=>weight(a)-weight(b)).slice(0,min(3,max(1,count))));
+  }
+  const lights=new Set();
+  let s=sin(seed*.001+tick*8.47)*9973;
+  const target=min(keys.length,round((8+tick%5)*(1-wave)+4*wave));
+  while(lights.size<target) {
+    s=sin(s+17.63)*43758.5453;
+    lights.add(keys.splice(floor((s-floor(s))*keys.length),1)[0]);
+  }
+  return lights;
+}
 function lightWall(pool) {
   const labels=pool.length ? pool : ['幸運星'];
   const tiles=Array.from({length:min(labels.length,135)},(_,i)=>{
@@ -202,38 +344,50 @@ function lightWall(pool) {
     q.fillText(labels[floor(i*labels.length/min(135,labels.length))],87,41,139);
     return el;
   });
-  return (c,t,m,low,aspect)=>{
+  return (c,t,m,low,aspect,count,seed)=>{
     const narrow=aspect<1.28;
-    const cols=min(narrow?5:low?8:9,Math.ceil(Math.sqrt(tiles.length*(narrow?.63:1.5))));
-    const rows=min(narrow?8:6,Math.ceil(tiles.length/cols));
-    const wave=ramp(m,.04,.83),end=ramp(m,.84,1);
-    const pitch=min(205,(narrow?510:875)/cols);
-    const spacing=min(378/rows,pitch*.49);
-    const height=min(spacing*.88,pitch*.37);
-    const zoom=1+.16*wave;
-    c.save();c.scale(zoom,zoom);
-    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
-      const k=i+j*cols;
-      if(k>=tiles.length)continue;
-      const x=i-(min(cols,tiles.length-j*cols)-1)/2, y=j-(rows-1)/2;
-      const angle=x/cols*1.66, depth=1-.22*(1-cos(angle));
-      const u=pitch*cols/1.66*sin(angle), v=y*spacing*depth+9*cos(angle*3+t*.48);
-      const dist=Math.hypot(x/cols,y/rows);
-      const dark=ramp(wave,.68-dist*.93+(k*17%13)/100,.86-dist*.93+(k*17%13)/100);
-      c.save();c.translate(u,v);c.transform(cos(angle),-.12*sin(angle)*y/rows,0,depth,0,0);
-      c.globalAlpha=(.77+.22*sin(t*1.4+k*.7))*(1-dark);
-      c.drawImage(tiles[floor(k*tiles.length/min(tiles.length,cols*rows))],-pitch*.47,-height/2,pitch*.94,height);
+    const cols=min(narrow?5:low?7:9,Math.ceil(Math.sqrt(tiles.length*(narrow?.63:1.5))));
+    const rows=min(narrow?9:7,Math.ceil(tiles.length/cols)), n=min(tiles.length,cols*rows);
+    const pitch=min(narrow?98:158,(narrow?490:843)/cols, (narrow?530:858)/(1.8*min(3,n,count)));
+    const spacing=min(382/rows,pitch*.47), w=pitch*.9, h=min(spacing*.85,pitch*.35);
+    const wave=ramp(m,.48,.82), lock=ramp(m,.82,.956), seal=ramp(m,.715,.81);
+    const hot=scanLights(cols,rows,n,m||.01,count,m?seed:floor(t*1.8)*1000), locked=m>=.82;
+    const targets=[...hot].sort((a,b)=>cell(a,cols,rows,n)[0]-cell(b,cols,rows,n)[0]);
+    const scan=ramp(m,.84,.986);
+    for(let k=0;k<n;k++) {
+      const [x,y]=cell(k,cols,rows,n), selected=hot.has(k), gold=locked&&selected;
+      const dist=max(abs(x)/max(1,(cols-1)/2),abs(y)/max(1,(rows-1)/2));
+      const fade=1-ramp(wave,1-dist*.78,1.16-dist*.78);
+      if(!selected && (fade===0 || locked))continue;
+      const a=x/cols*1.52, depth=1-.24*(1-cos(a));
+      const u=pitch*cols/1.52*sin(a), v=y*spacing*depth+5*cos(a*3+t*.52);
+      const slot=targets.indexOf(k)-(targets.length-1)/2;
+      const size=gold?1.08+.72*lock:selected?1.08:1;
+      c.save(); c.translate(u*(1-lock)+slot*pitch*1.74*lock,v*(1-lock));
+      c.scale(size,size); c.transform(cos(a*(1-lock)),-.1*sin(a)*y/rows*(1-lock),0,depth+(1-depth)*lock,0,0);
+      c.globalAlpha=selected?1:.35*fade*(1-ramp(m,.795,.82));
+      if(selected) {
+        flare(c,0,0,w*.91,h*1.65,gold?'#ffc047cf':'#56ffbb91');
+        box(c,-w/2-2,-h/2-2,w+4,h+4,6,gold?'#fff0bc':'#d8fff5');
+      }
+      if(seal<1) c.drawImage(tiles[floor(k*tiles.length/n)],-w/2,-h/2,w,h);
+      if(seal>0) {
+        c.globalAlpha*=seal;
+        box(c,-w/2,-h/2,w,h,4,gold?'#fff5ca':'#77ffe1');
+        box(c,-w/2+2,-h/2+2,w-4,h-4,3,gold?'#683817':'#093e34');
+        flare(c,0,0,w*.56,h*.59,gold?'#ffce69ea':'#75ffd589');
+        glint(c,0,0,h*.38,gold?'#ffffee':'#b1ffeb');
+        if(gold) {
+          const line=h*(scan-.5);
+          flare(c,0,line,w*.84,3.8,'#ffffff');
+          box(c,-w*.47,line-.55,w*.94,1.1,.5,'#fff8cd');
+        }
+      }
       c.restore();
     }
-    c.restore();
-    if(end>0){
-      beam(c,0,0,200*end,'#42ffc978');
-      for(let i=0;i<4;i++){
-        const r=62*end+i*11;
-        c.save();c.rotate(PI/4+.06*sin(t+i*.1));
-        c.strokeStyle='#92ffe2';c.lineWidth=1.7;c.globalAlpha=end*(1-i*.18);c.strokeRect(-r,-r,r*2,r*2);c.restore();
-      }
-      glint(c,0,0,55*end,'#eefff5');
+    if(locked) {
+      c.save(); c.globalAlpha=sin(PI*scan); c.globalCompositeOperation='lighter';
+      flare(c,0,(scan-.5)*h*1.9,pitch*3.8,8,'#fff3a1'); c.restore();
     }
   };
 }
@@ -241,11 +395,16 @@ function lightWall(pool) {
 export function makePrizeEffect(theme,pool) {
   const paint=theme==='D'?arcade():theme==='E'?warp:theme==='F'?vault:theme==='G'?lightWall(pool):null;
   if(!paint)return null;
-  return (ctx,radius,time,progress,low,aspect)=>{
+  const color={D:'#ffcd54',E:'#84baff',F:'#ffd466',G:'#61ffcf'}[theme];
+  return (ctx,radius,time,frame,low,aspect,count,seed)=>{
+    const m=frame.progress;
     ctx.save();
-    const s=radius/240*(theme==='G'?min(1,aspect<1.28?1:aspect*.64):1);
+    if(theme==='F' && m>=.52 && m<.56) shake(ctx,3*(1-ramp(m,.52,.56)),time);
+    if(theme==='E' && m>=.18 && m<.68) shake(ctx,1.5,time);
+    const s=radius/240*frame.scale*(theme==='G'?min(1,aspect<1.28?1:aspect*.64):1);
     ctx.scale(s,s);
-    paint(ctx,time,progress,low,aspect);
+    atmosphere(ctx,time,low,color);
+    paint(ctx,time,m,low,aspect,count,seed);
     ctx.restore();
   };
 }
