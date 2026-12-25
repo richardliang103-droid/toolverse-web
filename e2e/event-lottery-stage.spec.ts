@@ -164,3 +164,35 @@ test("projection: selected counts, completion, focus, long names and resumed con
   expect(final.winners).toHaveLength(12);
   expect(final.activePrizeId).toBe(next.id);
 });
+
+test("cinema: full frame, large artwork, compact label and same winner", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/tools/event-lottery");
+  const a = createEmptyEventState();
+  a.soundEnabled = false;
+  a.animationDurationMs = 1800;
+  a.participants = [createParticipant({ name: "舞台測試", rosterId: a.rosters[0].id })];
+  const prize = createPrize({ name: "旅行禮券", totalCount: 1, order: 0,
+    presentation: { stageTheme: "F", playMode: "auto" } });
+  a.prizes = [prize];
+  await page.evaluate(([k,v]) => localStorage.setItem(k,v),
+    [EVENT_LOTTERY_STORAGE_KEY, JSON.stringify(prepareStagePrize(a,prize.id))]);
+  await page.goto("/tools/event-lottery/stage");
+  const scene = page.locator(".lottery-theme-scene canvas").last();
+  await expect(scene).toBeVisible();
+  expect((await scene.boundingBox())?.height).toBe(720);
+  const art = page.locator(".cinema-art img");
+  await expect(art).toBeVisible();
+  expect((await art.boundingBox())!.height).toBeGreaterThan(216);
+  await page.keyboard.press("Space");
+  await expect(page.locator('[data-cinema="drawing"]')).toBeVisible();
+  expect((await scene.boundingBox())?.width).toBe(1280);
+  expect((await page.locator("header").boundingBox())!.height).toBeLessThan(108);
+  const winners = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)!).winners, EVENT_LOTTERY_STORAGE_KEY);
+  const locked = await winners();
+  expect(locked).toHaveLength(1);
+  await expect(page.locator(".event-lottery-stage-winner-name")).toHaveText("舞台測試");
+  await expect(scene).toHaveCount(0);
+  await expect(art).toBeVisible();
+  expect(await winners()).toEqual(locked);
+});

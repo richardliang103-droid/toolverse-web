@@ -1,6 +1,8 @@
 import { exitMs } from "../../../../lib/event-lottery-motion.js";
 import { makePrizeEffect, effectFrame } from "./prize-effects.js";
 
+import { prizeTexture, emerge } from "./prize-art.js";
+
 // Presentation only: sampled name textures never participate in winner selection.
 export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, waiting, count, semi) {
     const mode = semi ? "semi" : "auto";
@@ -11,6 +13,7 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
     let W = 0, H = 0, X = 0, Y = 0, R = 0, tier = 1, spin = 0, raf = 0, last = -100, slow = 0;
     const effect = makePrizeEffect(theme, pool);
     const stage = canvas.closest('.event-lottery-stage');
+    const paint = prizeTexture(stage?.querySelector('.cinema-art img'));
     const points = [], names = [];
     const { sin, cos, PI, min, max, sqrt, abs, round, floor } = Math, TAU = 2 * PI, clamp = v => max(0, min(v, 1)), mix = (a, b, p) => a + (b - a) * p, sm = v => (v = clamp(v), v * v * (3 - 2 * v)), pad = v => String(v).padStart(3, '0');
     function sprite(w, h, fn) { let c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c; }
@@ -195,6 +198,11 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
             }
             c.restore();
         }
+        // A: open the center of the sampled name sphere for the actual prize.
+        if (lock < 1) {
+            glow(c, 0, 0, r*.76, '#042543ef');
+            paint(c,r*.84,0,-r*.02,.32*sin(t*1.5),1-lock);
+        }
         scanRing(c, r, scanLat, tilt, bank, true, scanAmp, t);
         orbit(c, o1, r1, -.41, 0, lock);
         orbit(c, o2, r2, .34, 0, lock);
@@ -299,7 +307,7 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
     const hues = [4, 38, 205, 165, 329, 254];
     function ballTexture(h) { return sprite(180, 180, c => { let f = (l) => `hsl(${h},83%,${l}%)`; ellipse(c, 90, 90, 88, 88, gradient(c.createRadialGradient(58, 40, 0, 87, 90, 91), '#fffcf4', f(70), f(54), f(32), f(21), f(47)), '#fff7', 1); ellipse(c, 88, 87, 54, 54, gradient(c.createLinearGradient(30, 28, 145, 155), '#ffffff', '#fffdf7', '#c5bdba')); ellipse(c, 52, 29, 26, 9, '#ffffff8a', null, 0, -.56); ellipse(c, 147, 132, 24, 4, '#ffffff6a', null, 0, -.84); }); }
     const balls = theme !== 'C' ? [] : hues.map(ballTexture);
-    function ball(c, x, y, r, k, rotation, label) { c.save(); c.translate(x, y); c.rotate(rotation); c.drawImage(balls[k % 6], -r, -r, 2 * r, 2 * r); c.fillStyle = '#14203a'; c.textAlign = 'center'; c.font = `900 ${r * (label ? .47 : .7)}px Arial`; c.fillText(label || String(k + 1), -r * .02, r * (label ? .13 : .2)); c.restore(); }
+    function ball(c, x, y, r, k, rotation, label) { c.save(); c.translate(x, y); c.rotate(rotation); c.drawImage(balls[k % 6], -r, -r, 2 * r, 2 * r); c.fillStyle = '#14203a'; c.textAlign = 'center'; c.font = `900 ${r * (label ? .47 : .7)}px Arial`; if (!label || !paint(c, r*1.1)) c.fillText(label || String(k + 1), -r * .02, r * (label ? .13 : .2)); c.restore(); }
     function machine(c, t, p) {
         let q = sin(PI * p), v = t * 1.05 + p * 11 + spin, metal = gradient(c.createLinearGradient(-200, 0, 200, 0), '#252945', '#9da8bf', '#fff', '#77809a', '#29334f', '#8590a5', '#dee8ee', '#303b5a'), brass = gradient(c.createLinearGradient(-220, 0, 220, 0), '#833c17', '#ffd66b', '#fff6bf', '#ac4e18', '#ffe1a2', '#ae5d1a');
         c.save();
@@ -433,6 +441,9 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
             if (charge > 0)
                 glow(c, 0, 0, w * 1.15, `#ffcf68${round(charge * 115).toString(16).padStart(2, '0')}`);
             c.drawImage(foil, -w / 2, -w * .75, w, w * 1.5);
+            // B: foil and artwork flip around the same axis.
+            ellipse(c,0,0,w*.39,w*.41,'#18151b','#efc47c',1);
+            paint(c,w*.74);
             glint(c, w * .45 * sin(angle), -w * .73, w * (.065 + .03 * charge), '#ffd578');
         }
         else {
@@ -458,11 +469,11 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
                 stroke(c, '#9efcffaa', 2, cos(a) * r * .47, sin(a) * r * .47, cos(a) * r * .56, sin(a) * r * .56);
             }
             glow(c, 0, 0, r * .61, '#4cf5ffae');
-            ellipse(c, 0, 0, r * .395, r * .395, '#092c4b', '#9cfaff', 2);
+            ellipse(c, 0, 0, r * .51, r * .51, '#092c4b', '#9cfaff', 2);
             c.fillStyle = '#c6ffff';
             c.textAlign = 'center';
             c.font = `bold ${r * .4}px sans-serif`;
-            c.fillText('?', 0, r * .14);
+            if (!paint(c,r*.81)) c.fillText('?', 0, r * .14);
         }
         c.restore();
     }
@@ -475,8 +486,10 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         if (!W || !H)
             return;
         X = W / 2;
-        Y = H / 2;
-        R = min(W * .32, H * (theme === 'C' ? .415 : .389));
+        Y = H * (startedAt ? .49 : .385);
+        // Reserve the outer orbit/pipe and the full door swing on narrow displays.
+        const span = { A:.307, B:.43, C:.347, D:.426, E:.57, F:.424, G:W/H < 1.28 ? .41 : .274 }[theme];
+        R = min(W * span, H * (theme === 'C' ? .372 : theme === 'G' ? .455 : .38));
         const ratio = min(tier ? 1.4 : 1, devicePixelRatio || 1, sqrt((tier ? 1450000 : 650000) / W / H));
         for (const c of [ctx, bg]) {
             c.canvas.width = round(W * ratio);
@@ -497,6 +510,8 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         const c = ctx, t = reduced.matches ? 0 : now / 1000;
         if (reduced.matches && stillDrawn && (!readyAt || waiting || Date.now() < readyAt)) return;
         stillDrawn = reduced.matches;
+        // The prize pedestal needs no machine or name grid behind it.
+        if (!startedAt) return;
         const clock = Date.now();
         const m = readyAt ? clamp((clock - startedAt) / max(1, readyAt - startedAt)) : 0;
         const p = reduced.matches ? 0 : sm(m / .86), u = reduced.matches ? 0 : clamp((m - .635) / .365), z = sm(u);
@@ -510,7 +525,10 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         stage?.style.setProperty('--stage-flash', String(view?.flash ?? 0));
         stage?.style.setProperty('--stage-enter', String(leave));
         if (effect || leave >= 1) {
-            if (effect && view.opacity > 0) effect(c, R, t, view, !tier, W/H, count, startedAt);
+            if (effect && view.opacity > 0) {
+                effect(c, R, t, view, !tier, W/H, count, startedAt);
+                emerge(c, paint, theme, R * view.scale, view.progress, t);
+            }
             c.restore();
             return;
         }
@@ -543,7 +561,7 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
-    frame(performance.now());
+    if (startedAt) frame(performance.now());
     return () => {
         cancelAnimationFrame(raf);
         observer.disconnect();

@@ -24,6 +24,7 @@ import type { RemoteMessage } from "@/lib/event-lottery-remote-types";
 import { clearStageAction, prepareStage, revealDraw, startDraw } from "../actions";
 import { loadEventState, useEventLotterySync } from "../sync";
 import { ThemeScene } from "./theme-scene";
+import "./cinema.css";
 import { StageParticles } from "./stage-particles";
 
 /** 單輪超過這個人數時，只在第一位與最後一位放彩帶／出聲音，避免上百人逐一揭曉時
@@ -39,10 +40,10 @@ function cleanPrizeName(name: string) {
   return name.replace(/^\d+[\.、\s]+/, "");
 }
 
-function fireConfetti(finale: boolean, theme: PendingReveal["stageTheme"]) {
+function fireConfetti(finale: boolean, theme: PendingReveal["stageTheme"], launch: typeof confetti | confetti.CreateTypes) {
   if (reducedMotion()) return;
   const palette = theme === "classic" ? {} : { colors: confettiColors[theme] };
-  confetti({ ...palette, ...(theme === "D" ? { shapes: ["square" as const] } : {}), particleCount: finale ? 90 : 55, spread: finale ? 100 : 72, startVelocity: 34, ticks: 140, scalar: finale ? 1 : 0.8, origin: { y: 0.55 } });
+  launch({ ...palette, ...(theme === "D" ? { shapes: ["square" as const] } : {}), particleCount: finale ? 90 : 55, spread: finale ? 100 : 72, startVelocity: 34, ticks: 140, scalar: finale ? 1 : 0.8, origin: { y: 0.55 } });
 }
 
 type AudioContextLike = AudioContext;
@@ -114,6 +115,8 @@ export function EventLotteryStage() {
   const [stageFocused, setStageFocused] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const confettiCanvas = useRef<HTMLCanvasElement>(null);
+  const cascade = useRef<confetti.CreateTypes | null>(null);
   const winnerListRef = useRef<HTMLDivElement>(null);
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const winnerAutoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -425,6 +428,14 @@ export function EventLotteryStage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [display.phase, holding, previewRolling, state.pendingReveal?.drawId, state.pendingReveal?.soundEnabled, state.stagePreview?.revealAt, state.soundEnabled]);
 
+  // Keep the burst within the fullscreen element, behind the prize and all names.
+  useEffect(() => {
+    if (!themed || display.phase !== "revealed" || !confettiCanvas.current || reducedMotion()) return;
+    const launch = confetti.create(confettiCanvas.current, { resize: true, disableForReducedMotion: true });
+    cascade.current = launch;
+    return () => { launch.reset(); cascade.current = null; };
+  }, [themed, display.phase, state.pendingReveal?.drawId]);
+
   // 慶祝效果（彩帶／音效）：只有全程在場的分頁才播放，且用「目前該顯示到第幾位」
   // 跟「上次已經慶祝到第幾位」的差距來補放，就算某一次 tick 一口氣跳過好幾位
   // （分頁剛從背景節流恢復）也只會各自判斷是不是第一位／最後一位，不會補放
@@ -441,7 +452,8 @@ export function EventLotteryStage() {
       const isFirst = index === 0;
       const isLast = index === total - 1;
       if (celebrateEvery || isFirst || isLast || (pending.revealMode === "batch" && already === 0)) {
-        fireConfetti(isLast, pending.stageTheme);
+        const launch = pending.stageTheme === "classic" ? confetti : cascade.current;
+        if (launch && (pending.revealMode !== "simultaneous" || isLast)) fireConfetti(isLast, pending.stageTheme, launch);
         if (pending.soundEnabled) {
           const context = getSharedAudioContext(audioContextRef);
           if (context) playChime(context);
@@ -643,8 +655,17 @@ export function EventLotteryStage() {
                 ? "沒有符合資格的人員"
                 : allPrizesDone ? "🎉 抽獎已全部完成" : "請先準備獎項";
 
+  const cinema = themed && activePrize && !transientError && display.phase !== "notice" && display.phase !== "idle" && !previewRolling
+    ? display.phase === "prepared" ? "ready" : display.phase === "drawing" ? "drawing" : "results"
+    : undefined;
+  const quantity = cinema === "ready" ? stageDrawCount : winnerLayoutCount;
+  const status = holding ? "等待揭曉" : cinema === "drawing" ? "抽獎中" : sequentialStillRolling
+    ? `已公布 ${visibleCount} / ${winnerLayoutCount} 名` : display.phase === "preview" ? "得獎紀錄" : "恭喜得獎";
   return (
     <div
+      data-cinema={cinema}
+      data-ensemble={cinema === "results" && quantity > 1 ? quantity : undefined}
+      data-holding={holding || undefined}
       ref={stageRef}
       data-theme-stage={stageTheme}
       className={`event-lottery-stage${hasBackground ? " event-lottery-stage-has-image" : ""}`}
@@ -653,6 +674,7 @@ export function EventLotteryStage() {
     >
       {!themed && <StageParticles />}
       <div className="event-lottery-stage-scrim" aria-hidden="true" />
+      {themed && display.phase === "revealed" && <canvas ref={confettiCanvas} className="cinema-confetti" aria-hidden="true" />}
 
       <button
         className="event-lottery-stage-fullscreen"
@@ -680,7 +702,22 @@ export function EventLotteryStage() {
         <h1 className={stageFocused ? "event-lottery-stage-title-pulsing" : undefined}>{state.eventTitle}</h1>
         {!transientError && display.phase === "idle" && <h2>準備迎接下一個幸運兒！</h2>}
         {!transientError && display.phase === "notice" && <h2>{display.message}</h2>}
-        {!transientError && display.phase !== "idle" && display.phase !== "notice" && activePrize && (
+        {cinema && activePrize && (
+          <>
+            <div key={activePrize.id} className="cinema-art" aria-hidden="true">
+              <div className="cinema-float">
+                {/* Local image also supplies the scene texture, without a remote optimizer. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={activePrize.imageDataUrl || "/lottery-gift.svg"} width={520} height={460} alt="" draggable={false} />
+              </div>
+            </div>
+            <div className="cinema-caption">
+              <h2 title={activePrizeDisplayName}>{activePrizeDisplayName}</h2>
+              <p aria-live="polite">{cinema === "ready" ? activePrizeNoEligible ? "目前沒有符合資格的人員" : `本輪抽出 ${quantity} 名` : status}</p>
+            </div>
+          </>
+        )}
+        {!cinema && !transientError && display.phase !== "idle" && display.phase !== "notice" && activePrize && (
           <>
             {activePrize.imageDataUrl && (!themed || display.phase !== "revealed" || leaving) && (
               // Local data URL uploaded by the host, not a remote image to optimize.
@@ -740,7 +777,7 @@ export function EventLotteryStage() {
           onClick={handleAdvance}
           disabled={advanceAction.action === "none"}
         >
-          {advanceLabel}
+          {cinema && advanceAction.action === "draw" ? "開始抽獎" : cinema && advanceAction.action === "prepare" ? "準備下一個獎項" : advanceLabel}
         </button>
       )}
     </div>
