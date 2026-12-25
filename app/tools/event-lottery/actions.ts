@@ -60,7 +60,9 @@ export function startDraw(prizeId: string, count: number, post: Post): Promise<D
     }
     let outcome;
     try {
-      outcome = drawEventWinners(current, prizeId, count);
+      // Persist one deadline so console, projector and remote agree after a reload.
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      outcome = drawEventWinners(current, prizeId, count, new Date(), reduce);
     } catch (error) {
       const reason = error instanceof Error ? error.message : "抽選時發生錯誤";
       post({ type: "DRAW_ERROR", message: reason });

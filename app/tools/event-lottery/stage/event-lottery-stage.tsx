@@ -652,7 +652,12 @@ export function EventLotteryStage() {
       <button
         className="event-lottery-stage-fullscreen"
         type="button"
-        onClick={(event) => { event.stopPropagation(); void toggleFullscreen(); }}
+        onClick={(event) => {
+          event.stopPropagation();
+          // Leave native activation intact for Tab / keyboard users.
+          if (event.detail > 0) event.currentTarget.blur();
+          void toggleFullscreen();
+        }}
         aria-label={isFullscreen ? "離開全螢幕" : "全螢幕顯示"}
       >
         {isFullscreen ? (

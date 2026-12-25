@@ -631,7 +631,13 @@ export function EventLotteryConsole() {
   }
 
   return (
-    <section className="workspace event-lottery-console page-shell event-lottery-full-width" aria-label="活動抽獎控制台">
+    <section className="workspace event-lottery-console page-shell event-lottery-full-width" aria-label="活動抽獎控制台"
+      onClickCapture={event => {
+        if (event.detail === 0 || !(event.target instanceof Element)) return;
+        const button = event.target.closest("button");
+        if (button && button === document.activeElement && !button.closest('[role="dialog"], dialog') &&
+          button.closest(".event-lottery-tabs, .event-lottery-quick-actions, .lottery-presentation")) button.blur();
+      }}>
       <header className="event-lottery-admin-header">
         <h1>抽獎系統控制面板</h1>
         <div className="event-lottery-quick-actions">

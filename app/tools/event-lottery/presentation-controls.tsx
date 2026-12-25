@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { MAX_DRAW_COUNT_PER_ROUND, STAGE_THEMES, revealPlan, type LotteryEventState, type Presentation } from "@/lib/event-lottery";
 
 type Props = {
@@ -18,6 +19,7 @@ const reveal = {simultaneous: "一次公布", sequential: "逐一公布", batch:
 /** 活動設定改預設值；指定獎項時只寫入逐欄差異。 */
 export function PresentationControls(props: Props) {
   const { state, disabled, count, prefix = "" } = props;
+  const pointerSelect = useRef<HTMLSelectElement | null>(null);
   const local = props.scope !== undefined;
   const overrides = local ? props.overrides : {};
   const show = {...state, ...overrides};
@@ -39,7 +41,15 @@ export function PresentationControls(props: Props) {
       }
     }
     return <label className="number-field">{label}
-      <select id={prefix + id} className="key-input" value={selected} onChange={e => update(e.target.value)}
+      <select id={prefix + id} className="key-input" value={selected}
+        onPointerDown={e => { pointerSelect.current = e.currentTarget; }}
+        onKeyDownCapture={() => { pointerSelect.current = null; }}
+        onBlur={() => { pointerSelect.current = null; }}
+        onChange={e => {
+          update(e.currentTarget.value);
+          if (pointerSelect.current === e.currentTarget && !e.currentTarget.closest('[role="dialog"], dialog')) e.currentTarget.blur();
+          pointerSelect.current = null;
+        }}
         onKeyDown={key === "stageTheme" ? event => {
           if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return;
           if (/^[1-7]$/.test(event.key)) {

@@ -742,7 +742,7 @@ export function visibleWinnerCount(pendingReveal: PendingReveal, now = new Date(
  * ——這是之後每次讀取狀態時用目前時間現算的結果，不依賴任何存活的計時器，重新
  * 整理或直接關掉分頁都不會讓這輪結果卡住或消失。
  */
-export function drawEventWinners(state: LotteryEventState, prizeId: string, requestedCount: number, now = new Date()): DrawOutcome {
+export function drawEventWinners(state: LotteryEventState, prizeId: string, requestedCount: number, now = new Date(), reducedMotion = false): DrawOutcome {
   const validation = validateDraw(state, prizeId, requestedCount);
   if (!validation.ok) throw new EventLotteryError(validation.reason);
   const { candidates } = validation;
@@ -762,9 +762,10 @@ export function drawEventWinners(state: LotteryEventState, prizeId: string, requ
   }));
 
   const show = resolvePresentation(state, prizeId);
-  const revealLeadInMs = show.revealMode === "sequential" && show.stageTheme === "classic"
+  const configuredLead = show.revealMode === "sequential" && show.stageTheme === "classic"
     ? winners.length === 1 ? DEFAULT_SINGLE_SEQUENTIAL_MS : DEFAULT_SEQUENTIAL_STEP_MS
     : leadInMs(show.stageTheme, state.animationDurationMs, show.playMode === "semi");
+  const revealLeadInMs = reducedMotion ? Math.min(600, configuredLead) : configuredLead;
   const pendingReveal: PendingReveal = {
     drawId: generateId("draw"),
     prizeId,
