@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { leadInMs } from "@/lib/event-lottery-motion.js";
 import { MAX_DRAW_COUNT_PER_ROUND, STAGE_THEMES, revealPlan, type LotteryEventState, type Presentation } from "@/lib/event-lottery";
 
 type Props = {
@@ -23,6 +24,7 @@ export function PresentationControls(props: Props) {
   const local = props.scope !== undefined;
   const overrides = local ? props.overrides : {};
   const show = {...state, ...overrides};
+  const lead = leadInMs(show.stageTheme, state.animationDurationMs, show.playMode === "semi");
   const waves = revealPlan(count ?? 0, show.revealMode, show.batchSize);
   const sequence = waves.length > 8
     ? `${waves[0]} 人 × ${waves.length - 1} 次 → ${waves[waves.length - 1]} 人`
@@ -52,11 +54,11 @@ export function PresentationControls(props: Props) {
         }}
         onKeyDown={key === "stageTheme" ? event => {
           if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return;
-          if (/^[1-7]$/.test(event.key)) {
+          if (/^[1-9jm]$/i.test(event.key)) {
             event.preventDefault();
-            update("ABCDEFG"[Number(event.key) - 1]);
+            update("ABCDEFGHI"[Number(event.key) - 1] ?? event.key.toUpperCase());
           }
-        } : undefined} title={key === "stageTheme" ? "聚焦後按 1–7 選擇 A–G" : undefined}>
+        } : undefined} title={key === "stageTheme" ? "聚焦後按 1–9 選擇 A–I，或按 J、M" : undefined}>
         {local && <option value="">沿用 · {choices[state[key]]}</option>}
         {Object.entries(choices).map(([value, title]) => <option value={value} key={value}>{title}</option>)}
       </select>
@@ -78,6 +80,7 @@ export function PresentationControls(props: Props) {
       {show.revealMode === "batch" && (waves.length === 1 ? "不超過每批人數，本輪一次公布。" : "同一批一起出現，最後一批只公布剩餘人數。")}
       {show.revealMode === "sequential" && "每次公布一人。"}
       {show.playMode === "auto" ? "開始後自動播完。" : "開始後再按一次揭曉全輪。"}
+      {["H", "I", "J", "M"].includes(show.stageTheme) && `一般動態下，約 ${Number((lead / 1000).toFixed(1))} 秒後${show.playMode === "semi" ? "等待揭曉" : "揭曉"}。`}
       {show.stageTheme === "G" && "光牆為候選姓名抽樣展示，熄燈不代表淘汰。"}
     </p>
   </fieldset>;

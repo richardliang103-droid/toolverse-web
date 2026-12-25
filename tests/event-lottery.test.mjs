@@ -921,9 +921,9 @@ test("每項逐欄沿用活動設定，改活動或調序不會覆蓋指定值",
   assert.equal(resolvePresentation(reset,other.id).stageTheme,"G");
 });
 
-test("經典及 A–G：新建、抽選、還原保留本輪主題與播放、分批設定", () => {
+test("經典及 A–J、M：新建、抽選、還原保留本輪主題與播放、分批設定", () => {
   const {state, prize} = buildBasicState();
-  for (const stageTheme of ["classic",..."ABCDEFG"]) {
+  for (const stageTheme of ["classic",..."ABCDEFGHIJM"]) {
     const presentation = {stageTheme, playMode:"semi",revealMode:"batch",batchSize:2};
     const input = {...state,stageTheme:"A", prizes:[{...prize,totalCount:3,presentation}]};
     const {nextState} = drawEventWinners(input,prize.id,3);
@@ -972,7 +972,7 @@ test("v6: soft automatic handoff and continuous 430ms manual release", () => {
 
 test("v6: semi unlocks at the visual hold and survives release, backup and changing settings", () => {
   const {state,prize} = buildBasicState();
-  for (const [stageTheme,ms] of [["D",8100],["E",8350],["F",8600],["G",9200],["B",10000]]) {
+  for (const [stageTheme,ms] of [["D",8100],["E",8350],["F",8600],["G",9200],["H",8550],["I",9400],["J",7300],["M",6300],["B",10000]]) {
     const {nextState}=drawEventWinners({...state,stageTheme,animationDurationMs:10000,playMode:"semi"},prize.id,2);
     const p=nextState.pendingReveal;
     assert.equal(Date.parse(p.revealAt)-Date.parse(p.startedAt),ms);
@@ -1010,4 +1010,35 @@ test("wall highlights unique tiles on a stable tick and narrows to the center", 
   assert.deepEqual(scanLights(9, 7, 63, .819, 3, 42), scanLights(9, 7, 63, .82, 3, 42));
   assert.equal(scanLights(1, 1, 1, 1, 3, 42).size, 1);
   assert.equal(scanLights(9, 7, 63, .96, 1, 42).size, 1);
+});
+
+import { exitMs, leadInMs } from "../lib/event-lottery-motion.js";
+
+test("H/I/J/M: one draw, no early reveal, and the exit finishes before the clock stops", () => {
+  const {state,prize}=buildBasicState();
+  for (const [stageTheme, ms, point, autoExit, semiExit] of [
+    ["H",5200,.855,360,440], ["I",5400,.94,560,560], ["J",5200,.73,1120,1360], ["M",4800,.63,880,1040],
+  ]) {
+    for (const semi of [false,true]) {
+      const settings = {...state,stageTheme,playMode:semi?"semi":"auto",revealMode:"simultaneous",animationDurationMs:3000};
+      const now = new Date();
+      const {nextState} = drawEventWinners(settings,prize.id,1,now);
+      const p = nextState.pendingReveal;
+      const at = Date.parse(p.revealAt);
+      assert.equal(at - +now, leadInMs(stageTheme,3000,semi));
+      assert.equal(at - +now, semi ? Math.round(ms * point) : ms);
+      assert.equal(visibleWinnerCount(p,new Date(at-1)),0);
+      const done = semi ? releaseReveal(nextState,p.drawId,new Date(at+3000)) : nextState;
+      assert.deepEqual(done.winners,nextState.winners);
+      const exit = exitMs(stageTheme,semi);
+      assert.equal(exit, semi ? semiExit : autoExit);
+      assert.ok(pendingRevealCompleteAt(done.pendingReveal) > Date.parse(done.pendingReveal.revealAt) + exit);
+      assert.equal(effectFrame(stageTheme,1,null,semi).progress,semi ? point : 1);
+      assert.equal(effectFrame(stageTheme,1,0,semi).progress,semi ? point : 1);
+      assert.equal(effectFrame(stageTheme,1,exit,semi).opacity,0);
+      assert.equal(effectFrame(stageTheme,1,0,semi,true).opacity,0);
+      const reduced=drawEventWinners(settings,prize.id,1,now,true);
+      assert.equal(Date.parse(reduced.nextState.pendingReveal.revealAt)- +now,600);
+    }
+  }
 });

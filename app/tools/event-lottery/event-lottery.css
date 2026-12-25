@@ -418,16 +418,20 @@
 .event-lottery-stage[data-theme-stage="E"] { --scene-ink: #060d25; --scene-light: #b5e6ff; }
 .event-lottery-stage[data-theme-stage="F"] { --scene-ink: #101c2a; --scene-light: #ffd581; }
 .event-lottery-stage[data-theme-stage="G"] { --scene-ink: #021611; --scene-light: #89ffcd; }
+.event-lottery-stage[data-theme-stage="H"] { --scene-ink: #0d1620; --scene-light: #5cebff; }
 .event-lottery-stage[data-theme-stage="D"] .event-lottery-stage-winner-card { background: linear-gradient(145deg,#5f2b63,#231538 78%); border-radius: 4px; border: 3px solid #ffda4d; box-shadow: 4px 4px #cf2954; }
 .event-lottery-stage[data-theme-stage="E"] .event-lottery-stage-winner-card { background: linear-gradient(140deg,#1d3d8f,#07102a 76%); box-shadow: inset 0 1px 1px #fff5,0 0 22px #4c8dff33; }
 .event-lottery-stage[data-theme-stage="F"] .event-lottery-stage-winner-card { background: linear-gradient(140deg,#52381d,#131b29 48%,#2b2016); outline: 1px solid #ffd5814a; outline-offset: -5px; }
 .event-lottery-stage[data-theme-stage="G"] .event-lottery-stage-winner-card { background: linear-gradient(143deg,#0f5f4f,#041c17 78%); }
+.event-lottery-stage[data-theme-stage="H"] .event-lottery-stage-winner-card { background: linear-gradient(155deg,#1d2e45,#101c2b 68%,#1a2232); border-color: #ffd466; box-shadow: inset 0 0 0 3px #121f2b, inset 0 0 0 4px #ffd46644, 0 10px 26px #03081199; }
 @media (prefers-reduced-motion: no-preference) {
   .event-lottery-stage[data-theme-stage="D"] .event-lottery-stage-winner-card { animation-name: lottery-drop; animation-timing-function: steps(9); }
   .event-lottery-stage[data-theme-stage="E"] .event-lottery-stage-winner-card { animation-name: prize-warp; }
   .event-lottery-stage[data-theme-stage="F"] .event-lottery-stage-winner-card { animation-name: prize-vault; }
   .event-lottery-stage[data-theme-stage="G"] .event-lottery-stage-winner-card { animation-name: prize-light; }
+  .event-lottery-stage[data-theme-stage="H"] .event-lottery-stage-winner-card { animation-name: prize-mado; }
 }
+@keyframes prize-mado { from { transform: perspective(1200px) translate3d(7vw, -5vh, -420px) scale(.24) rotateX(18deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes prize-warp { from { transform: perspective(1200px) translateZ(-520px) scale(.16); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes prize-vault { from { transform: perspective(800px) rotateY(80deg); } to { transform: none; } }
 @keyframes prize-light { from { transform: scaleY(.04); opacity: .2; } to { transform: none; opacity: 1; } }

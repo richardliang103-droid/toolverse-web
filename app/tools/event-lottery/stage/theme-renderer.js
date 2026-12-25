@@ -1,10 +1,12 @@
+import { festivalScenes } from "./festival-scenes.js";
+import { drawMadoMechaScene } from "./theme-h-mado-mecha.js";
 import { exitMs } from "../../../../lib/event-lottery-motion.js";
 import { makePrizeEffect, effectFrame } from "./prize-effects.js";
 
 import { prizeTexture, emerge } from "./prize-art.js";
 
 // Presentation only: sampled name textures never participate in winner selection.
-export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, waiting, count, semi) {
+export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, waiting, count, semi, winnerName = "") {
     const mode = semi ? "semi" : "auto";
     const rmp = (x, a, b) => sm((x - a) / (b - a));
     const ctx = canvas.getContext('2d'), bg = backdrop.getContext('2d');
@@ -13,7 +15,11 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
     let W = 0, H = 0, X = 0, Y = 0, R = 0, tier = 1, spin = 0, raf = 0, last = -100, slow = 0;
     const effect = makePrizeEffect(theme, pool);
     const stage = canvas.closest('.event-lottery-stage');
-    const paint = prizeTexture(stage?.querySelector('.cinema-art img'));
+    const image = stage?.querySelector('.cinema-art img');
+    const paint = prizeTexture(image);
+    const buildScene = festivalScenes[theme];
+    const mecha = theme === 'H';
+    let scene;
     const points = [], names = [];
     const { sin, cos, PI, min, max, sqrt, abs, round, floor } = Math, TAU = 2 * PI, clamp = v => max(0, min(v, 1)), mix = (a, b, p) => a + (b - a) * p, sm = v => (v = clamp(v), v * v * (3 - 2 * v)), pad = v => String(v).padStart(3, '0');
     function sprite(w, h, fn) { let c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c; }
@@ -102,6 +108,29 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
                     c.fillStyle = q < .3 ? tone : '#e6fff7';
                     c.fillRect(x, y, 1 + p * 1.4, 1 + p * 1.4);
                 }
+            }
+            c.restore();
+            return;
+        }
+        if (theme === 'H') {
+            glow(c, X, Y + R * .2, R * 2.2, '#173c6d88');
+            glow(c, W * .18, H * .52, H * .56, '#1b385c50');
+            const floor = Y + R * .78;
+            const floorGradient = c.createLinearGradient(0, floor - 40, 0, H);
+            floorGradient.addColorStop(0, '#00000000');
+            floorGradient.addColorStop(.45, '#1b304455');
+            floorGradient.addColorStop(1, '#050b13cc');
+            c.fillStyle = floorGradient;
+            c.fillRect(0, floor - 40, W, H - floor + 40);
+            c.strokeStyle = '#5cebff1c'; c.lineWidth = 1;
+            for (let i = 0; i < 8; i++) {
+                const y = floor + i * R * .12;
+                c.beginPath(); c.moveTo(W * .08 + i * 7, y); c.lineTo(W * .92 - i * 7, y); c.stroke();
+            }
+            for (let [u, v, p, q] of stars.slice(0, 240)) {
+                c.globalAlpha = .18 + p * .42;
+                c.fillStyle = q < .35 ? '#ffd466' : q < .7 ? '#5cebff' : '#edf4fb';
+                c.fillRect(W * u, H * v, .7 + p * 1.4, .7 + p * 1.4);
             }
             c.restore();
             return;
@@ -489,14 +518,24 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         Y = H * (startedAt ? .49 : .385);
         // Reserve the outer orbit/pipe and the full door swing on narrow displays.
         const span = { A:.307, B:.43, C:.347, D:.426, E:.57, F:.424, G:W/H < 1.28 ? .41 : .274 }[theme];
-        R = min(W * span, H * (theme === 'C' ? .372 : theme === 'G' ? .455 : .38));
+        R = min(W * (span ?? .38), H * (theme === 'C' ? .372 : theme === 'G' ? .455 : .38));
         const ratio = min(tier ? 1.4 : 1, devicePixelRatio || 1, sqrt((tier ? 1450000 : 650000) / W / H));
         for (const c of [ctx, bg]) {
             c.canvas.width = round(W * ratio);
             c.canvas.height = round(H * ratio);
             c.setTransform(ratio, 0, 0, ratio, 0, 0);
         }
-        decor();
+        if (buildScene) {
+            scene = buildScene({w: W, h: H, c: ctx, paint, img: image, qty: count, name: winnerName,
+                wall: stage?.classList.contains('event-lottery-stage-has-image'), semi, seed: startedAt, low: !tier});
+        } else {
+            if (mecha) {
+                X = W * (W/H < 1.25 ? .5 : .67);
+                Y = H * (W/H < 1.25 ? .56 : .49);
+                R = W/H < 1.25 ? min(W * .36, H * .24) : min(W * .21, H * .36);
+            }
+            decor();
+        }
     }
     function frame(now) {
         raf = requestAnimationFrame(frame);
@@ -511,19 +550,34 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         if (reduced.matches && stillDrawn && (!readyAt || waiting || Date.now() < readyAt)) return;
         stillDrawn = reduced.matches;
         // The prize pedestal needs no machine or name grid behind it.
-        if (!startedAt) return;
+        if (!startedAt && !scene) return;
         const clock = Date.now();
         const m = readyAt ? clamp((clock - startedAt) / max(1, readyAt - startedAt)) : 0;
         const p = reduced.matches ? 0 : sm(m / .86), u = reduced.matches ? 0 : clamp((m - .635) / .365), z = sm(u);
         c.clearRect(0, 0, W, H);
         c.save();
-        c.translate(X, Y);
         const elapsed = readyAt && !waiting && clock >= readyAt ? clock - readyAt : null;
-        const view = effect ? effectFrame(theme, m, elapsed, semi, reduced.matches) : null;
+        const view = effect || scene || mecha ? effectFrame(theme, m, elapsed, semi, reduced.matches) : null;
         const leave = view ? view.leave : elapsed === null ? 0 : reduced.matches ? 1 : clamp(elapsed / exitMs(theme, semi));
         canvas.style.opacity = backdrop.style.opacity = String(1 - leave);
         stage?.style.setProperty('--stage-flash', String(view?.flash ?? 0));
-        stage?.style.setProperty('--stage-enter', String(leave));
+        stage?.style.setProperty('--stage-enter', String(theme === 'J' ? rmp(leave, .35, 1) : leave));
+        if (scene) {
+            if (leave < 1) scene(t, view.progress, !startedAt, elapsed ?? -1);
+            c.restore();
+            return;
+        }
+        c.translate(X, Y);
+        if (mecha) {
+            if (leave < 1) {
+                drawMadoMechaScene(c, t, view.progress, leave, reduced.matches, R, tier, pool);
+                const portrait = W/H < 1.25;
+                paint(c, R * (portrait ? .64 : 1.12), portrait ? 0 : W * -.42, portrait ? H * -.335 : 0,
+                    .16 * sin(t * 2), 1 - .6 * rmp(view.progress, .85, .97));
+            }
+            c.restore();
+            return;
+        }
         if (effect || leave >= 1) {
             if (effect && view.opacity > 0) {
                 effect(c, R, t, view, !tier, W/H, count, startedAt);
@@ -560,11 +614,13 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
     }
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    if (buildScene) image?.addEventListener('load', resize);
     resize();
-    if (startedAt) frame(performance.now());
+    if (startedAt || buildScene) frame(performance.now());
     return () => {
         cancelAnimationFrame(raf);
         observer.disconnect();
+        image?.removeEventListener('load', resize);
         canvas.style.opacity = backdrop.style.opacity = '';
         stage?.style.removeProperty('--stage-flash');
         stage?.style.removeProperty('--stage-enter');

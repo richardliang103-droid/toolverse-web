@@ -1,5 +1,5 @@
 import { detectDelimiter, parseDelimited } from "./csv.ts";
-import { leadInMs } from "./event-lottery-motion.js";
+import { exitMs, leadInMs } from "./event-lottery-motion.js";
 import { drawWinners } from "./lottery.ts";
 
 export const EVENT_LOTTERY_STORAGE_KEY = "toolverse:event-lottery:v1";
@@ -57,7 +57,8 @@ export type WinnerRecord = {
 export type RevealMode = "sequential" | "simultaneous" | "batch";
 export const STAGE_THEMES = {
   classic: "經典舞台", A: "A · 星際姓名矩陣", B: "B · 黑金典藏卡牌", C: "C · 透明樂透機",
-  D: "D · 像素扭蛋機", E: "E · 宇宙星際穿梭", F: "F · 金庫解鎖", G: "G · 萬人光牆",
+  D: "D · 像素扭蛋機", E: "E · 宇宙星際穿梭", F: "F · 金庫解鎖", G: "G · 萬人光牆", H: "H · 魔動召喚機甲",
+  I: "I · 像素極速賽車", J: "J · 萬象凝聚", M: "M · 紅包漫天",
 } as const;
 export type StageTheme = keyof typeof STAGE_THEMES;
 export type Presentation = { stageTheme: StageTheme; playMode: PlayMode; revealMode: RevealMode; batchSize: number };
@@ -712,7 +713,9 @@ export function pendingRevealCompleteAt(pendingReveal: PendingReveal): number {
   if (pendingReveal.waiting) return Infinity;
   const { winnerIds, revealMode, batchSize, revealAt, stepMs } = pendingReveal;
   const waves = Math.ceil(winnerIds.length / batchWidth(winnerIds.length, revealMode, batchSize));
-  return Date.parse(revealAt) + Math.max(0, waves - 1) * stepMs + PRESENTATION_SETTLE_MS;
+  // Keep the clock running until both the last wave and the canvas exit finish.
+  const exit = exitMs(pendingReveal.stageTheme, pendingReveal.playMode === "semi");
+  return Date.parse(revealAt) + Math.max(exit + 60, Math.max(0, waves - 1) * stepMs + PRESENTATION_SETTLE_MS);
 }
 
 /** 歷史名單預覽沿用原版一次揭曉的最後展示緩衝。 */

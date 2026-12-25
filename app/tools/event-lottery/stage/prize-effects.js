@@ -150,10 +150,19 @@ export function effectFrame(theme, m, elapsed, semi = false, reduced = false) {
   const leave = leaving ? (reduced ? 1 : min(1, max(0, elapsed / span))) : 0;
   const holdAt = holdPoints[theme] ?? 1;
   const peak = flashPeaks[theme] ?? 0;
-  const start = theme === 'F' ? .88 : .92;
-  const progress = reduced ? 0 : semi ? (leaving ? holdAt + (1 - holdAt) * ramp(leave, 0, .58) : m * holdAt) : m;
+  const start = theme === 'F' ? .88 : theme === 'H' ? .90 : .92;
+  const still = {I: .72, J: .65, M: .63}[theme];
+  if (still !== undefined) {
+    // After release the scene plays its finale before it crossfades to the cards.
+    const unlock = {I: 200, J: 420, M: 500}[theme];
+    const fade = reduced && leaving ? 1 : ramp(leave, {I: .56, J: .66, M: .64}[theme], .99);
+    const progress = reduced ? still : !semi ? m : !leaving ? m * holdAt
+      : holdAt + (1 - holdAt) * ramp(elapsed, 0, unlock);
+    return { leave: fade, scale: 1, opacity: 1 - fade, flash: 0, progress };
+  }
+  const progress = reduced ? (theme === 'H' ? .85 : 0) : semi ? (leaving ? holdAt + (1 - holdAt) * ramp(leave, 0, theme === 'H' ? .56 : .58) : m * holdAt) : m;
   const bloom = peak * ramp(m, start, 1);
-  const flash = reduced ? 0 : semi ? (leaving ? peak * ramp(leave, 0, .24) * (1 - leave) : 0) : (leaving ? peak * (1 - leave) : bloom);
+  const flash = reduced ? 0 : semi ? (leaving ? peak * ramp(leave, 0, theme === 'H' ? .26 : .24) * (1 - leave) : 0) : (leaving ? peak * (1 - leave) : bloom);
   return { leave, scale: 1 + .18 * leave, opacity: 1 - leave, flash, progress };
 }
 

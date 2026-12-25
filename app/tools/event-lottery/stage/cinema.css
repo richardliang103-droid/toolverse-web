@@ -154,3 +154,24 @@
 }
 @keyframes cinema-arrive {from {opacity:0;scale:.7} to {opacity:1;scale:1}}
 @keyframes cinema-approach {from {opacity:0} to {opacity:1}}
+
+/* Full-frame artwork, scoped to the new cinematic themes. */
+.event-lottery-stage[data-theme-stage=I]{--scene-light:#ffe674;--scene-ink:#151833}
+.event-lottery-stage[data-theme-stage=J]{--scene-light:#f2d496;--scene-ink:#0c1d2a}
+.event-lottery-stage[data-theme-stage=M]{--scene-light:#ffdc88;--scene-ink:#540916}
+.event-lottery-stage:is([data-theme-stage=H],[data-theme-stage=I],[data-theme-stage=J],[data-theme-stage=M])[data-cinema=results] .event-lottery-stage-header{opacity:var(--stage-enter,1)}
+.event-lottery-stage[data-theme-stage=J] .event-lottery-stage-winner-card{background:linear-gradient(145deg,#174459,#0d2234 55%,#1b2935);border:1px solid #eddaae;outline:1px solid #d9fbfb35;outline-offset:-6px}
+.event-lottery-stage[data-theme-stage=I] .event-lottery-stage-winner-card{background:linear-gradient(155deg,#303c75,#15152f);border-radius:3px;box-shadow:5px 5px #ed5051;border:3px solid #ffdd71}
+.event-lottery-stage[data-theme-stage=M] .event-lottery-stage-winner-card{border-radius:8px;background:linear-gradient(125deg,#be2c26,#8c1022 70%,#b12720);border:1px solid #ffd178;outline:1px solid #fed78555;outline-offset:-5px}
+.event-lottery-stage[data-theme-stage=J][data-cinema=results]:not(.event-lottery-stage-has-image){background:radial-gradient(ellipse at 42% 36%,#255365,#091820 77%)}.event-lottery-stage[data-theme-stage=M][data-cinema=results]:not(.event-lottery-stage-has-image){background:radial-gradient(ellipse at 50% 10%,#ba3520,#4e0713 85%)}
+.event-lottery-stage[data-theme-stage=I][data-cinema=results]:not(.event-lottery-stage-has-image){background:linear-gradient(#1b2344,#953c51,#261a3c 71%)}
+@media(min-aspect-ratio:1/1){.event-lottery-stage:is([data-theme-stage=H],[data-theme-stage=I],[data-theme-stage=J],[data-theme-stage=M])[data-cinema=results][data-ensemble="6"] .event-lottery-stage-winner-list{gap:min(1.55dvh,1.6vw);align-content:center}
+.event-lottery-stage:is([data-theme-stage=H],[data-theme-stage=I],[data-theme-stage=J],[data-theme-stage=M])[data-cinema=results][data-ensemble="6"] .event-lottery-stage-winner-list .event-lottery-stage-winner-card{width:30%;max-width:30%;flex:0 0 30%;height:28dvh;max-height:28dvh;min-height:0;padding:1dvh}
+.event-lottery-stage:is([data-theme-stage=H],[data-theme-stage=I],[data-theme-stage=J],[data-theme-stage=M])[data-cinema=results][data-ensemble="6"] .event-lottery-stage-winner-list .event-lottery-stage-winner-name{font-size:min(5.8dvh,3.7vw)}
+.event-lottery-stage:is([data-theme-stage=H],[data-theme-stage=I],[data-theme-stage=J],[data-theme-stage=M])[data-cinema=results][data-ensemble="6"] .event-lottery-stage-winner-list :is(.event-lottery-stage-winner-dept,.event-lottery-stage-winner-emp){font-size:min(2.98dvh,1.94vw)}}
+@media(max-aspect-ratio:1/1){.event-lottery-stage:is([data-theme-stage=H],[data-theme-stage=I],[data-theme-stage=J],[data-theme-stage=M])[data-cinema=results][data-ensemble="6"] .event-lottery-stage-winner-list .event-lottery-stage-winner-card{min-height:16dvh;max-height:18dvh}.event-lottery-stage:is([data-theme-stage=H],[data-theme-stage=I],[data-theme-stage=J],[data-theme-stage=M])[data-cinema=results][data-ensemble="6"] .event-lottery-stage-winner-list .event-lottery-stage-winner-name{font-size:6.3vw}}
+.event-lottery-stage[data-theme-stage=I][data-cinema=results]:not(.event-lottery-stage-has-image)::before{content:"";position:absolute;inset:auto 0 0;height:5dvh;background:repeating-conic-gradient(#ffce71 0 25%,#111c38 0 50%) 0 0/5dvh 5dvh;opacity:.27;pointer-events:none}
+@media(max-aspect-ratio:1/1){.event-lottery-stage:is([data-theme-stage=H],[data-theme-stage=I],[data-theme-stage=J],[data-theme-stage=M])[data-cinema=results][data-ensemble="6"] .event-lottery-stage-winner-list :is(.event-lottery-stage-winner-dept,.event-lottery-stage-winner-emp){font-size:clamp(12px,3.6vw,2dvh)}}
+@media (prefers-reduced-motion: reduce) {
+  .event-lottery-stage[data-cinema] .event-lottery-stage-winner-card { animation: none; transform: none; }
+}
