@@ -322,7 +322,8 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         c.fillStyle = '#fff5c9';
         c.textAlign = 'center';
         c.font = 'bold 19px monospace';
-        c.fillText('T O O L V E R S E', 0, 256);
+        // Reserve a 12px inset on both sides, including wide fallback fonts.
+        c.fillText('T O O L V E R S E', 0, 256, 152);
         const pipe = new Path2D('M 192 -65 C 296 -70 300 -22 300 45 L 300 124 Q 300 180 210 180');
         for (let [color, w] of [['#bad3ef', 60], ['#405679', 56], ['#90b2db', 45], ['#273354', 34]]) {
             c.strokeStyle = color;

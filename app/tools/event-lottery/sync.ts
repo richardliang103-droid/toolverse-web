@@ -44,6 +44,12 @@ export function loadEventState(): LotteryEventState {
   }
 }
 
+// The channel is ephemeral. Keep only the last completed round (never names or commands).
+const FINISHED_KEY = `${EVENT_LOTTERY_STORAGE_KEY}:finished`;
+export function lastFinishedDraw(): string | null {
+  try { return window.localStorage.getItem(FINISHED_KEY); } catch { return null; }
+}
+
 const EVENT_LOTTERY_LOCK_NAME = "toolverse:event-lottery:write";
 
 /**
@@ -96,13 +102,26 @@ export function useEventLotterySync(onMessage: (message: EventLotterySyncMessage
     }
 
     function onStorage(event: StorageEvent) {
+      if (event.key === FINISHED_KEY && event.newValue && !channel) {
+        handlerRef.current({ type: "DRAW_FINISHED", drawId: event.newValue });
+      }
       if (event.key === EVENT_LOTTERY_STORAGE_KEY) handlerRef.current({ type: "STATE_UPDATED" });
     }
+    function resume() {
+      if (document.visibilityState === "visible") handlerRef.current({ type: "STATE_UPDATED" });
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) resume();
+    }
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", onPageShow);
     window.addEventListener("storage", onStorage);
 
     return () => {
       channel?.close();
       channelRef.current = null;
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener("storage", onStorage);
     };
   }, []);
@@ -110,6 +129,10 @@ export function useEventLotterySync(onMessage: (message: EventLotterySyncMessage
   // 穩定的函式身分：控制台的鍵盤轉送 effect 以 post 為依賴，若每次 render 都換
   // 一個新函式，會讓 effect 在揭曉倒數的 250ms tick 上反覆拆掉／重掛監聽器。
   const post = useCallback((message: EventLotterySyncMessage) => {
+    if (message.type === "DRAW_FINISHED") {
+      try { window.localStorage.setItem(FINISHED_KEY, message.drawId); }
+      catch { /* Broadcast and the controller timeout still work when storage is full. */ }
+    }
     channelRef.current?.postMessage(message);
   }, []);
 

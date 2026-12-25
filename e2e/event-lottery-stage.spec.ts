@@ -106,3 +106,61 @@ for (const entry of ["fullscreen", "console", "reduced"] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test("projection: selected counts, completion, focus, long names and resumed controller", async ({ page, context }) => {
+  const state = createEmptyEventState();
+  state.soundEnabled = false;
+  state.animationDurationMs = 5000;
+  state.participants = Array.from({ length: 18 }, (_, i) => createParticipant({
+    name: `LongName${i}${"W".repeat(60)}`, department: "Dept".repeat(12), employeeId: `id${i}`,
+    rosterId: state.rosters[0].id,
+  }));
+  const prize = createPrize({ name: "投影", totalCount: 12, order: 0,
+    presentation: { stageTheme: "G", playMode: "auto", revealMode: "batch", batchSize: 6 } });
+  const next = createPrize({ name: "樂透", totalCount: 2, order: 1, presentation: { stageTheme: "C" } });
+  state.prizes = [prize, next];
+  await context.route("**/*", route => route.request().method() === "GET" ? route.continue() : route.abort());
+  await page.goto("/tools/event-lottery");
+  await page.locator(".event-lottery-admin-header").waitFor();
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value),
+    [EVENT_LOTTERY_STORAGE_KEY, JSON.stringify(prepareStagePrize(state, prize.id))]);
+  await page.reload();
+  await page.getByRole("tab", { name: "抽獎控制" }).click();
+  const count = page.locator("#draw-count");
+  expect.soft(await count.inputValue()).toBe("");
+  expect.soft(await count.isDisabled()).toBe(true);
+  await page.locator("#draw-prize").selectOption(prize.id);
+  await expect(count).toHaveValue("12");
+  const opened = context.waitForEvent("page");
+  await page.getByText(/開啟舞台展示/).first().click();
+  const stage = await opened;
+  await stage.emulateMedia({ reducedMotion: "reduce" });
+  const go = stage.locator(".event-lottery-stage-advance-button");
+  await expect(go).toBeEnabled();
+  await stage.locator(".event-lottery-stage-fullscreen").focus();
+  await stage.keyboard.press("Tab");
+  await expect(go).toBeFocused();
+  expect.soft(await go.evaluate(b => parseFloat(getComputedStyle(b).outlineWidth))).toBeGreaterThanOrEqual(3);
+  await stage.keyboard.press("Space");
+  await expect(stage.locator(".event-lottery-stage-winner-name")).toHaveCount(12);
+  expect.soft(await go.textContent()).toContain("本輪揭曉完成");
+  await expect(go).toBeDisabled();
+  await stage.keyboard.press("Space");
+  await expect(go).toContainText("準備下一個獎項");
+  expect.soft(await stage.locator(".event-lottery-stage-winner-card").evaluateAll(cards => cards.every(c =>
+    c.scrollWidth <= c.clientWidth + 1 && c.scrollHeight <= c.clientHeight + 1 && Array.from(c.children).every(el => el.scrollWidth <= el.clientWidth + 1)))).toBe(true);
+  await page.reload();
+  await page.getByRole("tab", { name: "抽獎控制" }).click();
+  await expect(page.locator("#draw-prize")).toBeEnabled({ timeout: 2000 });
+  await expect(count).toHaveValue("");
+  await expect(count).toBeDisabled();
+  await page.locator("#draw-prize").selectOption(next.id);
+  await expect(count).toHaveValue("2");
+  await page.close();
+  await stage.keyboard.press("PageDown");
+  await expect(stage.locator("[data-theme-stage=C] .lottery-theme-scene canvas").first()).toBeVisible();
+  await expect(go).toContainText("開始抽獎");
+  const final = await stage.evaluate(k => JSON.parse(localStorage.getItem(k)!), EVENT_LOTTERY_STORAGE_KEY);
+  expect(final.winners).toHaveLength(12);
+  expect(final.activePrizeId).toBe(next.id);
+});

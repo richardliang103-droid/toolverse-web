@@ -169,7 +169,10 @@ export function EventLotteryStage() {
       return;
     }
     setTransientError("");
-    setState(loadEventState());
+    setNowTick(Date.now());
+    const latest = loadEventState();
+    // Storage and BroadcastChannel can deliver the same revision. Do not restart the scene.
+    setState(current => current.stateRevision === latest.stateRevision && current.updatedAt === latest.updatedAt ? current : latest);
   });
 
   useEffect(() => {
@@ -632,11 +635,13 @@ export function EventLotteryStage() {
         ? "➡️ 下一輪"
         : presentationStillRolling || display.phase === "notice"
           ? "請稍候…"
-          : noEligibleParticipants
-            ? "沒有符合資格的人員"
-          : allPrizesDone
-            ? "🎉 抽獎已全部完成"
-            : "▶ 開始抽獎";
+          : display.phase === "revealed"
+            ? "本輪揭曉完成"
+            : display.phase === "preview"
+              ? "名單展示完成"
+              : noEligibleParticipants
+                ? "沒有符合資格的人員"
+                : allPrizesDone ? "🎉 抽獎已全部完成" : "請先準備獎項";
 
   return (
     <div
@@ -716,9 +721,9 @@ export function EventLotteryStage() {
             <div ref={winnerListRef} className={`event-lottery-stage-winner-list ${winnerScale}`}>
               {revealedWinners.map((winner, index) => (
                 <div className={`event-lottery-stage-winner-card${winner.disqualified ? " event-lottery-stage-winner-disqualified" : ""}`} style={staggerRevealCards ? { animationDelay: `${Math.min(index * 0.08, 3)}s` } : undefined} key={winner.id}>
-                  <span className="event-lottery-stage-winner-dept">{winner.department || "---"}</span>
-                  <span className="event-lottery-stage-winner-name">{winner.participantName}</span>
-                  <span className="event-lottery-stage-winner-emp">{winner.employeeId || "---"}</span>
+                  <span className="event-lottery-stage-winner-dept" title={winner.department}>{winner.department || "---"}</span>
+                  <span className={`event-lottery-stage-winner-name${winner.participantName.length > 10 ? " is-long" : ""}`} title={winner.participantName}>{winner.participantName}</span>
+                  <span className="event-lottery-stage-winner-emp" title={winner.employeeId}>{winner.employeeId || "---"}</span>
                   {winner.disqualified && <span className="event-lottery-stage-winner-tag">已取消重抽</span>}
                 </div>
               ))}

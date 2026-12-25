@@ -2,8 +2,8 @@
 
 import { PresentationControls } from "./presentation-controls";
 
-import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   advanceStateRevision,
   canDeleteParticipant,
@@ -42,7 +42,7 @@ import { DrawTab } from "./draw-tab";
 import { HistoryTab } from "./history-tab";
 import { PrizesTab } from "./prizes-tab";
 import { SettingsTab } from "./settings-tab";
-import { loadEventState, saveEventState, useEventLotterySync, withEventLotteryLock, type EventLotterySyncMessage } from "./sync";
+import { lastFinishedDraw, loadEventState, saveEventState, useEventLotterySync, withEventLotteryLock, type EventLotterySyncMessage } from "./sync";
 import { useArmedConfirm } from "./use-armed-confirm";
 import { useRemoteSession } from "./use-remote-session";
 
@@ -96,13 +96,50 @@ export function EventLotteryConsole() {
   // 節流，導致舞台實際播完的時間比預期晚）。
   const [ackedDrawIds, setAckedDrawIds] = useState<ReadonlySet<string>>(() => new Set());
 
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const projection = useRef<Window | null>(null);
+  function openProjection(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const href = event.currentTarget.href;
+    const previous = projection.current;
+    if (previous && !previous.closed) {
+      try {
+        if (previous.location.href === href) {
+          previous.focus();
+          event.preventDefault();
+          return;
+        }
+      } catch { /* Never navigate a window the presenter has taken elsewhere. */ }
+    }
+    const popup = window.open("", "_blank", "popup,width=1280,height=720,resizable=yes");
+    if (!popup) return; // Preserve the normal link when popups are blocked.
+    popup.opener = null;
+    popup.location.replace(href);
+    projection.current = popup;
+    event.preventDefault();
+  }
+
+  const acknowledge = useCallback((drawId: string) => {
+    setAckedDrawIds(current => current.has(drawId) ? current : new Set(current).add(drawId));
+  }, []);
+
+  const restoreCompletion = useCallback((snapshot: LotteryEventState) => {
+    const pending = snapshot.pendingReveal;
+    if (pending && Date.now() >= pendingRevealCompleteAt(pending) && lastFinishedDraw() === pending.drawId) {
+      acknowledge(pending.drawId);
+    }
+  }, [acknowledge]);
+
   const post = useEventLotterySync((message) => {
     if (message.type === "DRAW_ERROR") return; // 舞台端的暫時性提示，控制台不需要重新讀取狀態
     if (message.type === "DRAW_FINISHED") {
-      setAckedDrawIds((current) => (current.has(message.drawId) ? current : new Set(current).add(message.drawId)));
+      acknowledge(message.drawId);
       return;
     }
-    setState(loadEventState());
+    const latest = loadEventState();
+    setNowTick(Date.now());
+    restoreCompletion(latest);
+    setState(latest);
   });
 
   // ---- 簡報筆／鍵盤快捷鍵：焦點在控制台分頁時轉送給舞台 ----
@@ -138,9 +175,10 @@ export function EventLotteryConsole() {
     // 這是把瀏覽器 localStorage 的外部狀態載入 React；不是由 render 推導的新 state。
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(storedState);
+    restoreCompletion(storedState);
     setEventTitleDraft(storedState.eventTitle);
     setHydrated(true);
-  }, []);
+  }, [restoreCompletion]);
 
   useEffect(() => {
     if (hydrated) {
@@ -202,7 +240,6 @@ export function EventLotteryConsole() {
 
   // 抽選揭曉時間到了之前，畫面需要每隔一小段時間重新算一次「現在是否該解鎖」；
   // 沒有進行中的揭曉、或這一輪已經被舞台回報播完時，完全不跑計時器。
-  const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
     const pending = state.pendingReveal;
     const noticeUntil = state.stageNotice ? Date.parse(state.stageNotice.until) : 0;
@@ -609,7 +646,8 @@ export function EventLotteryConsole() {
           {revealReady ? "等待揭曉本輪" : drawLocked ? "🔒 前台播放中，請稍候" : "🔓 可以抽獎"}
         </span>
         <span className="event-lottery-status-item">📱 {remoteStatusLabel}</span>
-        <Link className="button button-small button-blue" href="/tools/event-lottery/stage" target="_blank" rel="noopener">開啟舞台展示 ↗</Link>
+        <a className="button button-small button-blue" href="/tools/event-lottery/stage" target="_blank" rel="noopener"
+          onClick={openProjection} title="將舞台視窗移到投影螢幕，讓控制台保持可見">開啟舞台展示（獨立視窗）↗</a>
       </div>
     );
   }

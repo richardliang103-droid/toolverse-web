@@ -66,7 +66,7 @@ export function DrawTab({
 
   // 對齊原後台：控制台初始不預選獎項，主持人必須明確選擇後才能準備或抽獎，
   // 避免剛開頁面就誤觸第一個獎項。
-  const effectiveDrawPrizeId = orderedPrizes.some((prize) => prize.id === drawPrizeId) ? drawPrizeId : "";
+  const effectiveDrawPrizeId = orderedPrizes.some((prize) => prize.id === drawPrizeId && remainingSlots(prize) > 0) ? drawPrizeId : "";
   const drawTargetPrize = orderedPrizes.find((prize) => prize.id === effectiveDrawPrizeId) ?? null;
   const presentationPrize = drawLocked && state.pendingReveal
     ? orderedPrizes.find(p => p.id === state.pendingReveal?.prizeId) : drawTargetPrize;
@@ -113,7 +113,7 @@ export function DrawTab({
                 </select>
               </label>
               <label className="number-field" htmlFor="draw-count">本輪抽出人數
-                <input id="draw-count" className="number-input" type="number" min={1} max={Math.max(1, drawRemaining)} value={state.stageDrawCount} disabled={drawLocked} onChange={(event) => handleStageDrawCountChange(Number(event.target.value))} />
+                <input id="draw-count" className="number-input" type="number" min={1} max={Math.max(1, drawRemaining)} value={drawTargetPrize ? state.stageDrawCount : ""} disabled={drawLocked || !drawTargetPrize} placeholder="請先選擇獎項…" onChange={(event) => handleStageDrawCountChange(Number(event.target.value))} />
               </label>
             </div>
             {presentationPrize ? <PresentationControls state={state} disabled={drawLocked}
