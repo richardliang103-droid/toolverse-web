@@ -32,7 +32,7 @@
     position:absolute; left:50%; top:35dvh; height:min(41dvh,62vw); width:min(53dvh,78vw);
     perspective:950px; transform:translate(-50%,-50%); transform-style:preserve-3d; isolation:isolate;
   }
-  .cinema-float {width:100%;height:100%;transform-style:preserve-3d}
+  .cinema-float, .cinema-still {width:100%;height:100%;transform-style:preserve-3d}
   .cinema-art img {display:block; width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 2dvh 1.8dvh #0007);border-radius:4%}
   .cinema-art::before {position:absolute;content:"";inset:-40%;background:radial-gradient(ellipse,var(--mist),transparent 65%);z-index:-1}
   .cinema-art::after {position:absolute;content:"";bottom:-12%;left:10%;width:80%;height:11%;border-radius:50%;
@@ -176,4 +176,39 @@
 @media (prefers-reduced-motion: reduce) {
   .event-lottery-stage[data-cinema] .event-lottery-stage-winner-card { animation: none; transform: none; }
   .event-lottery-stage[data-theme-stage=H]:has(.lottery-theme-scene)::before { display: none; }
+}
+
+/* Photo layout. Keep one stationary prize outside the scrolling winner list. */
+.event-lottery-stage[data-cinema="results"] {
+  .cinema-art {left:10vw;top:7dvh;width:14vw;height:10dvh}
+  .cinema-art::after {display:none}
+  &[data-ensemble] .cinema-caption {left:19vw;width:62vw}
+}
+@media (aspect-ratio > 1/1) {
+  .event-lottery-stage[data-cinema="results"]:is(:not([data-ensemble]),[data-ensemble="2"],[data-ensemble="3"],[data-ensemble="4"],[data-ensemble="5"],[data-ensemble="6"]) {
+    --prize-width: 27vw;
+    &:not([data-ensemble]) {--prize-width:38vw}
+    .cinema-art {left:calc(4vw + var(--prize-width) / 2);top:42dvh;width:var(--prize-width);height:39dvh}
+    .cinema-caption {left:4vw;top:65dvh;width:var(--prize-width);text-align:center;display:block}
+    .cinema-caption h2 {
+      font-size:clamp(15px,min(3vw,5dvh),64px);line-height:1.15;white-space:normal;
+      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;
+    }
+    .cinema-caption p {margin-top:1dvh;justify-content:center}
+    .cinema-caption p::after {display:block;width:1.6em}
+    .event-lottery-stage-reveal {left:calc(7vw + var(--prize-width))}
+    .count-1 .event-lottery-stage-winner-card {max-width:100%}
+    .count-few .event-lottery-stage-winner-card {width:46%;max-width:46%}
+    .count-medium .event-lottery-stage-winner-card {width:30%;max-width:30%}
+  }
+}
+@media (aspect-ratio <= 1/1) {
+  .event-lottery-stage[data-cinema="results"]:not([data-ensemble]) {
+    .cinema-art {left:50%;top:21dvh;width:62vw;height:25dvh}
+    .cinema-caption {left:5vw;top:36dvh;width:90vw;text-align:center}
+    .cinema-caption p {justify-content:center}
+    .event-lottery-stage-reveal {top:47dvh}
+    .count-1 .event-lottery-stage-winner-card {min-height:0;max-height:100%;padding-block:2dvh}
+  }
+  .event-lottery-stage[data-cinema="results"][data-ensemble] .cinema-caption {left:19vw;width:61vw}
 }
