@@ -60,6 +60,10 @@ test("server-renders all tool routes", async () => {
     ["/tools/quote-builder", /外加 5% 營業稅/],
     ["/tools/screenshot-beautifier", /把截圖拖到這裡/],
     ["/tools/expense-splitter", /輸入名字，例如：小安/],
+    ["/tools/bingo", /數字 1–75/],
+    ["/tools/secret-santa", /交換禮物配對/],
+    ["/tools/tournament-bracket", /賽程設定/],
+    ["/tools/raffle-tickets", /抽獎券設定/],
   ];
   for (const [pathname, pattern] of routes) {
     const response = await render(pathname);

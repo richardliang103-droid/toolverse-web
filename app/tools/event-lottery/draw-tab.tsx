@@ -1,5 +1,7 @@
 "use client";
 
+import { PresentationControls } from "./presentation-controls";
+
 import { useMemo, useState } from "react";
 import {
   candidatePool,
@@ -19,6 +21,8 @@ type DrawTabProps = {
   showNotice: (text: string, tone?: Notice["tone"]) => void;
   /** 舞台正在播放中（揭曉動畫／重抽提示／歷史名單），這一輪不能再開始下一輪。 */
   drawLocked: boolean;
+  revealReady: boolean;
+  onReveal: () => void;
   noticeLocked: boolean;
   previewLocked: boolean;
   /** 準備／抽獎／清除舞台都要透過控制台的 post 與 setState 才能同步到其他分頁，
@@ -32,7 +36,7 @@ type DrawTabProps = {
 };
 
 export function DrawTab({
-  active, state, commit, showNotice, drawLocked, noticeLocked, previewLocked,
+  active, state, commit, showNotice, drawLocked, revealReady, onReveal, noticeLocked, previewLocked,
   onPrepareStage, onStartDraw, onClearStage, onResetEvent, resetArmed,
 }: DrawTabProps) {
   const [drawPrizeId, setDrawPrizeId] = useState("");
@@ -62,8 +66,10 @@ export function DrawTab({
 
   // 對齊原後台：控制台初始不預選獎項，主持人必須明確選擇後才能準備或抽獎，
   // 避免剛開頁面就誤觸第一個獎項。
-  const effectiveDrawPrizeId = orderedPrizes.some((prize) => prize.id === drawPrizeId) ? drawPrizeId : "";
+  const effectiveDrawPrizeId = orderedPrizes.some((prize) => prize.id === drawPrizeId && remainingSlots(prize) > 0) ? drawPrizeId : "";
   const drawTargetPrize = orderedPrizes.find((prize) => prize.id === effectiveDrawPrizeId) ?? null;
+  const presentationPrize = drawLocked && state.pendingReveal
+    ? orderedPrizes.find(p => p.id === state.pendingReveal?.prizeId) : drawTargetPrize;
   const drawCandidates = drawTargetPrize ? candidatePool(state, drawTargetPrize.id) : [];
   const drawRemaining = drawTargetPrize ? remainingSlots(drawTargetPrize) : 0;
   const remainingPrizes = orderedPrizes.filter((prize) => remainingSlots(prize) > 0);
@@ -90,7 +96,7 @@ export function DrawTab({
       {orderedPrizes.length === 0
         ? <p className="result-empty"><strong>還沒有獎項</strong>請先到「獎項管理」新增至少一個獎項。</p>
         : <>
-            {drawLocked && <p className="gantt-notice gantt-notice-info">{noticeLocked ? "前台正在顯示重抽提示，請稍候…" : previewLocked ? "前台正在播放歷史得獎名單，請稍候…" : "上一輪還在舞台上揭曉中，請稍候再開始下一輪（可以按「清除舞台顯示」提前中止）"}</p>}
+            {drawLocked && !revealReady && <p className="gantt-notice gantt-notice-info">{noticeLocked ? "前台正在顯示重抽提示，請稍候…" : previewLocked ? "前台正在播放歷史得獎名單，請稍候…" : "上一輪還在舞台上揭曉中，請稍候再開始下一輪（可以按「清除舞台顯示」提前中止）"}</p>}
             <div className="event-lottery-draw-hints">
               <p className="event-lottery-draw-hint event-lottery-draw-hint-success">🎁 {remainingPrizes.length > 0 ? <>剩餘 <strong>{remainingPrizes.length}</strong> 個獎項，共 <strong>{remainingPrizeSlots}</strong> 個名額未抽出</> : "所有獎項皆已抽完！"}</p>
               <p className="event-lottery-draw-hint event-lottery-draw-hint-warning">
@@ -107,13 +113,18 @@ export function DrawTab({
                 </select>
               </label>
               <label className="number-field" htmlFor="draw-count">本輪抽出人數
-                <input id="draw-count" className="number-input" type="number" min={1} max={Math.max(1, drawRemaining)} value={state.stageDrawCount} disabled={drawLocked} onChange={(event) => handleStageDrawCountChange(Number(event.target.value))} />
+                <input id="draw-count" className="number-input" type="number" min={1} max={Math.max(1, drawRemaining)} value={drawTargetPrize ? state.stageDrawCount : ""} disabled={drawLocked || !drawTargetPrize} placeholder="請先選擇獎項…" onChange={(event) => handleStageDrawCountChange(Number(event.target.value))} />
               </label>
             </div>
+            {presentationPrize ? <PresentationControls state={state} disabled={drawLocked}
+              scope={`獎項演出 · ${presentationPrize.name}`} overrides={presentationPrize.presentation ?? {}}
+              change={presentation => commit({...state, prizes: state.prizes.map(p => p.id === presentationPrize.id ? {...p, presentation} : p)})}
+              count={drawLocked && state.pendingReveal ? state.pendingReveal.winnerIds.length : Math.min(state.stageDrawCount, drawRemaining, drawCandidates.length)} />
+              : <PresentationControls state={state} commit={commit} disabled={drawLocked} />}
             {drawTargetPrize && <p className="panel-meta">符合資格的候選人：{drawCandidates.length} 位 · 獎項剩餘名額：{drawRemaining} 個</p>}
             <div className="event-lottery-quick-actions">
               <button className="button button-secondary" type="button" onClick={handlePrepareStage} disabled={drawLocked || !drawTargetPrize}>同步顯示於前台</button>
-              <button className="button button-blue draw-button" type="button" onClick={handleStartDraw} disabled={drawLocked || !drawTargetPrize || drawRemaining === 0}>{drawLocked ? "抽選中…" : "強制開始抽獎"}</button>
+              {revealReady ? <button className="button button-blue draw-button" type="button" onClick={onReveal}>揭曉本輪</button> : <button className="button button-blue draw-button" type="button" onClick={handleStartDraw} disabled={drawLocked || !drawTargetPrize || drawRemaining === 0}>{drawLocked ? "抽選中…" : "強制開始抽獎"}</button>}
               <button className="button button-secondary" type="button" onClick={onClearStage}>清除舞台顯示</button>
               <button className="button button-danger" type="button" onClick={onResetEvent}>{resetArmed ? "再按一次確定重置" : "重置抽獎進度"}</button>
             </div>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  candidatePool,
+  candidatePool, releaseReveal, revealPlan, resolvePresentation,
   canDeleteParticipant,
   canDeletePrize,
   canDeleteRoster,
@@ -20,6 +20,7 @@ import {
   findDuplicateEmployeeId,
   advanceStateRevision,
   MAX_DRAW_COUNT_PER_ROUND,
+  STAGE_THEMES,
   mergeParticipantsFromCsv,
   parseEventBackup,
   parseParticipantsCsv,
@@ -32,6 +33,7 @@ import {
   resetEventDraws,
   resolveStageAdvance,
   resolveStageDisplay,
+  resolveStageShortcut,
   sanitizeEventState,
   sequentialStepMs,
   stagePreviewCompleteAt,
@@ -781,7 +783,7 @@ test("空白活動不崩潰：所有查詢函式對空狀態都安全", () => {
   const empty = createEmptyEventState();
   assert.deepEqual(candidatePool(empty, "anything"), []);
   assert.equal(validateDraw(empty, "anything", 1).ok, false);
-  assert.equal(winnersToCsv(empty), "﻿sep=,\r\n抽取時間,獎項,部門,姓名,員工編號,狀態");
+  assert.equal(winnersToCsv(empty), "﻿抽取時間,獎項,部門,姓名,員工編號,狀態");
   assert.equal(canDeletePrize(empty, "anything"), true);
 });
 
@@ -801,22 +803,22 @@ test("winnersToCsv：欄位含逗號時正確跳脫", () => {
   assert.match(csv, new RegExp(nextState.winners[0].participantName));
 });
 
-test("winnersToCsv／csvRowsToDownloadText：帶 sep=, 宣告列，Excel 雙擊開啟不受地區設定影響，且能被自己的 CSV 解析器正確讀回", () => {
+test("winnersToCsv／csvRowsToDownloadText：只帶 UTF-8 BOM、不加 sep= 宣告列，且能被自己的 CSV 解析器正確讀回", () => {
   const { state, prize } = buildBasicState();
   const bigPrize = { ...prize, totalCount: 3 };
   const current = { ...state, prizes: [bigPrize] };
   const { nextState } = drawEventWinners(current, prize.id, 1);
   const csv = winnersToCsv(nextState);
-  assert.ok(csv.startsWith("﻿sep=,\r\n"), "BOM 後緊接著 sep=, 宣告列");
+  assert.ok(csv.startsWith("﻿抽取時間,"), "BOM 後直接是第一列欄名");
+  assert.ok(!csv.includes("sep="), "不得再放 sep= 宣告列：部分 Excel 版本會因此忽略 BOM 造成中文亂碼");
 
   // 下載→（模擬使用者用 Excel 開啟並重新存檔，內容不變）→重新上傳這個流程，
-  // 用專案自己的 CSV 解析器讀回，不能把 sep=, 那一列當成資料，欄位也不能被
-  // 誤判合併在一起。
+  // 用專案自己的 CSV 解析器讀回，欄位不能被誤判合併在一起。
   const delimiter = detectDelimiter(csv);
   assert.equal(delimiter, ",");
   const rows = parseDelimited(csv, delimiter);
   assert.deepEqual(rows[0], ["抽取時間", "獎項", "部門", "姓名", "員工編號", "狀態"]);
-  assert.equal(rows.length, 2, "sep=, 那一列不該被算成一筆得獎資料");
+  assert.equal(rows.length, 2);
   assert.equal(rows[1][3], nextState.winners[0].participantName);
 });
 
@@ -855,4 +857,211 @@ test("eventBackupFileName：檔名清掉不安全字元", () => {
   const name = eventBackupFileName(state, date);
   assert.doesNotMatch(name, /[\\/:*?"<>|]/);
   assert.equal(name, `Lottery_Backup_${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}.json`);
+});
+
+test("resolveStageShortcut：簡報筆／鍵盤按鍵對應（舞台與控制台共用同一張表）", () => {
+  for (const key of [" ", "Enter", "ArrowRight", "PageDown"]) assert.equal(resolveStageShortcut(key), "advance");
+  for (const key of ["ArrowLeft", "PageUp", "Escape", "Backspace"]) assert.equal(resolveStageShortcut(key), "back");
+  for (const key of ["a", "Tab", "Shift", "F", "1"]) assert.equal(resolveStageShortcut(key), null);
+});
+test("一次抽足，只改公布節奏；分批最後不足一批與逐一不同", () => {
+  const { state, prize } = buildBasicState();
+  assert.deepEqual(revealPlan(20, "batch", 5), [5,5,5,5]);
+  assert.deepEqual(revealPlan(3, "batch", 5), [3]);
+  assert.deepEqual(revealPlan(3, "batch", 1), [2,1]);
+  assert.deepEqual(revealPlan(0, "batch", 2), []);
+  for (const [revealMode, increments] of [["batch", [2,1]], ["simultaneous", [3]], ["sequential", [1,1,1]]]) {
+    const input = {...state, prizes:[{...prize,totalCount:3}], revealMode, batchSize:2};
+    const {nextState} = drawEventWinners(input,prize.id,3);
+    const p = sanitizeEventState(nextState).pendingReveal;
+    assert.equal(new Set(p.winnerIds).size,3);
+    const at = Date.parse(p.revealAt);
+    assert.equal(visibleWinnerCount(p,new Date(at-1)),0);
+    let total = 0;
+    increments.forEach((size,index) => {
+      total += size;
+      assert.equal(visibleWinnerCount(p,new Date(at+index*p.stepMs)),total);
+    });
+    assert.equal(pendingRevealCompleteAt(p),at+(increments.length-1)*p.stepMs+PRESENTATION_SETTLE_MS);
+  }
+});
+
+test("半自動等待一次，重新整理與重複揭曉不改結果；舊活動仍全自動", () => {
+  const {state,prize} = buildBasicState();
+  assert.equal(sanitizeEventState({}).playMode,"auto");
+  assert.equal(sanitizeEventState({}).stageTheme,"classic");
+  const {nextState} = drawEventWinners({...state,playMode:"semi",stageTheme:"B"},prize.id,2);
+  const saved = parseEventBackup(JSON.parse(exportEventBackup(nextState)));
+  const p = saved.pendingReveal;
+  const now = new Date(Date.parse(p.revealAt)+60000);
+  assert.equal(p.stageTheme,"B");
+  assert.equal(visibleWinnerCount(p,now),0);
+  assert.equal(resolveStageDisplay(saved,now).phase,"drawing");
+  assert.equal(resolveStageAdvance(saved,new Date(Date.parse(p.revealAt)-1)).action,"none");
+  assert.equal(resolveStageAdvance(saved,now).action,"reveal");
+  const after = releaseReveal(saved,p.drawId,now);
+  assert.deepEqual(after.winners,saved.winners);
+  assert.equal(visibleWinnerCount(after.pendingReveal,now),1);
+  assert.equal(resolveStageAdvance(after,now).action,"none");
+  assert.equal(releaseReveal(after,p.drawId,now),after);
+  assert.equal(releaseReveal(saved,"wrong-id",now),saved);
+});
+
+test("每項逐欄沿用活動設定，改活動或調序不會覆蓋指定值", () => {
+  const {state, prize} = buildBasicState();
+  const other = createPrize({ name:"普獎", order:1, totalCount:2, presentation:{stageTheme:"F", playMode:"semi"} });
+  const input = {...state, stageTheme:"D", revealMode:"batch", batchSize:7, prizes:[prize,other]};
+  const saved = parseEventBackup(JSON.parse(exportEventBackup(input)));
+  assert.equal(resolvePresentation(saved,prize.id).stageTheme,"D");
+  const updated = {...saved,stageTheme:"G",batchSize:3,prizes:[...saved.prizes].reverse()};
+  assert.equal(resolvePresentation(updated,prize.id).stageTheme,"G");
+  assert.equal(resolvePresentation(updated,other.id).stageTheme,"F");
+  assert.equal(resolvePresentation(updated,other.id).batchSize,3);
+  assert.equal(resolvePresentation(updated,other.id).playMode,"semi");
+  const reset = {...updated,prizes:[{...other,presentation:{}}]};
+  assert.equal(resolvePresentation(reset,other.id).stageTheme,"G");
+});
+
+test("經典及 A–J、M：新建、抽選、還原保留本輪主題與播放、分批設定", () => {
+  const {state, prize} = buildBasicState();
+  for (const stageTheme of ["classic",..."ABCDEFGHIJM"]) {
+    const presentation = {stageTheme, playMode:"semi",revealMode:"batch",batchSize:2};
+    const input = {...state,stageTheme:"A", prizes:[{...prize,totalCount:3,presentation}]};
+    const {nextState} = drawEventWinners(input,prize.id,3);
+    const saved = sanitizeEventState({...nextState,prizes:[{...nextState.prizes[0], presentation:{stageTheme:"B"}}]});
+    const pending = saved.pendingReveal;
+    assert.equal(pending.stageTheme,stageTheme);
+    assert.equal(pending.waiting,true);
+    assert.equal(pending.revealMode,"batch");
+    assert.equal(pending.batchSize,2);
+    const at = new Date(pending.revealAt);
+    const released = releaseReveal(saved,pending.drawId,at);
+    assert.equal(visibleWinnerCount(released.pendingReveal,at),2);
+    assert.deepEqual(released.winners,nextState.winners);
+  }
+});
+
+test("舊獎項與非法覆寫回到活動設定，不採用未知欄位",()=>{
+  const {state,prize}=buildBasicState();
+  for (const presentation of [undefined,null,{stageTheme:"Z",playMode:"bad",revealMode:"no",batchSize:-2,unknown:1}]) {
+    const s=sanitizeEventState({...state,stageTheme:"E",playMode:"semi",batchSize:8,prizes:[{...prize,presentation}]});
+    assert.equal(resolvePresentation(s,prize.id).stageTheme,"E");
+    assert.equal(resolvePresentation(s,prize.id).batchSize,8);
+    assert.equal(resolvePresentation(s,prize.id).playMode,"semi");
+    assert.equal(s.prizes[0].presentation?.unknown,undefined);
+  }
+});
+
+import { effectFrame, scanLights, vaultPosition } from "../app/tools/event-lottery/stage/prize-effects.js";
+
+test("v6: soft automatic handoff and continuous 430ms manual release", () => {
+  for (const [theme,peak,hold] of [["D",.26,.81],["E",.82,.835],["F",.88,.86],["G",.28,.92]]) {
+    assert.equal(effectFrame(theme,1,null).flash,peak);
+    assert.equal(effectFrame(theme,1,0).flash,peak);
+    assert.equal(effectFrame(theme,1,175).scale,1.09);
+    assert.equal(effectFrame(theme,1,175).flash,peak/2);
+    assert.equal(effectFrame(theme,1,350).opacity,0);
+    assert.equal(effectFrame(theme,1,null,true).progress,hold);
+    assert.deepEqual(effectFrame(theme,1,0,true),effectFrame(theme,1,null,true));
+    assert.equal(effectFrame(theme,1,0,true).flash,0);
+    assert.equal(effectFrame(theme,1,250,true).progress,1);
+    assert.ok(effectFrame(theme,1,350,true).opacity>0);
+    assert.equal(effectFrame(theme,1,430,true).opacity,0);
+    assert.equal(effectFrame(theme,1,100,true,true).flash,0);
+  }
+});
+
+test("v6: semi unlocks at the visual hold and survives release, backup and changing settings", () => {
+  const {state,prize} = buildBasicState();
+  for (const [stageTheme,ms] of [["D",8100],["E",8350],["F",8600],["G",9200],["H",8550],["I",9400],["J",7300],["M",6300],["B",10000]]) {
+    const {nextState}=drawEventWinners({...state,stageTheme,animationDurationMs:10000,playMode:"semi"},prize.id,2);
+    const p=nextState.pendingReveal;
+    assert.equal(Date.parse(p.revealAt)-Date.parse(p.startedAt),ms);
+    const unlock=new Date(p.revealAt);
+    assert.equal(resolveStageAdvance(nextState,new Date(+unlock-1)).action,"none");
+    assert.equal(resolveStageAdvance(nextState,unlock).action,"reveal");
+    const after=releaseReveal(nextState,p.drawId,new Date(+unlock+60000));
+    const saved=parseEventBackup(JSON.parse(exportEventBackup({...after,playMode:"auto"})));
+    assert.equal(saved.pendingReveal.playMode,"semi");
+    assert.equal(saved.pendingReveal.waiting,false);
+    assert.deepEqual(saved.pendingReveal.winnerIds,p.winnerIds);
+  }
+});
+
+test("vault stops three times before retraction and holds a five percent gap", () => {
+  for (const end of [.12, .25, .38]) {
+    assert.equal(vaultPosition(end - .029).turn, vaultPosition(end).turn);
+  }
+  assert.equal(vaultPosition(.52).unlock, 1);
+  assert.equal(vaultPosition(.55).open, 0);
+  assert.equal(vaultPosition(.61).open, .05);
+  assert.equal(vaultPosition(1).open, 1);
+});
+
+test("wall highlights unique tiles on a stable tick and narrows to the center", () => {
+  for (const m of [.01, .23, .479]) {
+    const hot = scanLights(9, 7, 63, m, 3, 42);
+    assert.ok(hot.size >= 8 && hot.size <= 12);
+    assert.deepEqual(hot, scanLights(9, 7, 63, m, 3, 42));
+  }
+  for (const k of scanLights(9, 7, 63, .819, 3, 42)) {
+    assert.ok(Math.abs(k % 9 - 4) <= 1 && Math.abs(Math.floor(k / 9) - 3) <= 1);
+  }
+  assert.deepEqual(scanLights(9, 7, 63, .82, 3, 42), new Set([30, 31, 32]));
+  assert.deepEqual(scanLights(9, 7, 63, .819, 3, 42), scanLights(9, 7, 63, .82, 3, 42));
+  assert.equal(scanLights(1, 1, 1, 1, 3, 42).size, 1);
+  assert.equal(scanLights(9, 7, 63, .96, 1, 42).size, 1);
+});
+
+import { exitMs, leadInMs } from "../lib/event-lottery-motion.js";
+
+test("H/I/J/M: one draw, no early reveal, and the exit finishes before the clock stops", () => {
+  const {state,prize}=buildBasicState();
+  for (const [stageTheme, ms, point, autoExit, semiExit] of [
+    ["H",4400,.855,360,440], ["I",5400,.94,560,560], ["J",5200,.73,1120,1360], ["M",4800,.63,880,1040],
+  ]) {
+    for (const semi of [false,true]) {
+      const settings = {...state,stageTheme,playMode:semi?"semi":"auto",revealMode:"simultaneous",animationDurationMs:3000};
+      const now = new Date();
+      const {nextState} = drawEventWinners(settings,prize.id,1,now);
+      const p = nextState.pendingReveal;
+      const at = Date.parse(p.revealAt);
+      assert.equal(at - +now, leadInMs(stageTheme,3000,semi));
+      assert.equal(at - +now, semi ? Math.round(ms * point) : ms);
+      assert.equal(visibleWinnerCount(p,new Date(at-1)),0);
+      const done = semi ? releaseReveal(nextState,p.drawId,new Date(at+3000)) : nextState;
+      assert.deepEqual(done.winners,nextState.winners);
+      const exit = exitMs(stageTheme,semi);
+      assert.equal(exit, semi ? semiExit : autoExit);
+      assert.ok(pendingRevealCompleteAt(done.pendingReveal) > Date.parse(done.pendingReveal.revealAt) + exit);
+      assert.equal(effectFrame(stageTheme,1,null,semi).progress,semi ? point : 1);
+      assert.equal(effectFrame(stageTheme,1,0,semi).progress,semi ? point : 1);
+      assert.equal(effectFrame(stageTheme,1,exit,semi).opacity,0);
+      assert.equal(effectFrame(stageTheme,1,0,semi,true).opacity,0);
+      const reduced=drawEventWinners(settings,prize.id,1,now,true);
+      assert.equal(Date.parse(reduced.nextState.pendingReveal.revealAt)- +now,600);
+    }
+  }
+});
+
+test("主題編號 1–12 順序與 H 極燃版時間/閃光參數回歸測試", () => {
+  assert.deepEqual(Object.entries(STAGE_THEMES), [
+    ["classic", "1 · 經典舞台"],
+    ["A", "2 · 星際姓名矩陣"],
+    ["B", "3 · 黑金典藏卡牌"],
+    ["C", "4 · 透明樂透機"],
+    ["D", "5 · 像素扭蛋機"],
+    ["E", "6 · 宇宙星際穿梭"],
+    ["F", "7 · 金庫解鎖"],
+    ["G", "8 · 萬人光牆"],
+    ["H", "9 · 魔動召喚機甲"],
+    ["I", "10 · 像素極速賽車"],
+    ["J", "11 · 萬象凝聚"],
+    ["M", "12 · 紅包漫天"],
+  ]);
+  assert.equal(leadInMs("H", 3000, false), 4400);
+  assert.equal(leadInMs("H", 6000, false), 6000);
+  assert.equal(effectFrame("H", 1, null, false).flash, 0.72);
+  assert.equal(effectFrame("H", 1, 0, true).flash, 0);
+  assert.equal(effectFrame("H", 1, 100, true, true).flash, 0);
 });

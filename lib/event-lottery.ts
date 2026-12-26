@@ -1,4 +1,5 @@
 import { detectDelimiter, parseDelimited } from "./csv.ts";
+import { exitMs, leadInMs } from "./event-lottery-motion.js";
 import { drawWinners } from "./lottery.ts";
 
 export const EVENT_LOTTERY_STORAGE_KEY = "toolverse:event-lottery:v1";
@@ -28,6 +29,7 @@ export type EventParticipant = {
 };
 
 export type EventPrize = {
+  presentation?: Partial<Presentation>;
   id: string;
   name: string;
   totalCount: number;
@@ -52,18 +54,73 @@ export type WinnerRecord = {
   disqualifiedAt: string | null;
 };
 
-export type RevealMode = "sequential" | "simultaneous";
+export type RevealMode = "sequential" | "simultaneous" | "batch";
+export const STAGE_THEMES = {
+  classic: "1 · 經典舞台", A: "2 · 星際姓名矩陣", B: "3 · 黑金典藏卡牌", C: "4 · 透明樂透機",
+  D: "5 · 像素扭蛋機", E: "6 · 宇宙星際穿梭", F: "7 · 金庫解鎖", G: "8 · 萬人光牆", H: "9 · 魔動召喚機甲",
+  I: "10 · 像素極速賽車", J: "11 · 萬象凝聚", M: "12 · 紅包漫天",
+} as const;
+export type StageTheme = keyof typeof STAGE_THEMES;
+export type Presentation = { stageTheme: StageTheme; playMode: PlayMode; revealMode: RevealMode; batchSize: number };
+export type PlayMode = "auto" | "semi";
+
+function isTheme(value: unknown): value is StageTheme {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(STAGE_THEMES, value);
+}
+
+function parseTheme(value: unknown): StageTheme {
+  return isTheme(value) ? value : "classic";
+}
+
+// 缺少欄位即繼承，不把目前活動的值寫死到獎項或舊備份。
+function parseOverrides(value: unknown): Partial<Presentation> {
+  const out: Partial<Presentation> = {};
+  if (!isRecord(value)) return out;
+  if (isTheme(value.stageTheme)) out.stageTheme = value.stageTheme;
+  if (value.playMode === "auto" || value.playMode === "semi") out.playMode = value.playMode;
+  if (value.revealMode === "sequential" || value.revealMode === "simultaneous" || value.revealMode === "batch") out.revealMode = value.revealMode;
+  if (typeof value.batchSize === "number" && Number.isInteger(value.batchSize) && value.batchSize >= 2 && value.batchSize <= MAX_DRAW_COUNT_PER_ROUND) out.batchSize = value.batchSize;
+  return out;
+}
+
+export function resolvePresentation(state: LotteryEventState, prizeId: string | null): Presentation {
+  const {stageTheme, playMode, revealMode, batchSize} = state;
+  const prize = prizeId ? state.prizes.find(p => p.id === prizeId) : undefined;
+  return {stageTheme, playMode, revealMode, batchSize, ...parseOverrides(prize?.presentation)};
+}
+
+function parseMode(value: unknown): RevealMode {
+  return value === "batch" || value === "simultaneous" ? value : "sequential";
+}
+
+function batchWidth(count: number, mode: RevealMode, size: number) {
+  if (mode === "sequential") return 1;
+  return mode === "batch" ? clampInt(size, 2, MAX_DRAW_COUNT_PER_ROUND, 5) : Math.max(1, count);
+}
+
+/** 預告使用每次新增人數，不是累計；與舞台共用同一個批寬。 */
+export function revealPlan(count: number, mode: RevealMode, size: number): number[] {
+  const total = clampInt(count, 0, MAX_DRAW_COUNT_PER_ROUND, 0);
+  const width = batchWidth(total, mode, size);
+  return Array.from({length: Math.ceil(total / width)}, (_, i) => Math.min(width, total - i * width));
+}
 
 /**
  * 一輪已經確定、但可能還沒到揭曉時間的抽選結果。`revealAt` 之前，任何分頁
- * （包含重新整理過的舞台或控制台）都應該顯示「抽選中」；`revealAt` 之後就
- * 是「已揭曉」——這個判斷只看目前時間與這筆資料，不依賴任何計時器活著。
+ * （包含重新整理過的舞台或控制台）都應該顯示「抽選中」；時間到且 waiting 為 false 後才
+ * 開始揭曉——這個判斷只看目前時間與這筆資料，不依賴任何計時器活著。
  */
 export type PendingReveal = {
   drawId: string;
   prizeId: string;
   winnerIds: string[];
   revealMode: RevealMode;
+  batchSize: number;
+  stageTheme: StageTheme;
+  /** 半自動時 revealAt 是最早可解封時間；解封後改為實際揭曉時間。 */
+  waiting: boolean;
+  playMode: PlayMode;
+  startedAt: string;
   soundEnabled: boolean;
   /** 逐一揭曉時每位得獎者之間的間隔（毫秒）；一次揭曉時不使用。 */
   stepMs: number;
@@ -92,6 +149,9 @@ export type LotteryEventState = {
   prizes: EventPrize[];
   winners: WinnerRecord[];
   revealMode: RevealMode;
+  batchSize: number;
+  stageTheme: StageTheme;
+  playMode: PlayMode;
   animationDurationMs: number;
   soundEnabled: boolean;
   /** 舞台畫面上那顆固定的「開始抽獎」按鈕是否顯示；關閉後只能用鍵盤／簡報筆／手機遙控前進。 */
@@ -159,6 +219,9 @@ export function createEmptyEventState(now = new Date()): LotteryEventState {
     prizes: [],
     winners: [],
     revealMode: "sequential",
+    batchSize: 5,
+    stageTheme: "classic",
+    playMode: "auto",
     animationDurationMs: 3000,
     soundEnabled: true,
     stageButtonVisible: true,
@@ -188,7 +251,7 @@ export function createParticipant(input: { name: string; employeeId?: string; de
   };
 }
 
-export function createPrize(input: { name: string; totalCount: number; eligibleRosterIds?: string[]; allowRepeatWinners?: boolean; imageDataUrl?: string | null; order: number }): EventPrize {
+export function createPrize(input: { presentation?: Partial<Presentation>; name: string; totalCount: number; eligibleRosterIds?: string[]; allowRepeatWinners?: boolean; imageDataUrl?: string | null; order: number }): EventPrize {
   return {
     id: generateId("prize"),
     name: clampString(input.name, MAX_NAME_LENGTH),
@@ -197,6 +260,7 @@ export function createPrize(input: { name: string; totalCount: number; eligibleR
     imageDataUrl: isValidImageDataUrl(input.imageDataUrl) ? input.imageDataUrl : null,
     eligibleRosterIds: [...new Set(input.eligibleRosterIds ?? [])],
     allowRepeatWinners: input.allowRepeatWinners === true,
+    presentation: parseOverrides(input.presentation),
     order: input.order,
   };
 }
@@ -276,6 +340,7 @@ function sanitizePrizeList(value: unknown, rosters: Roster[]): EventPrize[] {
       imageDataUrl: isValidImageDataUrl(item.imageDataUrl) ? item.imageDataUrl : null,
       eligibleRosterIds,
       allowRepeatWinners: item.allowRepeatWinners === true,
+      presentation: parseOverrides(item.presentation),
       order: clampInt(item.order, 0, 1_000_000, prizes.length),
     });
     if (prizes.length >= MAX_PRIZES) break;
@@ -328,7 +393,12 @@ function sanitizePendingReveal(value: unknown, prizeIds: Set<string>, winnerIds:
     drawId: typeof value.drawId === "string" && value.drawId !== "" ? value.drawId : generateId("draw"),
     prizeId,
     winnerIds: winnerIdList,
-    revealMode: value.revealMode === "simultaneous" ? "simultaneous" : "sequential",
+    revealMode: parseMode(value.revealMode),
+    batchSize: clampInt(value.batchSize, 2, MAX_DRAW_COUNT_PER_ROUND, 5),
+    stageTheme: parseTheme(value.stageTheme),
+    waiting: value.waiting === true,
+    playMode: value.waiting === true || value.playMode === "semi" ? "semi" : "auto",
+    startedAt: validIsoDate(value.startedAt) ?? revealAt,
     soundEnabled: value.soundEnabled !== false,
     stepMs: clampInt(value.stepMs, 0, 15_000, sequentialStepMs(winnerIdList.length)),
     revealAt,
@@ -376,7 +446,10 @@ export function sanitizeEventState(value: unknown, now = new Date()): LotteryEve
     participants,
     prizes,
     winners,
-    revealMode: data.revealMode === "simultaneous" ? "simultaneous" : "sequential",
+    revealMode: parseMode(data.revealMode),
+    batchSize: clampInt(data.batchSize, 2, MAX_DRAW_COUNT_PER_ROUND, 5),
+    stageTheme: parseTheme(data.stageTheme),
+    playMode: data.playMode === "semi" ? "semi" : "auto",
     animationDurationMs: clampInt(data.animationDurationMs, 1_000, 60_000, 3_000),
     soundEnabled: data.soundEnabled !== false,
     // 舊 localStorage／舊備份沒有這個欄位時安全回退為顯示（true）。
@@ -637,9 +710,12 @@ export function sequentialStepMs(winnerCount: number): number {
 
 /** 這一輪揭曉動畫與原版最後的展示緩衝都完成的時間點（毫秒 epoch）。 */
 export function pendingRevealCompleteAt(pendingReveal: PendingReveal): number {
-  const revealAtMs = Date.parse(pendingReveal.revealAt);
-  if (pendingReveal.revealMode !== "sequential" || pendingReveal.winnerIds.length <= 1) return revealAtMs + PRESENTATION_SETTLE_MS;
-  return revealAtMs + (pendingReveal.winnerIds.length - 1) * pendingReveal.stepMs + PRESENTATION_SETTLE_MS;
+  if (pendingReveal.waiting) return Infinity;
+  const { winnerIds, revealMode, batchSize, revealAt, stepMs } = pendingReveal;
+  const waves = Math.ceil(winnerIds.length / batchWidth(winnerIds.length, revealMode, batchSize));
+  // Keep the clock running until both the last wave and the canvas exit finish.
+  const exit = exitMs(pendingReveal.stageTheme, pendingReveal.playMode === "semi");
+  return Date.parse(revealAt) + Math.max(exit + 60, Math.max(0, waves - 1) * stepMs + PRESENTATION_SETTLE_MS);
 }
 
 /** 歷史名單預覽沿用原版一次揭曉的最後展示緩衝。 */
@@ -655,11 +731,11 @@ export function stagePreviewCompleteAt(stagePreview: StagePreview): number {
  */
 export function visibleWinnerCount(pendingReveal: PendingReveal, now = new Date()): number {
   const total = pendingReveal.winnerIds.length;
-  if (pendingReveal.revealMode === "simultaneous" || total <= 1) return total;
   const elapsed = now.getTime() - Date.parse(pendingReveal.revealAt);
-  if (elapsed < 0) return 0;
+  if (pendingReveal.waiting || elapsed < 0) return 0;
   if (pendingReveal.stepMs <= 0) return total;
-  return Math.min(total, Math.floor(elapsed / pendingReveal.stepMs) + 1);
+  const width = batchWidth(total, pendingReveal.revealMode, pendingReveal.batchSize);
+  return Math.min(total, width * (Math.floor(elapsed / pendingReveal.stepMs) + 1));
 }
 
 /**
@@ -669,7 +745,7 @@ export function visibleWinnerCount(pendingReveal: PendingReveal, now = new Date(
  * ——這是之後每次讀取狀態時用目前時間現算的結果，不依賴任何存活的計時器，重新
  * 整理或直接關掉分頁都不會讓這輪結果卡住或消失。
  */
-export function drawEventWinners(state: LotteryEventState, prizeId: string, requestedCount: number, now = new Date()): DrawOutcome {
+export function drawEventWinners(state: LotteryEventState, prizeId: string, requestedCount: number, now = new Date(), reducedMotion = false): DrawOutcome {
   const validation = validateDraw(state, prizeId, requestedCount);
   if (!validation.ok) throw new EventLotteryError(validation.reason);
   const { candidates } = validation;
@@ -688,16 +764,23 @@ export function drawEventWinners(state: LotteryEventState, prizeId: string, requ
     disqualifiedAt: null,
   }));
 
-  const revealLeadInMs = state.revealMode === "sequential"
+  const show = resolvePresentation(state, prizeId);
+  const configuredLead = show.revealMode === "sequential" && show.stageTheme === "classic"
     ? winners.length === 1 ? DEFAULT_SINGLE_SEQUENTIAL_MS : DEFAULT_SEQUENTIAL_STEP_MS
-    : state.animationDurationMs;
+    : leadInMs(show.stageTheme, state.animationDurationMs, show.playMode === "semi");
+  const revealLeadInMs = reducedMotion ? Math.min(600, configuredLead) : configuredLead;
   const pendingReveal: PendingReveal = {
     drawId: generateId("draw"),
     prizeId,
     winnerIds: winners.map((winner) => winner.id),
-    revealMode: state.revealMode,
+    revealMode: show.revealMode,
+    batchSize: show.batchSize,
+    stageTheme: show.stageTheme,
+    waiting: show.playMode === "semi",
+    playMode: show.playMode,
+    startedAt: drawnAt,
     soundEnabled: state.soundEnabled,
-    stepMs: sequentialStepMs(winners.length),
+    stepMs: sequentialStepMs(revealPlan(winners.length, show.revealMode, show.batchSize).length),
     revealAt: new Date(now.getTime() + revealLeadInMs).toISOString(),
   };
 
@@ -840,7 +923,7 @@ export function resolveStageDisplay(state: LotteryEventState, now = new Date()):
   if (!state.activePrizeId) return { phase: "idle" };
   const pending = state.pendingReveal;
   if (pending && pending.prizeId === state.activePrizeId) {
-    const revealed = now.getTime() >= Date.parse(pending.revealAt);
+    const revealed = !pending.waiting && now.getTime() >= Date.parse(pending.revealAt);
     return revealed
       ? { phase: "revealed", prizeId: pending.prizeId, pendingReveal: pending }
       : { phase: "drawing", prizeId: pending.prizeId, pendingReveal: pending };
@@ -856,7 +939,18 @@ export function resolveStageDisplay(state: LotteryEventState, now = new Date()):
   return { phase: "prepared", prizeId: state.activePrizeId };
 }
 
+export function readyToReveal(p: PendingReveal | null, time: number): boolean {
+  return !!p?.waiting && time >= Date.parse(p.revealAt);
+}
+
+export function releaseReveal(state: LotteryEventState, drawId: string, now = new Date()): LotteryEventState {
+  const p = state.pendingReveal;
+  if (!p || p.drawId !== drawId || !readyToReveal(p, now.getTime())) return state;
+  return { ...state, pendingReveal: { ...p, waiting: false, revealAt: now.toISOString() } };
+}
+
 export type StageAdvanceAction =
+  | { action: "reveal"; drawId: string }
   | { action: "none" }
   | { action: "clear" }
   | { action: "prepare"; prizeId: string }
@@ -867,6 +961,17 @@ export function findNextDrawablePrize(state: LotteryEventState): EventPrize | nu
   return [...state.prizes]
     .sort((a, b) => a.order - b.order)
     .find((prize) => remainingSlots(prize) > 0 && candidatePool(state, prize.id).length > 0) ?? null;
+}
+
+/**
+ * 舞台鍵盤捷徑（簡報筆多半送出 PageDown／PageUp 或方向鍵）的唯一對照表：
+ * 「下一步」＝空白鍵、Enter、→、PageDown；「上一步（清除）」＝←、PageUp、Esc、Backspace。
+ * 舞台分頁與控制台分頁共用這份，兩邊才不會各自記一組鍵、改一邊漏一邊。
+ */
+export function resolveStageShortcut(key: string): "advance" | "back" | null {
+  if (key === " " || key === "Enter" || key === "ArrowRight" || key === "PageDown") return "advance";
+  if (key === "ArrowLeft" || key === "PageUp" || key === "Escape" || key === "Backspace") return "back";
+  return null;
 }
 
 /**
@@ -885,6 +990,9 @@ export function findNextDrawablePrize(state: LotteryEventState): EventPrize | nu
 export function resolveStageAdvance(state: LotteryEventState, now = new Date()): StageAdvanceAction {
   if (state.stageNotice !== null && now.getTime() < Date.parse(state.stageNotice.until)) {
     return { action: "none" };
+  }
+  if (state.pendingReveal && readyToReveal(state.pendingReveal, now.getTime())) {
+    return { action: "reveal", drawId: state.pendingReveal.drawId };
   }
   if (state.pendingReveal !== null && now.getTime() < pendingRevealCompleteAt(state.pendingReveal)) {
     return { action: "none" };
@@ -926,16 +1034,15 @@ function csvField(value: string): string {
 }
 
 /**
- * BOM＋Excel 認得的 `sep=,` 宣告列＋CRLF 換行。雙擊在 Excel 開啟 CSV 時，Excel
- * 預設用「目前 Windows 地區設定的清單分隔符號」切欄，不一定是逗號；沒有這行
- * 宣告的話，地區設定用分號（例如部分歐洲語系或自訂地區格式）的使用者下載、
- * 編輯、重新開啟後就會整列被塞進同一格，看起來像欄位全部「合併在一起」。這個
- * 宣告讓 Excel 固定用逗號分欄，不受使用者當下的地區設定影響；`lib/csv.ts` 的
- * `parseDelimited`／`detectDelimiter` 也認得這一行，重新上傳這份檔案時會正確
- * 略過它，不會被誤判成一筆資料。
+ * UTF-8 BOM＋CRLF。BOM 讓 Excel 雙擊開啟時認得 UTF-8，中文才不會變亂碼。
+ *
+ * 刻意不再加 Excel 的 `sep=,` 宣告列：第 1 列出現 `sep=` 時，部分 Excel 版本
+ * （含 Excel for Mac 的回報）會忽略開頭的 BOM，中文反而變亂碼——等於兩個
+ * Excel 怪癖只能二選一。主要下載（範本與匯出）已改用 Excel 原生 .xlsx；這個
+ * CSV 輸出只保留給需要純文字的場合，給台灣地區設定（清單分隔符為逗號）用。
  */
 export function csvRowsToDownloadText(rows: string[][]): string {
-  return `﻿sep=,\r\n${rows.map((row) => row.map(csvField).join(",")).join("\r\n")}`;
+  return `﻿${rows.map((row) => row.map(csvField).join(",")).join("\r\n")}`;
 }
 
 /** 參考專案的歷史紀錄格式：在地時間、年月日與時分秒都補零。 */
@@ -946,7 +1053,7 @@ export function formatLotteryTimestamp(value: string | Date): string {
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-export function winnersToCsv(state: LotteryEventState): string {
+export function winnersToRows(state: LotteryEventState): string[][] {
   const prizeNames = new Map(state.prizes.map((prize) => [prize.id, prize.name]));
   const rows = [["抽取時間", "獎項", "部門", "姓名", "員工編號", "狀態"]];
   // 參考專案的歷史報表以最新得獎紀錄排在最前面；保留這個順序，讓匯出的
@@ -962,7 +1069,11 @@ export function winnersToCsv(state: LotteryEventState): string {
       winner.disqualified ? "已取消重抽" : "得獎",
     ]);
   }
-  return csvRowsToDownloadText(rows);
+  return rows;
+}
+
+export function winnersToCsv(state: LotteryEventState): string {
+  return csvRowsToDownloadText(winnersToRows(state));
 }
 
 export function eventBackupFileName(state: LotteryEventState, date = new Date()): string {

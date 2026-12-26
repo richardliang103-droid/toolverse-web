@@ -287,7 +287,7 @@ export function EventLotteryRemote() {
   function handlePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
     if (effectiveDisabled) return;
     event.preventDefault();
-    if (buttonState.kind === "prepare" || buttonState.kind === "clear") { sendAdvanceCommand(); return; }
+    if (buttonState.kind === "reveal" || buttonState.kind === "prepare" || buttonState.kind === "clear") { sendAdvanceCommand(); return; }
     if (buttonState.kind !== "draw") return;
     setPressing(true);
     longPressTimerRef.current = setTimeout(() => {
@@ -357,7 +357,7 @@ export function EventLotteryRemote() {
     );
   }
 
-  const buttonLabel = buttonState.kind === "prepare"
+  const buttonLabel = buttonState.kind === "reveal" ? "揭曉本輪" : buttonState.kind === "prepare"
     ? "顯示下一個獎項"
     : buttonState.kind === "clear"
       ? "回到首頁"

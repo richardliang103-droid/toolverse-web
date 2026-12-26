@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { PresentationControls } from "./presentation-controls";
+
+import type { MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   advanceStateRevision,
   canDeleteParticipant,
@@ -9,7 +11,6 @@ import {
   createEmptyEventState,
   createParticipant,
   createRoster,
-  csvRowsToDownloadText,
   eventBackupFileName,
   exportEventBackup,
   findDuplicateEmployeeId,
@@ -22,23 +23,26 @@ import {
   parseEventBackup,
   parseParticipantsCsv,
   pendingRevealCompleteAt,
+  readyToReveal,
   remainingSlots,
+  resolveStageShortcut,
   resetEventDraws,
   stagePreviewCompleteAt,
   totalParticipantCount,
   type EventParticipant,
   type EventPrize,
+  type Presentation,
   type LotteryEventState,
 } from "@/lib/event-lottery";
 import { downloadBlob } from "@/lib/download";
 import { encodingLabel, type DetectedTextEncoding, type TextEncodingPreference } from "@/lib/text-encoding";
-import { clearStageAction, prepareStage, previewPrizeWinnersAction, startDraw } from "./actions";
-import { downloadCsvTemplate, PARTICIPANT_CSV_TEMPLATE, readCsvText, type Notice } from "./console-shared";
+import { clearStageAction, prepareStage, previewPrizeWinnersAction, revealDraw, startDraw } from "./actions";
+import { downloadXlsx, PARTICIPANT_TEMPLATE_COLUMNS, PARTICIPANT_TEMPLATE_ROWS, readTableFile, type Notice } from "./console-shared";
 import { DrawTab } from "./draw-tab";
 import { HistoryTab } from "./history-tab";
 import { PrizesTab } from "./prizes-tab";
 import { SettingsTab } from "./settings-tab";
-import { loadEventState, saveEventState, useEventLotterySync, withEventLotteryLock, type EventLotterySyncMessage } from "./sync";
+import { lastFinishedDraw, loadEventState, saveEventState, useEventLotterySync, withEventLotteryLock, type EventLotterySyncMessage } from "./sync";
 import { useArmedConfirm } from "./use-armed-confirm";
 import { useRemoteSession } from "./use-remote-session";
 
@@ -92,14 +96,78 @@ export function EventLotteryConsole() {
   // 節流，導致舞台實際播完的時間比預期晚）。
   const [ackedDrawIds, setAckedDrawIds] = useState<ReadonlySet<string>>(() => new Set());
 
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const projection = useRef<Window | null>(null);
+  function openProjection(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const href = event.currentTarget.href;
+    const previous = projection.current;
+    if (previous && !previous.closed) {
+      try {
+        if (previous.location.href === href) {
+          previous.focus();
+          event.preventDefault();
+          return;
+        }
+      } catch { /* Never navigate a window the presenter has taken elsewhere. */ }
+    }
+    const popup = window.open("", "_blank", "popup,width=1280,height=720,resizable=yes");
+    if (!popup) return; // Preserve the normal link when popups are blocked.
+    popup.opener = null;
+    popup.location.replace(href);
+    projection.current = popup;
+    event.preventDefault();
+  }
+
+  const acknowledge = useCallback((drawId: string) => {
+    setAckedDrawIds(current => current.has(drawId) ? current : new Set(current).add(drawId));
+  }, []);
+
+  const restoreCompletion = useCallback((snapshot: LotteryEventState) => {
+    const pending = snapshot.pendingReveal;
+    if (pending && Date.now() >= pendingRevealCompleteAt(pending) && lastFinishedDraw() === pending.drawId) {
+      acknowledge(pending.drawId);
+    }
+  }, [acknowledge]);
+
   const post = useEventLotterySync((message) => {
     if (message.type === "DRAW_ERROR") return; // 舞台端的暫時性提示，控制台不需要重新讀取狀態
     if (message.type === "DRAW_FINISHED") {
-      setAckedDrawIds((current) => (current.has(message.drawId) ? current : new Set(current).add(message.drawId)));
+      acknowledge(message.drawId);
       return;
     }
-    setState(loadEventState());
+    const latest = loadEventState();
+    setNowTick(Date.now());
+    restoreCompletion(latest);
+    setState(latest);
   });
+
+  // ---- 簡報筆／鍵盤快捷鍵：焦點在控制台分頁時轉送給舞台 ----
+  // 活動現場通常用簡報筆（PageDown／→）在舞台頁推進；但需要重抽、準備舞台或
+  // 同步顯示時會切到控制台，若之後忘了點回舞台分頁，簡報筆按鍵就只會送到控制台，
+  // 舞台看起來「卡住」。這裡把同樣的按鍵轉給舞台分頁執行同一套 handleAdvance／
+  // handleBack（舞台仍是唯一執行抽選的地方，控制台不自己算）。輸入框、選單、
+  // 可編輯區或對話框開著時不攔截，避免打字／操作被搶走。
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.shiftKey) return;
+      if ((event.key === "Enter" || event.key === " ") && event.target instanceof Element && event.target.closest('button, a, [role="button"]')) {
+        if (event.repeat) event.preventDefault();
+        return;
+      }
+      if (event.repeat || document.querySelector("dialog[open]")) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && (target.isContentEditable || target.closest("input, textarea, select, [contenteditable]"))) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const shortcut = resolveStageShortcut(event.key);
+      if (!shortcut) return;
+      event.preventDefault();
+      post({ type: shortcut === "advance" ? "STAGE_ADVANCE" : "STAGE_BACK" });
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [post]);
 
   useEffect(() => {
     // 還原活動狀態需要一次性的 client hydration。
@@ -107,9 +175,10 @@ export function EventLotteryConsole() {
     // 這是把瀏覽器 localStorage 的外部狀態載入 React；不是由 render 推導的新 state。
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(storedState);
+    restoreCompletion(storedState);
     setEventTitleDraft(storedState.eventTitle);
     setHydrated(true);
-  }, []);
+  }, [restoreCompletion]);
 
   useEffect(() => {
     if (hydrated) {
@@ -171,7 +240,6 @@ export function EventLotteryConsole() {
 
   // 抽選揭曉時間到了之前，畫面需要每隔一小段時間重新算一次「現在是否該解鎖」；
   // 沒有進行中的揭曉、或這一輪已經被舞台回報播完時，完全不跑計時器。
-  const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
     const pending = state.pendingReveal;
     const noticeUntil = state.stageNotice ? Date.parse(state.stageNotice.until) : 0;
@@ -189,6 +257,7 @@ export function EventLotteryConsole() {
   // 解鎖優先看舞台的 DRAW_FINISHED 回報；如果舞台分頁根本沒開、或訊息漏接，
   // 用「理論播完時間 + 安全緩衝」當備援，避免控制台永遠鎖死。
   const pendingReveal = state.pendingReveal;
+  const revealReady = readyToReveal(pendingReveal, nowTick);
   const pendingAcked = pendingReveal !== null && ackedDrawIds.has(pendingReveal.drawId);
   const noticeLocked = state.stageNotice !== null && nowTick < Date.parse(state.stageNotice.until);
   const previewLocked = state.stagePreview !== null && nowTick < stagePreviewCompleteAt(state.stagePreview);
@@ -345,16 +414,16 @@ export function EventLotteryConsole() {
 
   async function handleCsvFile(file: File, rosterId = effectiveCsvRosterId, preference: TextEncodingPreference = participantCsvEncoding) {
     try {
-      const decoded = await readCsvText(file, preference);
+      const decoded = await readTableFile(file, preference);
       setParticipantCsvDetectedEncoding(decoded.encoding);
       applyParticipantCsv(decoded.text, rosterId);
     } catch {
-      showNotice("讀取 CSV 檔案失敗", "error");
+      showNotice("讀取名單檔案失敗，請確認是 CSV 或 .xlsx 檔", "error");
     }
   }
 
   async function uploadParticipantCsv() {
-    if (!participantCsvFile) { showNotice("請先選擇 CSV 檔案", "error"); return; }
+    if (!participantCsvFile) { showNotice("請先選擇 CSV 或 Excel 檔案", "error"); return; }
     await handleCsvFile(participantCsvFile);
     setParticipantCsvFile(null);
     if (csvFileInputRef.current) csvFileInputRef.current.value = "";
@@ -405,7 +474,7 @@ export function EventLotteryConsole() {
   // ./prizes-tab；控制台這裡只保留「逐項編輯」的 modal，因為它跟其他 modal 一起
   // 渲染在最後面，維持既有的 DOM 順序與堆疊行為。
   const [editingPrizeId, setEditingPrizeId] = useState<string | null>(null);
-  const [editingPrizeDraft, setEditingPrizeDraft] = useState<{ name: string; totalCount: number; eligibleRosterIds: string[]; allowRepeatWinners: boolean } | null>(null);
+  const [editingPrizeDraft, setEditingPrizeDraft] = useState<{ presentation: Partial<Presentation>; name: string; totalCount: number; eligibleRosterIds: string[]; allowRepeatWinners: boolean } | null>(null);
 
   const orderedPrizes = useMemo(() => [...state.prizes].sort((a, b) => a.order - b.order), [state.prizes]);
   const editingPrize = editingPrizeId ? state.prizes.find((prize) => prize.id === editingPrizeId) ?? null : null;
@@ -424,6 +493,7 @@ export function EventLotteryConsole() {
   function openPrizeEditor(prize: EventPrize) {
     setEditingPrizeId(prize.id);
     setEditingPrizeDraft({
+      presentation: prize.presentation ?? {},
       name: prize.name,
       totalCount: prize.totalCount,
       eligibleRosterIds: prize.eligibleRosterIds.length > 0 ? [...prize.eligibleRosterIds] : [...allRosterIds],
@@ -449,6 +519,7 @@ export function EventLotteryConsole() {
       totalCount: Math.max(prize.drawnCount, Math.round(editingPrizeDraft.totalCount) || prize.totalCount),
       eligibleRosterIds,
       allowRepeatWinners: editingPrizeDraft.allowRepeatWinners,
+      presentation: editingPrizeDraft.presentation,
     });
     closePrizeEditor();
   }
@@ -459,7 +530,7 @@ export function EventLotteryConsole() {
   // DrawTab 的 disabled 與 guard 是 UX；控制台 callback 才是跨入口共用的操作邊界。
   async function handlePrepareStage(prize: EventPrize) {
     if (drawLocked) return;
-    const result = await prepareStage(prize.id, post);
+    const result = await prepareStage(prize.id, post, state.stageDrawCount);
     if (!result.ok) { showNotice(result.reason, "error"); return; }
     setState(result.state);
     showNotice(`舞台已準備顯示「${prize.name}」`);
@@ -472,6 +543,13 @@ export function EventLotteryConsole() {
     if (!result.ok) { showNotice(result.reason, "error"); return; }
     setNotice(null);
     setState(result.state);
+  }
+
+  async function handleReveal() {
+    if (!revealReady || !pendingReveal) return;
+    const result = await revealDraw(pendingReveal.drawId, post);
+    if (result.ok) setState(result.state);
+    else showNotice(result.reason, "error");
   }
 
   async function handleClearStage() {
@@ -510,7 +588,10 @@ export function EventLotteryConsole() {
       participant.employeeId,
       rosterById.get(participant.rosterId)?.name ?? "",
     ])];
-    downloadBlob(new Blob([csvRowsToDownloadText(rows)], { type: "text/csv;charset=utf-8" }), `尚可抽人員名單-${Date.now()}.csv`);
+    downloadXlsx(rows, `尚可抽人員名單-${Date.now()}.xlsx`, {
+      sheetName: "尚可抽人員名單",
+      columns: [{ width: 16 }, { width: 14 }, { width: 14, text: true }, { width: 16 }],
+    });
   }
 
   /** 名單群組卡片只留名稱、人數與清空／刪除——CSV 上傳與手動新增人員統一在下面
@@ -538,7 +619,7 @@ export function EventLotteryConsole() {
             );
           })}
         </div>}
-        <button className="button button-small button-secondary" type="button" onClick={() => downloadCsvTemplate(PARTICIPANT_CSV_TEMPLATE, "人員名單範例.csv")}>📥 下載人員名單範例</button>
+        <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
       </div>
     );
   }
@@ -562,10 +643,11 @@ export function EventLotteryConsole() {
           👉 {nextAvailablePrize ? <>下一個：<strong>{nextAvailablePrize.name}</strong>（剩 {remainingSlots(nextAvailablePrize)}）</> : "—"}
         </span>
         <span className={`event-lottery-status-item ${drawLocked ? "event-lottery-status-locked" : "event-lottery-status-ready"}`}>
-          {drawLocked ? "🔒 前台播放中，請稍候" : "🔓 可以抽獎"}
+          {revealReady ? "等待揭曉本輪" : drawLocked ? "🔒 前台播放中，請稍候" : "🔓 可以抽獎"}
         </span>
         <span className="event-lottery-status-item">📱 {remoteStatusLabel}</span>
-        <Link className="button button-small button-blue" href="/tools/event-lottery/stage" target="_blank" rel="noopener">開啟舞台展示 ↗</Link>
+        <a className="button button-small button-blue" href="/tools/event-lottery/stage" target="_blank" rel="noopener"
+          onClick={openProjection} title="將舞台視窗移到投影螢幕，讓控制台保持可見">開啟舞台展示（獨立視窗）↗</a>
       </div>
     );
   }
@@ -587,7 +669,13 @@ export function EventLotteryConsole() {
   }
 
   return (
-    <section className="workspace event-lottery-console page-shell event-lottery-full-width" aria-label="活動抽獎控制台">
+    <section className="workspace event-lottery-console page-shell event-lottery-full-width" aria-label="活動抽獎控制台"
+      onClickCapture={event => {
+        if (event.detail === 0 || !(event.target instanceof Element)) return;
+        const button = event.target.closest("button");
+        if (button && button === document.activeElement && !button.closest('[role="dialog"], dialog') &&
+          button.closest(".event-lottery-tabs, .event-lottery-quick-actions, .lottery-presentation")) button.blur();
+      }}>
       <header className="event-lottery-admin-header">
         <h1>抽獎系統控制面板</h1>
         <div className="event-lottery-quick-actions">
@@ -611,6 +699,7 @@ export function EventLotteryConsole() {
 
       <SettingsTab
         active={activeTab === "settings"}
+        drawLocked={drawLocked}
         state={state}
         commit={commit}
         showNotice={showNotice}
@@ -651,8 +740,8 @@ export function EventLotteryConsole() {
           </div>
 
           <div className="event-lottery-subsection">
-            <h3>CSV 匯入</h3>
-            <p className="lottery-panel-note">欄位：部門,姓名,員工編號（可含標題列，也支援自訂欄位順序）。自動辨識 UTF-8／Big5／Windows-1252 編碼。重複員工編號會先確認；同一名單會更新，跨名單則依確認結果新增。{participantCsvDetectedEncoding && <span>本次讀取：{encodingLabel(participantCsvDetectedEncoding)}</span>}</p>
+            <h3>CSV／Excel 匯入</h3>
+            <p className="lottery-panel-note">欄位：部門,姓名,員工編號（可含標題列，也支援自訂欄位順序）。可上傳 CSV 或 .xlsx 範本檔；CSV 會自動辨識 UTF-8／Big5／Windows-1252 編碼。重複員工編號會先確認；同一名單會更新，跨名單則依確認結果新增。{participantCsvDetectedEncoding && <span>本次讀取：{encodingLabel(participantCsvDetectedEncoding)}</span>}</p>
             <div className="event-lottery-inline-form">
               <select className="key-input" value={effectiveCsvRosterId} onChange={(event) => setCsvRosterId(event.target.value)} aria-label="CSV 匯入到哪個名單群組">
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
@@ -663,11 +752,11 @@ export function EventLotteryConsole() {
                 <option value="big5">Big5／ANSI 繁中</option>
                 <option value="windows-1252">Windows-1252／ANSI 西文</option>
               </select>
-              <button className="button button-small button-secondary" type="button" onClick={() => csvFileInputRef.current?.click()} disabled={state.rosters.length === 0}>選擇 CSV 檔案</button>
-              <input ref={csvFileInputRef} className="file-input" type="file" accept="text/csv,.csv" aria-label="選擇參加者 CSV 檔案" onChange={(event) => setParticipantCsvFile(event.target.files?.[0] ?? null)} />
+              <button className="button button-small button-secondary" type="button" onClick={() => csvFileInputRef.current?.click()} disabled={state.rosters.length === 0}>選擇 CSV／Excel 檔案</button>
+              <input ref={csvFileInputRef} className="file-input" type="file" accept="text/csv,.csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="選擇參加者 CSV 或 Excel 檔案" onChange={(event) => setParticipantCsvFile(event.target.files?.[0] ?? null)} />
               <span className="panel-meta" title={participantCsvFile?.name}>{participantCsvFile?.name ?? "尚未選擇檔案"}</span>
               <button className="button button-small button-blue" type="button" onClick={() => void uploadParticipantCsv()} disabled={!participantCsvFile || state.rosters.length === 0}>上傳</button>
-              <button className="button button-small button-secondary" type="button" onClick={() => downloadCsvTemplate(PARTICIPANT_CSV_TEMPLATE, "人員名單範例.csv")}>📥 下載人員名單範例</button>
+              <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
             </div>
             <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n部門,姓名,員工編號\n業務部,小明,E001"} value={csvText} onChange={(event) => setCsvText(event.target.value)} />
             <button className="button button-small button-secondary" type="button" onClick={() => applyParticipantCsv(csvText)} disabled={!csvText.trim() || state.rosters.length === 0}>匯入貼上的內容</button>
@@ -716,6 +805,8 @@ export function EventLotteryConsole() {
         previewLocked={previewLocked}
         onPrepareStage={handlePrepareStage}
         onStartDraw={handleStartDraw}
+        revealReady={revealReady}
+        onReveal={handleReveal}
         onClearStage={handleClearStage}
         onResetEvent={handleResetEvent}
         resetArmed={resetConfirm.armedId === "reset"}
@@ -752,7 +843,7 @@ export function EventLotteryConsole() {
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
               </select>
               <input className="key-input" type="search" placeholder="搜尋姓名或員工編號…" value={remainingSearch} onChange={(event) => setRemainingSearch(event.target.value)} />
-              <button className="button button-small button-secondary" type="button" onClick={handleExportRemainingCsv}>匯出 CSV</button>
+              <button className="button button-small button-secondary" type="button" onClick={handleExportRemainingCsv}>匯出 Excel (.xlsx)</button>
             </div>
             <p className="panel-meta">顯示 {remainingParticipants.length} 人</p>
             <div className="csv-table-scroll">
@@ -811,6 +902,9 @@ export function EventLotteryConsole() {
                 </label>
               ))}
             </fieldset>
+            <PresentationControls state={state} prefix="edit-" scope="此獎項演出" count={editingPrizeDraft.totalCount}
+              overrides={editingPrizeDraft.presentation} disabled={drawLocked}
+              change={presentation => setEditingPrizeDraft(current => current ? {...current, presentation} : current)} />
             <label className="check-row event-lottery-edit-repeat"><input type="checkbox" checked={editingPrizeDraft.allowRepeatWinners} onChange={(event) => setEditingPrizeDraft((current) => current ? { ...current, allowRepeatWinners: event.target.checked } : current)} />🚩 允許全員重抽(不排除已中獎者)</label>
             <div className="event-lottery-quick-actions event-lottery-edit-actions">
               <button className="button button-danger" type="button" onClick={closePrizeEditor}>取消</button>
@@ -828,13 +922,13 @@ export function EventLotteryConsole() {
               <button className="button button-small button-secondary" type="button" onClick={() => setShowHelp(false)} aria-label="關閉操作說明">×</button>
             </div>
             <h3>一、事前準備 (資料匯入)</h3>
-            <p>1. <strong>匯入人員名單</strong>：切到「名單與參加者」分頁上傳 CSV 檔（預設提供 A/B/C 三組名單）。編碼會自動辨識 UTF-8／Big5／Windows-1252，也可以手動指定，<strong>避免產生亂碼</strong>。</p>
-            <p>2. <strong>設定獎項與圖片</strong>：切到「獎項管理」分頁手動新增獎項，或批次匯入 CSV 檔。您可以直接在獎項表格中點選名稱進行<strong>快速修改</strong>，也可以從資料夾將圖片直接<strong>拖曳</strong>進入表格的「圖片(可拖曳)」欄位。</p>
+            <p>1. <strong>匯入人員名單</strong>：切到「名單與參加者」分頁上傳名單（預設提供 A/B/C 三組名單）。建議直接下載 <strong>Excel 範例檔（.xlsx）</strong>，填好後原檔上傳即可，不會有 Excel 亂碼或欄位合併的問題；也可上傳 CSV，編碼會自動辨識 UTF-8／Big5／Windows-1252，也可以手動指定。</p>
+            <p>2. <strong>設定獎項與圖片</strong>：切到「獎項管理」分頁手動新增獎項，或批次匯入 CSV／Excel 檔。您可以直接在獎項表格中點選名稱進行<strong>快速修改</strong>，也可以從資料夾將圖片直接<strong>拖曳</strong>進入表格的「圖片(可拖曳)」欄位。</p>
             <p>3. <strong>獎項排序</strong>：在獎項清單中，按住獎項左側的「☰」符號上下拖曳，即可調整抽獎順序；系統會自動存檔，也可以在新增時指定接在第幾項後。</p>
             <h3>二、抽獎設定與同步</h3>
-            <p>1. <strong>選擇抽獎模式</strong>：在上方控制列選擇「逐次抽出」（動畫一張一張翻出）或「一次抽出」（依據設定的<strong>抽獎動畫時間</strong>滾動後一次全開）。有音效需求也可在此開啟。</p>
+            <p>1. <strong>設定前台演出</strong>：在「活動設定」選預設主題；「獎項管理」新增或編輯時可指定各獎項的演出，也可以在「抽獎控制」選好獎項後調整。未指定的欄位會沿用活動設定。全自動按一次開始，半自動在顯示「等待揭曉」後再按一次。主題選單取得焦點時可按 1–9 或快速輸入 10–12 選擇對應主題；焦點在按鈕上時，Enter／空白鍵操作該按鈕。得獎名單只抽一次；逐一是每次公布一人，分批則依每批人數公布，例如抽 3 人、每批 2 人就是 2 人 → 1 人。要分輪抽選請調整「本輪抽出人數」。</p>
             <p>2. <strong>準備畫面</strong>：確認控制視窗有選到前台的視窗，會看到最上方前台大標題在閃爍，代表已可進行抽獎，系統即會按照匯入獎項名單順序抽出。若有要臨時改抽後續某個獎項，可在「抽獎控制」選擇獎項並點擊<strong>同步顯示於前台</strong>；若前台螢幕有開啟，此時會切換至該獎項的「即將抽出」預備畫面，上方的黃底提示也會即時更新目前的預定進度。</p>
-            <p>3. <strong>前台快捷操控</strong>：可以直接在擁有前台大螢幕的電腦上按下<strong>空白鍵 / PageDown / 鍵盤方向鍵右鍵</strong>來觸發開獎（也支援 Enter、畫面下方的<strong>開始抽獎按鈕</strong>、投影筆與手機遙控）。前台畫面不會因為點擊背景其他地方而誤觸，只有按鈕、鍵盤、投影筆與手機遙控才會觸發下一步。前台支援<strong>智慧順序記憶</strong>，即使中途從後台跳著開獎，也會自動找到下一個尚未開出的獎項。</p>
+            <p>3. <strong>前台快捷操控</strong>：可以直接在擁有前台大螢幕的電腦上按下<strong>空白鍵 / PageDown / 鍵盤方向鍵右鍵</strong>來觸發開獎（也支援 Enter、畫面下方的<strong>開始抽獎按鈕</strong>、投影筆與手機遙控）。前台畫面不會因為點擊背景其他地方而誤觸，只有按鈕、鍵盤、投影筆與手機遙控才會觸發下一步。前台支援<strong>智慧順序記憶</strong>，即使中途從後台跳著開獎，也會自動找到下一個尚未開出的獎項。若在後台操作完（例如剛按完取消重抽）忘了點回舞台分頁，簡報筆按鍵送到控制台分頁時會<strong>自動轉送給舞台執行</strong>；但游標停在輸入框或開著編輯視窗時不轉送，請先點一下頁面空白處或回到舞台。</p>
             <h3>三、突發狀況與歷史紀錄</h3>
             <p>1. <strong>取消重抽</strong>：若有人不在現場或要捐出來重抽，請在「歷史中獎紀錄」點選<strong>顯示/關閉 取消重抽按鈕</strong>後，點擊該名旁邊的<strong>取消重抽</strong>。前台會顯示「感謝無私奉獻」3 秒，保留取消重抽的歷史紀錄並歸還一個獎項名額，隨後自動切換至重抽 1 人的畫面！</p>
             <p>2. <strong>重新顯示名單</strong>：若不小心切到了其他畫面，可隨時在「獎項管理」分頁的獎項表格點擊<strong>👁️</strong>（顯示名單）按鈕，前台將立即調閱並切回該獎項的歷史中獎名單。</p>
