@@ -3,8 +3,6 @@ import { drawMadoMechaScene } from "./theme-h-mado-mecha.js";
 import { exitMs } from "../../../../lib/event-lottery-motion.js";
 import { makePrizeEffect, effectFrame } from "./prize-effects.js";
 
-import { prizeTexture, emerge } from "./prize-art.js";
-
 // Presentation only: sampled name textures never participate in winner selection.
 export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, waiting, count, semi, winnerName = "") {
     const mode = semi ? "semi" : "auto";
@@ -16,7 +14,6 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
     const effect = makePrizeEffect(theme, pool);
     const stage = canvas.closest('.event-lottery-stage');
     const image = stage?.querySelector('.cinema-art img');
-    const paint = prizeTexture(image);
     const buildScene = festivalScenes[theme];
     const mecha = theme === 'H';
     let scene;
@@ -227,10 +224,10 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
             }
             c.restore();
         }
-        // A: open the center of the sampled name sphere for the actual prize.
+        // A: keep the hologram core luminous without replaying the prize image.
         if (lock < 1) {
-            glow(c, 0, 0, r*.76, '#042543ef');
-            paint(c,r*.84,0,-r*.02,.32*sin(t*1.5),1-lock);
+            glow(c, 0, 0, r * .76, '#042543ef');
+            glow(c, 0, 0, r * .46, '#58efff55');
         }
         scanRing(c, r, scanLat, tilt, bank, true, scanAmp, t);
         orbit(c, o1, r1, -.41, 0, lock);
@@ -336,7 +333,7 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
     const hues = [4, 38, 205, 165, 329, 254];
     function ballTexture(h) { return sprite(180, 180, c => { let f = (l) => `hsl(${h},83%,${l}%)`; ellipse(c, 90, 90, 88, 88, gradient(c.createRadialGradient(58, 40, 0, 87, 90, 91), '#fffcf4', f(70), f(54), f(32), f(21), f(47)), '#fff7', 1); ellipse(c, 88, 87, 54, 54, gradient(c.createLinearGradient(30, 28, 145, 155), '#ffffff', '#fffdf7', '#c5bdba')); ellipse(c, 52, 29, 26, 9, '#ffffff8a', null, 0, -.56); ellipse(c, 147, 132, 24, 4, '#ffffff6a', null, 0, -.84); }); }
     const balls = theme !== 'C' ? [] : hues.map(ballTexture);
-    function ball(c, x, y, r, k, rotation, label) { c.save(); c.translate(x, y); c.rotate(rotation); c.drawImage(balls[k % 6], -r, -r, 2 * r, 2 * r); c.fillStyle = '#14203a'; c.textAlign = 'center'; c.font = `900 ${r * (label ? .47 : .7)}px Arial`; if (!label || !paint(c, r*1.1)) c.fillText(label || String(k + 1), -r * .02, r * (label ? .13 : .2)); c.restore(); }
+    function ball(c, x, y, r, k, rotation, label) { c.save(); c.translate(x, y); c.rotate(rotation); c.drawImage(balls[k % 6], -r, -r, 2 * r, 2 * r); c.fillStyle = '#14203a'; c.textAlign = 'center'; c.font = `900 ${r * (label ? .47 : .7)}px Arial`; c.fillText(label || String(k + 1), -r * .02, r * (label ? .13 : .2)); c.restore(); }
     function machine(c, t, p) {
         let q = sin(PI * p), v = t * 1.05 + p * 11 + spin, metal = gradient(c.createLinearGradient(-200, 0, 200, 0), '#252945', '#9da8bf', '#fff', '#77809a', '#29334f', '#8590a5', '#dee8ee', '#303b5a'), brass = gradient(c.createLinearGradient(-220, 0, 220, 0), '#833c17', '#ffd66b', '#fff6bf', '#ac4e18', '#ffe1a2', '#ae5d1a');
         c.save();
@@ -470,9 +467,6 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
             if (charge > 0)
                 glow(c, 0, 0, w * 1.15, `#ffcf68${round(charge * 115).toString(16).padStart(2, '0')}`);
             c.drawImage(foil, -w / 2, -w * .75, w, w * 1.5);
-            // B: foil and artwork flip around the same axis.
-            ellipse(c,0,0,w*.39,w*.41,'#18151b','#efc47c',1);
-            paint(c,w*.74);
             glint(c, w * .45 * sin(angle), -w * .73, w * (.065 + .03 * charge), '#ffd578');
         }
         else {
@@ -502,7 +496,7 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
             c.fillStyle = '#c6ffff';
             c.textAlign = 'center';
             c.font = `bold ${r * .4}px sans-serif`;
-            if (!paint(c,r*.81)) c.fillText('?', 0, r * .14);
+            c.fillText('?', 0, r * .14);
         }
         c.restore();
     }
@@ -526,13 +520,13 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
             c.setTransform(ratio, 0, 0, ratio, 0, 0);
         }
         if (buildScene) {
-            scene = buildScene({w: W, h: H, c: ctx, paint, img: image, qty: count, name: winnerName,
+            scene = buildScene({w: W, h: H, c: ctx, img: image, qty: count, name: winnerName,
                 wall: stage?.classList.contains('event-lottery-stage-has-image'), semi, seed: startedAt, low: !tier});
         } else {
             if (mecha) {
-                X = W * (W/H < 1.25 ? .5 : .67);
-                Y = H * (W/H < 1.25 ? .56 : .49);
-                R = W/H < 1.25 ? min(W * .36, H * .24) : min(W * .21, H * .36);
+                X = W / 2;
+                Y = H * (W / H < 1.25 ? .52 : .49);
+                R = W / H < 1.25 ? min(W * .39, H * .27) : min(W * .26, H * .43);
             }
             decor();
         }
@@ -562,6 +556,10 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         canvas.style.opacity = backdrop.style.opacity = String(1 - leave);
         stage?.style.setProperty('--stage-flash', String(view?.flash ?? 0));
         stage?.style.setProperty('--stage-enter', String(theme === 'J' ? rmp(leave, .35, 1) : leave));
+        if (mecha) {
+            if (leave >= 1) stage?.style.removeProperty('--stage-bars');
+            else stage?.style.setProperty('--stage-bars', reduced.matches ? '0%' : (rmp(view.progress, 0.74, 0.885) * (1 - rmp(view.progress, 0.885, 0.91)) * 7).toFixed(2) + '%');
+        }
         if (scene) {
             if (leave < 1) scene(t, view.progress, !startedAt, elapsed ?? -1);
             c.restore();
@@ -571,9 +569,6 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         if (mecha) {
             if (leave < 1) {
                 drawMadoMechaScene(c, t, view.progress, leave, reduced.matches, R, tier, pool);
-                const portrait = W/H < 1.25;
-                paint(c, R * (portrait ? .64 : 1.12), portrait ? 0 : W * -.42, portrait ? H * -.335 : 0,
-                    .16 * sin(t * 2), 1 - .6 * rmp(view.progress, .85, .97));
             }
             c.restore();
             return;
@@ -581,7 +576,6 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         if (effect || leave >= 1) {
             if (effect && view.opacity > 0) {
                 effect(c, R, t, view, !tier, W/H, count, startedAt);
-                emerge(c, paint, theme, R * view.scale, view.progress, t);
             }
             c.restore();
             return;
@@ -624,5 +618,6 @@ export function mountTheme(canvas, backdrop, theme, pool, startedAt, readyAt, wa
         canvas.style.opacity = backdrop.style.opacity = '';
         stage?.style.removeProperty('--stage-flash');
         stage?.style.removeProperty('--stage-enter');
+        stage?.style.removeProperty('--stage-bars');
     };
 }

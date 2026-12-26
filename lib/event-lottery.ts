@@ -56,9 +56,9 @@ export type WinnerRecord = {
 
 export type RevealMode = "sequential" | "simultaneous" | "batch";
 export const STAGE_THEMES = {
-  classic: "經典舞台", A: "A · 星際姓名矩陣", B: "B · 黑金典藏卡牌", C: "C · 透明樂透機",
-  D: "D · 像素扭蛋機", E: "E · 宇宙星際穿梭", F: "F · 金庫解鎖", G: "G · 萬人光牆", H: "H · 魔動召喚機甲",
-  I: "I · 像素極速賽車", J: "J · 萬象凝聚", M: "M · 紅包漫天",
+  classic: "1 · 經典舞台", A: "2 · 星際姓名矩陣", B: "3 · 黑金典藏卡牌", C: "4 · 透明樂透機",
+  D: "5 · 像素扭蛋機", E: "6 · 宇宙星際穿梭", F: "7 · 金庫解鎖", G: "8 · 萬人光牆", H: "9 · 魔動召喚機甲",
+  I: "10 · 像素極速賽車", J: "11 · 萬象凝聚", M: "12 · 紅包漫天",
 } as const;
 export type StageTheme = keyof typeof STAGE_THEMES;
 export type Presentation = { stageTheme: StageTheme; playMode: PlayMode; revealMode: RevealMode; batchSize: number };

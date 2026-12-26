@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, type KeyboardEvent } from "react";
 import { leadInMs } from "@/lib/event-lottery-motion.js";
 import { MAX_DRAW_COUNT_PER_ROUND, STAGE_THEMES, revealPlan, type LotteryEventState, type Presentation } from "@/lib/event-lottery";
+
+const THEME_SHORTCUT_KEYS = ["classic", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "M"] as const;
 
 type Props = {
   state: LotteryEventState;
@@ -17,10 +19,123 @@ type Props = {
 const playback = {auto: "全自動", semi: "半自動"};
 const reveal = {simultaneous: "一次公布", sequential: "逐一公布", batch: "分批公布"};
 
+/** 在獨立 hook 中管理 1–12 主題快捷鍵緩衝，避免在 render 期間讀寫 refs 或回寫過期 state。 */
+function useThemeShortcut({
+  enabled,
+  state,
+  scope,
+  overrides,
+  onSelect,
+}: {
+  enabled: boolean;
+  state: LotteryEventState;
+  scope: string | undefined;
+  overrides: Partial<Presentation>;
+  onSelect: (theme: string) => void;
+}) {
+  const digitsRef = useRef("");
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onSelectRef = useRef(onSelect);
+
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+
+  const clearBuffer = useCallback(() => {
+    digitsRef.current = "";
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearBuffer, [clearBuffer, enabled, state, scope, overrides]);
+
+  const handleKeyDown = useCallback((event: KeyboardEvent<HTMLSelectElement>) => {
+    if (!enabled) {
+      clearBuffer();
+      return;
+    }
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (!/^[0-9]$/.test(event.key)) return;
+
+    event.preventDefault();
+    if (digitsRef.current === "1" && /^[012]$/.test(event.key)) {
+      const targetTheme = THEME_SHORTCUT_KEYS[Number(`1${event.key}`) - 1];
+      clearBuffer();
+      if (targetTheme) onSelectRef.current(targetTheme);
+      return;
+    }
+
+    clearBuffer();
+    if (event.key === "1") {
+      digitsRef.current = "1";
+      timerRef.current = setTimeout(() => {
+        clearBuffer();
+        onSelectRef.current("classic");
+      }, 260);
+      return;
+    }
+
+    if (event.key !== "0") {
+      const targetTheme = THEME_SHORTCUT_KEYS[Number(event.key) - 1];
+      if (targetTheme) onSelectRef.current(targetTheme);
+    }
+  }, [clearBuffer, enabled]);
+
+  return { clearBuffer, handleKeyDown };
+}
+
+function PresentationField({
+  id,
+  label,
+  value,
+  choices,
+  inheritLabel,
+  title,
+  onSelect,
+  onKeyDown,
+  onBlur,
+  onBeforeChange,
+}: {
+  id: string;
+  label: string;
+  value: string | number;
+  choices: Record<string, string>;
+  inheritLabel?: string;
+  title?: string;
+  onSelect: (raw: string) => void;
+  onKeyDown?: (event: KeyboardEvent<HTMLSelectElement>) => void;
+  onBlur?: () => void;
+  onBeforeChange?: () => void;
+}) {
+  const pointerTriggeredRef = useRef(false);
+
+  return <label className="number-field">{label}
+    <select id={id} className="key-input" value={value}
+      onPointerDown={() => { pointerTriggeredRef.current = true; }}
+      onKeyDownCapture={() => { pointerTriggeredRef.current = false; }}
+      onBlur={() => {
+        pointerTriggeredRef.current = false;
+        onBlur?.();
+      }}
+      onChange={e => {
+        onBeforeChange?.();
+        onSelect(e.currentTarget.value);
+        if (pointerTriggeredRef.current && !e.currentTarget.closest('[role="dialog"], dialog')) e.currentTarget.blur();
+        pointerTriggeredRef.current = false;
+      }}
+      onKeyDown={onKeyDown}
+      title={title}>
+      {inheritLabel !== undefined && <option value="">{inheritLabel}</option>}
+      {Object.entries(choices).map(([optionValue, optionTitle]) => <option value={optionValue} key={optionValue}>{optionTitle}</option>)}
+    </select>
+  </label>;
+}
+
 /** 活動設定改預設值；指定獎項時只寫入逐欄差異。 */
 export function PresentationControls(props: Props) {
   const { state, disabled, count, prefix = "" } = props;
-  const pointerSelect = useRef<HTMLSelectElement | null>(null);
   const local = props.scope !== undefined;
   const overrides = local ? props.overrides : {};
   const show = {...state, ...overrides};
@@ -30,50 +145,70 @@ export function PresentationControls(props: Props) {
     ? `${waves[0]} 人 × ${waves.length - 1} 次 → ${waves[waves.length - 1]} 人`
     : waves.map(size => `${size} 人`).join(" → ");
 
-  function field(key: keyof Presentation, id: string, label: string, choices: Record<string, string>) {
-    const selected = local ? overrides[key] ?? "" : show[key];
-    function update(raw: string) {
-      const value = key === "batchSize" ? Number(raw) : raw;
-      if (props.scope === undefined) {
-        props.commit({...state, [key]: value});
-      } else {
-        const next = {...overrides, [key]: value};
-        if (!raw) delete next[key];
-        props.change(next);
-      }
+  function updateField(key: keyof Presentation, raw: string) {
+    const value = key === "batchSize" ? Number(raw) : raw;
+    if (props.scope === undefined) {
+      props.commit({...state, [key]: value});
+    } else {
+      const next = {...overrides, [key]: value};
+      if (!raw) delete next[key];
+      props.change(next);
     }
-    return <label className="number-field">{label}
-      <select id={prefix + id} className="key-input" value={selected}
-        onPointerDown={e => { pointerSelect.current = e.currentTarget; }}
-        onKeyDownCapture={() => { pointerSelect.current = null; }}
-        onBlur={() => { pointerSelect.current = null; }}
-        onChange={e => {
-          update(e.currentTarget.value);
-          if (pointerSelect.current === e.currentTarget && !e.currentTarget.closest('[role="dialog"], dialog')) e.currentTarget.blur();
-          pointerSelect.current = null;
-        }}
-        onKeyDown={key === "stageTheme" ? event => {
-          if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return;
-          if (/^[1-9jm]$/i.test(event.key)) {
-            event.preventDefault();
-            update("ABCDEFGHI"[Number(event.key) - 1] ?? event.key.toUpperCase());
-          }
-        } : undefined} title={key === "stageTheme" ? "聚焦後按 1–9 選擇 A–I，或按 J、M" : undefined}>
-        {local && <option value="">沿用 · {choices[state[key]]}</option>}
-        {Object.entries(choices).map(([value, title]) => <option value={value} key={value}>{title}</option>)}
-      </select>
-    </label>;
   }
+
+  const { clearBuffer, handleKeyDown } = useThemeShortcut({
+    enabled: !disabled,
+    state,
+    scope: props.scope,
+    overrides,
+    onSelect: theme => updateField("stageTheme", theme),
+  });
+
+  const batchChoices = Object.fromEntries(
+    Array.from({length: Math.min(MAX_DRAW_COUNT_PER_ROUND, Math.max(20, count ?? 0, state.batchSize, show.batchSize)) - 1}, (_, i) => [i + 2, `${i + 2} 人`])
+  );
 
   return <fieldset className="lottery-presentation" disabled={disabled}>
     <legend>{local ? props.scope : "前台演出 · 活動預設"}</legend>
     <div className="event-lottery-inline-form">
-      {field("stageTheme", "stage-theme", "舞台主題", STAGE_THEMES)}
-      {field("playMode", "play-mode", "播放模式", playback)}
-      {field("revealMode", "reveal-mode", "揭曉方式", reveal)}
-      {show.revealMode === "batch" && field("batchSize", "batch-size", "每批人數", Object.fromEntries(
-        Array.from({length: Math.min(MAX_DRAW_COUNT_PER_ROUND, Math.max(20, count ?? 0, state.batchSize, show.batchSize)) - 1}, (_, i) => [i + 2, `${i + 2} 人`])
-      ))}
+      <PresentationField
+        id={`${prefix}stage-theme`}
+        label="舞台主題"
+        value={local ? overrides.stageTheme ?? "" : show.stageTheme}
+        choices={STAGE_THEMES}
+        inheritLabel={local ? `沿用 · ${STAGE_THEMES[state.stageTheme]}` : undefined}
+        title="聚焦後按 1–9 或快速輸入 10–12 選擇對應主題"
+        onSelect={raw => updateField("stageTheme", raw)}
+        onKeyDown={handleKeyDown}
+        onBlur={clearBuffer}
+        onBeforeChange={clearBuffer}
+      />
+      <PresentationField
+        id={`${prefix}play-mode`}
+        label="播放模式"
+        value={local ? overrides.playMode ?? "" : show.playMode}
+        choices={playback}
+        inheritLabel={local ? `沿用 · ${playback[state.playMode]}` : undefined}
+        onSelect={raw => updateField("playMode", raw)}
+      />
+      <PresentationField
+        id={`${prefix}reveal-mode`}
+        label="揭曉方式"
+        value={local ? overrides.revealMode ?? "" : show.revealMode}
+        choices={reveal}
+        inheritLabel={local ? `沿用 · ${reveal[state.revealMode]}` : undefined}
+        onSelect={raw => updateField("revealMode", raw)}
+      />
+      {show.revealMode === "batch" && (
+        <PresentationField
+          id={`${prefix}batch-size`}
+          label="每批人數"
+          value={local ? overrides.batchSize ?? "" : show.batchSize}
+          choices={batchChoices}
+          inheritLabel={local ? `沿用 · ${state.batchSize} 人` : undefined}
+          onSelect={raw => updateField("batchSize", raw)}
+        />
+      )}
       {props.scope !== undefined && Object.keys(overrides).length > 0 && <button type="button" className="button button-small button-secondary" onClick={() => props.change({})}>全部沿用活動設定</button>}
     </div>
     <p aria-live="polite">{waves.length > 0 && <><strong>本輪 {count} 人：{sequence}</strong>　</>}

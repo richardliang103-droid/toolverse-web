@@ -18,73 +18,73 @@ const KINETIC_EB = [311.13, 392.00, 466.16, 587.33, 622.25, 698.46, 880.00, 932.
 
 export const SOUND_THEMES = {
   classic: {
-    label: '經典舞台',
+    label: '1 · 經典舞台',
     key: 'G 大調・廣播電鋼琴',
     style: '木質馬林巴滾輪漸慢 ＋ 溫潤電鋼琴廣播和弦',
     cues: ['木質滾輪', '高速旋轉', '減速鎖定', '溫潤揭曉'],
   },
   A: {
-    label: 'A · 星際姓名矩陣',
+    label: '2 · 星際姓名矩陣',
     key: 'F# Lydian・3D 全像聲納',
     style: '立體聲全像聲納 ＋ 晶體數據流 ＋ 三連鎖定音 ＋ 玻璃和聲',
     cues: ['全像啟動', '3D 聲納掃描', '數據鎖定', '星芒全像'],
   },
   B: {
-    label: 'B · 黑金典藏卡牌',
+    label: '3 · 黑金典藏卡牌',
     key: 'BbMaj9・爵士貴賓廳',
     style: '真實紙牌交錯洗牌 ＋ 絲絨滑動 ＋ 雙重低音心跳 ＋ 爵士金豎琴',
     cues: ['真實洗牌', '金箔展扇', '低音心跳', '翻牌爵士'],
   },
   C: {
-    label: 'C · 透明樂透機',
+    label: '4 · 透明樂透機',
     key: 'G 大調・綜藝實境',
     style: '壓克力氣室風聲 ＋ 立體聲空心彩球彈跳 ＋ 氣壓吸管 ＋ 綜藝馬林巴',
     cues: ['氣室鼓風', '空心球碰撞', '吸管抽球', '啵聲開獎'],
   },
   D: {
-    label: 'D · 像素扭蛋機',
+    label: '5 · 像素扭蛋機',
     key: 'C 大調・純乾 8-bit NES',
     style: '零殘響純正 8-bit 轉鈕齒輪 ＋ 復古掉蛋滑音 ＋ 雙聲部紅白機凱旋曲',
     cues: ['8-bit 轉鈕', '掉蛋滑音', '轉蛋彈開', '紅白機凱旋'],
   },
   E: {
-    label: 'E · 宇宙星際穿梭',
+    label: '6 · 宇宙星際穿梭',
     key: 'D 小→D 大調・IMAX 交響太空',
     style: '深空 36Hz 黑洞低鳴 ＋ 3D 都卜勒星流 ＋ 110ms 真空靜止 ＋ 漢斯季默 BRAAAM',
     cues: ['深空引力吸氣', '曲速星流轟鳴', '真空奇點靜止', '超新星 BRAAAM'],
   },
   F: {
-    label: 'F · 金庫解鎖',
+    label: '7 · 金庫解鎖',
     key: 'C 小→C 大調・重型鋼鐵金庫',
     style: '黃銅轉盤細齒 ＋ 三段重鎖卡榫 ＋ 四支鋼栓重擊 ＋ 高壓蒸氣洩壓 ＋ 管弦低銅管',
     cues: ['黃銅三段密碼', '四重鋼栓收回', '高壓蒸氣洩壓', '重門低銅管'],
   },
   G: {
-    label: 'G · 萬人光牆',
+    label: '8 · 萬人光牆',
     key: 'A 小→A 大調・電音體育場',
     style: '電子脈衝跑馬燈 ＋ 立體聲雷射橫掃 ＋ 演唱會小鼓滾奏 ＋ EDM 場館 Drop',
     cues: ['脈衝光點', '雷射掃射', '小鼓滾奏', 'EDM 場館 Drop'],
   },
   H: {
-    label: 'H · 魔動召喚機甲',
+    label: '9 · 魔動召喚機甲',
     key: 'E 多利亞→E 大調・超級機器人',
     style: '遠古魔動陣人聲共鳴 ＋ 重鋼裝甲咬合 ＋ 液壓伺服馬達 ＋ 巨機落地 ＋ 爐心光束銅管',
     cues: ['01 魔動聖陣', '02 巨臉裝甲鎖定', '03 液壓變形落地', '04 爐心光束凱旋'],
   },
   I: {
-    label: 'I · 像素極速賽車',
+    label: '10 · 像素極速賽車',
     key: 'F 大調・16-bit 街機競速',
     style: 'F1 三紅一綠起跑燈 ＋ 四檔真實換檔引擎 ＋ 超車風切與甩尾 ＋ 方格旗號角',
     cues: ['三紅一綠燈', '四檔換檔衝刺', '甩尾終點快門', '方格旗號角'],
   },
   J: {
-    label: 'J · 萬象凝聚',
+    label: '11 · 萬象凝聚',
     key: 'EbMaj9#11・機場動態雕塑',
     style: '立體聲懸浮金屬球風鈴波浪 ＋ 鋼片琴獎品顯影 ＋ 晶塵散射 ＋ 精品大廳和聲',
     cues: ['金屬球風鈴波', '獎品鋼片琴', '金塵晶爆', '精品大廳和弦'],
   },
   M: {
-    label: 'M · 紅包漫天',
+    label: '12 · 紅包漫天',
     key: 'D 五聲音階・台灣尾牙喜慶',
     style: '熱鬧堂鼓與拍板節奏 ＋ 壓軸大鼓重擊 ＋ 紙封撕開 ＋ 立體金幣叮噹 ＋ 大鑼五聲',
     cues: ['堂鼓紅包飛舞', '壓軸大鼓', '撕封拆紅包', '大鑼金幣雨'],
@@ -1270,16 +1270,16 @@ export function createStageSound(initial = {}) {
         if (p >= 0.50) {
           fireOnce('H_act3_transform', () => {
             // 1. Chest armor ratchet gear unlocking (tik-tik-tik-tik-KACHUNK!)
-            ratchetGear({ count: 6, step: 0.036, baseHz: 1650, endHz: 3400, gain: 0.24, delay: 0, pan: 0, lock: true });
+            ratchetGear({ count: 6, step: 0.032, baseHz: 1650, endHz: 3400, gain: 0.24, delay: 0, pan: 0, lock: true });
             // 2. Left & right hydraulic arms unfolding in stereo!
-            servoMotor({ startHz: 210, endHz: 640, dur: 0.36, gain: 0.26, delay: 0.22, pan: -0.78, panTo: -0.2, gearHz: 52 });
-            servoMotor({ startHz: 245, endHz: 710, dur: 0.36, gain: 0.26, delay: 0.38, pan: 0.78, panTo: 0.2, gearHz: 56 });
+            servoMotor({ startHz: 210, endHz: 640, dur: 0.30, gain: 0.26, delay: 0.18, pan: -0.78, panTo: -0.2, gearHz: 52 });
+            servoMotor({ startHz: 245, endHz: 710, dur: 0.30, gain: 0.26, delay: 0.32, pan: 0.78, panTo: 0.2, gearHz: 56 });
             // 3. Heavy twin shoulder & knee steel plates locking into battle stance!
-            metalClang({ baseHz: 230, dur: 0.34, gain: 0.34, delay: 0.56, pan: -0.55, heavy: 1.2 });
-            metalClang({ baseHz: 295, dur: 0.34, gain: 0.36, delay: 0.70, pan: 0.55, heavy: 1.2 });
-            // 4. Deep leg hydraulic brace + steam exhaust burst!
-            servoMotor({ startHz: 290, endHz: 115, dur: 0.26, gain: 0.24, delay: 0.78, pan: 0, gearHz: 30 });
-            hydraulicHiss({ dur: 0.38, gain: 0.24, startHz: 4800, endHz: 1050, delay: 0.84, pan: 0 });
+            metalClang({ baseHz: 230, dur: 0.28, gain: 0.34, delay: 0.46, pan: -0.55, heavy: 1.2 });
+            metalClang({ baseHz: 295, dur: 0.28, gain: 0.36, delay: 0.58, pan: 0.55, heavy: 1.2 });
+            // 4. Deep leg hydraulic brace + steam exhaust burst (tightened for 4.4s timeline)!
+            servoMotor({ startHz: 290, endHz: 115, dur: 0.22, gain: 0.24, delay: 0.65, pan: 0, gearHz: 30 });
+            hydraulicHiss({ dur: 0.24, gain: 0.24, startHz: 4800, endHz: 1050, delay: 0.68, pan: 0 });
           });
         }
 
@@ -1294,16 +1294,16 @@ export function createStageSound(initial = {}) {
           });
         }
 
-        // ACT 04 (0.78): 胸口魔動爐心超載蓄能 — Rising Plasma Turbine + High-Voltage Charge!
-        if (p >= 0.78) {
+        // ACT 04 (0.74): 胸口魔動爐心超載蓄能 — Rising Plasma Turbine + High-Voltage Charge!
+        if (p >= 0.74) {
           fireOnce('H_act4_charge', () => {
             servoMotor({ startHz: 260, endHz: 1280, dur: 0.54, gain: 0.22, gearHz: 68 });
             tone({ type: 'sawtooth', freq: 164.81, freqTo: 659.25, dur: 0.52, gain: 0.14, attack: 0.06, filterHz: 600, filterTo: 3800, hall: 0.65, drive: 0.5 });
           });
         }
 
-        // 0.855: 爐心召喚光束砲發射 — Plasma Cannon Roar + Recoil Lock + Power Chord!
-        if (p >= 0.855) {
+        // 0.885: 爐心召喚光束砲發射 — Plasma Cannon Roar + Recoil Lock + Power Chord!
+        if (p >= 0.885) {
           fireOnce('H_act4_beam', () => {
             subImpact({ freq: 165, endFreq: 34, dur: 0.62, gain: 0.52, room: 0.45, hall: 0.65, drive: 0.65 });
             metalClang({ baseHz: 280, dur: 0.35, gain: 0.3, delay: 0.02, heavy: 1.1, hall: 0.4 });

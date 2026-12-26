@@ -20,6 +20,7 @@ import {
   findDuplicateEmployeeId,
   advanceStateRevision,
   MAX_DRAW_COUNT_PER_ROUND,
+  STAGE_THEMES,
   mergeParticipantsFromCsv,
   parseEventBackup,
   parseParticipantsCsv,
@@ -1017,7 +1018,7 @@ import { exitMs, leadInMs } from "../lib/event-lottery-motion.js";
 test("H/I/J/M: one draw, no early reveal, and the exit finishes before the clock stops", () => {
   const {state,prize}=buildBasicState();
   for (const [stageTheme, ms, point, autoExit, semiExit] of [
-    ["H",5200,.855,360,440], ["I",5400,.94,560,560], ["J",5200,.73,1120,1360], ["M",4800,.63,880,1040],
+    ["H",4400,.855,360,440], ["I",5400,.94,560,560], ["J",5200,.73,1120,1360], ["M",4800,.63,880,1040],
   ]) {
     for (const semi of [false,true]) {
       const settings = {...state,stageTheme,playMode:semi?"semi":"auto",revealMode:"simultaneous",animationDurationMs:3000};
@@ -1041,4 +1042,26 @@ test("H/I/J/M: one draw, no early reveal, and the exit finishes before the clock
       assert.equal(Date.parse(reduced.nextState.pendingReveal.revealAt)- +now,600);
     }
   }
+});
+
+test("主題編號 1–12 順序與 H 極燃版時間/閃光參數回歸測試", () => {
+  assert.deepEqual(Object.entries(STAGE_THEMES), [
+    ["classic", "1 · 經典舞台"],
+    ["A", "2 · 星際姓名矩陣"],
+    ["B", "3 · 黑金典藏卡牌"],
+    ["C", "4 · 透明樂透機"],
+    ["D", "5 · 像素扭蛋機"],
+    ["E", "6 · 宇宙星際穿梭"],
+    ["F", "7 · 金庫解鎖"],
+    ["G", "8 · 萬人光牆"],
+    ["H", "9 · 魔動召喚機甲"],
+    ["I", "10 · 像素極速賽車"],
+    ["J", "11 · 萬象凝聚"],
+    ["M", "12 · 紅包漫天"],
+  ]);
+  assert.equal(leadInMs("H", 3000, false), 4400);
+  assert.equal(leadInMs("H", 6000, false), 6000);
+  assert.equal(effectFrame("H", 1, null, false).flash, 0.72);
+  assert.equal(effectFrame("H", 1, 0, true).flash, 0);
+  assert.equal(effectFrame("H", 1, 100, true, true).flash, 0);
 });

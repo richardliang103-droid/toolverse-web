@@ -110,7 +110,9 @@ test("stage and standalone studio ship the same sound engine for every theme", a
   const engine = await source("app/tools/event-lottery/stage/stage-sound.js");
   assert.deepEqual(Object.keys(SOUND_THEMES).sort(), Object.keys(STAGE_THEMES).sort());
   assert.ok(studio.includes(engine.trim().replaceAll("export ", "")));
-  assert.deepEqual([...studio.matchAll(/\{ id: "(\w+)", group:/g)].map(m => m[1]).sort(), Object.keys(SOUND_THEMES).sort());
+  const studioThemes = [...studio.matchAll(/\{ id: "(\w+)", num: (\d+), group:/g)].map(m => [m[1], Number(m[2])]);
+  assert.deepEqual(studioThemes.map(([id]) => id).sort(), Object.keys(SOUND_THEMES).sort());
+  assert.deepEqual(studioThemes, Object.keys(STAGE_THEMES).map((id, i) => [id, i + 1]));
   const sound = createStageSound();
   assert.equal(await sound.unlock(), false);
   sound.setEnabled(false);
@@ -119,4 +121,35 @@ test("stage and standalone studio ship the same sound engine for every theme", a
   sound.triggerReveal("H");
   sound.dispose();
   assert.equal(sound.getStatus().unlocked, false);
+  assert.match(engine, /if \(p >= 0\.71\)/);
+  assert.match(engine, /if \(p >= 0\.74\)/);
+  assert.match(engine, /if \(p >= 0\.885\)/);
+  assert.match(studio, /id: "H", num: 9,[\s\S]*?dur: 4400/);
+});
+
+test("stage sound UI removed, presentation shortcuts 1-12, and no prize replay during/after effects", async () => {
+  const [stageSource, cinemaCss, useSoundSource, settingsSource, controlsSource, rendererSource, festivalSource] = await Promise.all([
+    source("app/tools/event-lottery/stage/event-lottery-stage.tsx"),
+    source("app/tools/event-lottery/stage/cinema.css"),
+    source("app/tools/event-lottery/stage/use-stage-sound.ts"),
+    source("app/tools/event-lottery/settings-tab.tsx"),
+    source("app/tools/event-lottery/presentation-controls.tsx"),
+    source("app/tools/event-lottery/stage/theme-renderer.js"),
+    source("app/tools/event-lottery/stage/festival-scenes.js"),
+  ]);
+
+  assert.doesNotMatch(stageSource, /event-lottery-stage-unlock/);
+  assert.doesNotMatch(cinemaCss, /event-lottery-stage-unlock/);
+  assert.doesNotMatch(useSoundSource, /needsUnlock/);
+  assert.match(stageSource, /onPointerDownCapture=\{audio\.enable\}/);
+  assert.match(settingsSource, /若瀏覽器限制自動播放，遙控前先在舞台點背景或進全螢幕一次/);
+
+  assert.match(controlsSource, /THEME_SHORTCUT_KEYS/);
+  assert.match(controlsSource, /1–9 或快速輸入 10–12/);
+
+  assert.doesNotMatch(rendererSource, /prizeTexture|emerge\(/);
+  assert.doesNotMatch(festivalSource, /\bpaint\(/);
+  assert.doesNotMatch(festivalSource, /\bA\(null\)/);
+  assert.match(stageSource, /cinema !== "results"/);
+  assert.match(cinemaCss, /--stage-bars/);
 });

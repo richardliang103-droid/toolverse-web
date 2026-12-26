@@ -7,7 +7,6 @@ import { createStageSound } from "./stage-sound.js";
 export function useStageSound(state: LotteryEventState, display: StageDisplay, visible: number) {
   const [sound] = useState(() => createStageSound({ volume: 0.72 }));
   const [unlocked, setUnlocked] = useState(false);
-  const [failed, setFailed] = useState(false);
   const pending = display.phase === "drawing" || display.phase === "revealed" ? display.pendingReveal : null;
   const preview = display.phase === "preview" && display.rolling ? state.stagePreview : null;
   const enabled = state.soundEnabled && (pending?.soundEnabled ?? true);
@@ -26,7 +25,6 @@ export function useStageSound(state: LotteryEventState, display: StageDisplay, v
   useEffect(() => {
     const unsubscribe = sound.onStateChange((status: ReturnType<typeof sound.getStatus>) => {
       setUnlocked(status.unlocked);
-      if (status.unlocked) setFailed(false);
     });
     return () => { unsubscribe(); sound.dispose(); };
   }, [sound]);
@@ -38,7 +36,7 @@ export function useStageSound(state: LotteryEventState, display: StageDisplay, v
   // Called inside the existing shortcut handler so the first Space also advances.
   function enable() {
     if (!enabled || unlocked) return;
-    void sound.unlock().then((ok: boolean) => setFailed(!ok)).catch(() => setFailed(true));
+    void sound.unlock().catch(() => {});
   }
 
   // A repeated broadcast must not restart a round; a new ID or mute cancels its tail.
@@ -117,5 +115,5 @@ export function useStageSound(state: LotteryEventState, display: StageDisplay, v
     return () => clearInterval(timer);
   }, [id, enabled, unlocked, visible, total, simultaneous, theme, end, sound]);
 
-  return { enable, needsUnlock: enabled && !unlocked, failed };
+  return { enable };
 }

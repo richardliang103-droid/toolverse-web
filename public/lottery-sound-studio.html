@@ -216,10 +216,10 @@ kbd{padding:2px 5px;border-radius:4px;background:#142231;border:1px solid #35506
     </div>
   </section>
 
-  <div class="sec-title"><span>A ～ H 舞台主題音效（重點重製：E 宇宙史詩 BRAAAM、H 機甲鋼鐵變形）</span><small>點「招牌擬音」可單聽每款專屬物理音效</small></div>
+  <div class="sec-title"><span>1 ～ 9 舞台主題音效（重點重製：6 · 宇宙星際穿梭、9 · 魔動召喚機甲）</span><small>點「招牌擬音」可單聽每款專屬物理音效</small></div>
   <section class="grid" id="gridAH"></section>
 
-  <div class="sec-title"><span>延伸新主題與經典舞台（I、J、M ＋ 經典）</span><small>每款均採獨立調性與專屬揭曉曲</small></div>
+  <div class="sec-title"><span>10 ～ 12 延伸新主題（10 · 像素極速賽車、11 · 萬象凝聚、12 · 紅包漫天）</span><small>每款均採獨立調性與專屬揭曉曲</small></div>
   <section class="grid" id="gridMore"></section>
 
   <footer>
@@ -253,73 +253,73 @@ const KINETIC_EB = [311.13, 392.00, 466.16, 587.33, 622.25, 698.46, 880.00, 932.
 
 const SOUND_THEMES = {
   classic: {
-    label: '經典舞台',
+    label: '1 · 經典舞台',
     key: 'G 大調・廣播電鋼琴',
     style: '木質馬林巴滾輪漸慢 ＋ 溫潤電鋼琴廣播和弦',
     cues: ['木質滾輪', '高速旋轉', '減速鎖定', '溫潤揭曉'],
   },
   A: {
-    label: 'A · 星際姓名矩陣',
+    label: '2 · 星際姓名矩陣',
     key: 'F# Lydian・3D 全像聲納',
     style: '立體聲全像聲納 ＋ 晶體數據流 ＋ 三連鎖定音 ＋ 玻璃和聲',
     cues: ['全像啟動', '3D 聲納掃描', '數據鎖定', '星芒全像'],
   },
   B: {
-    label: 'B · 黑金典藏卡牌',
+    label: '3 · 黑金典藏卡牌',
     key: 'BbMaj9・爵士貴賓廳',
     style: '真實紙牌交錯洗牌 ＋ 絲絨滑動 ＋ 雙重低音心跳 ＋ 爵士金豎琴',
     cues: ['真實洗牌', '金箔展扇', '低音心跳', '翻牌爵士'],
   },
   C: {
-    label: 'C · 透明樂透機',
+    label: '4 · 透明樂透機',
     key: 'G 大調・綜藝實境',
     style: '壓克力氣室風聲 ＋ 立體聲空心彩球彈跳 ＋ 氣壓吸管 ＋ 綜藝馬林巴',
     cues: ['氣室鼓風', '空心球碰撞', '吸管抽球', '啵聲開獎'],
   },
   D: {
-    label: 'D · 像素扭蛋機',
+    label: '5 · 像素扭蛋機',
     key: 'C 大調・純乾 8-bit NES',
     style: '零殘響純正 8-bit 轉鈕齒輪 ＋ 復古掉蛋滑音 ＋ 雙聲部紅白機凱旋曲',
     cues: ['8-bit 轉鈕', '掉蛋滑音', '轉蛋彈開', '紅白機凱旋'],
   },
   E: {
-    label: 'E · 宇宙星際穿梭',
+    label: '6 · 宇宙星際穿梭',
     key: 'D 小→D 大調・IMAX 交響太空',
     style: '深空 36Hz 黑洞低鳴 ＋ 3D 都卜勒星流 ＋ 110ms 真空靜止 ＋ 漢斯季默 BRAAAM',
     cues: ['深空引力吸氣', '曲速星流轟鳴', '真空奇點靜止', '超新星 BRAAAM'],
   },
   F: {
-    label: 'F · 金庫解鎖',
+    label: '7 · 金庫解鎖',
     key: 'C 小→C 大調・重型鋼鐵金庫',
     style: '黃銅轉盤細齒 ＋ 三段重鎖卡榫 ＋ 四支鋼栓重擊 ＋ 高壓蒸氣洩壓 ＋ 管弦低銅管',
     cues: ['黃銅三段密碼', '四重鋼栓收回', '高壓蒸氣洩壓', '重門低銅管'],
   },
   G: {
-    label: 'G · 萬人光牆',
+    label: '8 · 萬人光牆',
     key: 'A 小→A 大調・電音體育場',
     style: '電子脈衝跑馬燈 ＋ 立體聲雷射橫掃 ＋ 演唱會小鼓滾奏 ＋ EDM 場館 Drop',
     cues: ['脈衝光點', '雷射掃射', '小鼓滾奏', 'EDM 場館 Drop'],
   },
   H: {
-    label: 'H · 魔動召喚機甲',
+    label: '9 · 魔動召喚機甲',
     key: 'E 多利亞→E 大調・超級機器人',
     style: '遠古魔動陣人聲共鳴 ＋ 重鋼裝甲咬合 ＋ 液壓伺服馬達 ＋ 巨機落地 ＋ 爐心光束銅管',
     cues: ['01 魔動聖陣', '02 巨臉裝甲鎖定', '03 液壓變形落地', '04 爐心光束凱旋'],
   },
   I: {
-    label: 'I · 像素極速賽車',
+    label: '10 · 像素極速賽車',
     key: 'F 大調・16-bit 街機競速',
     style: 'F1 三紅一綠起跑燈 ＋ 四檔真實換檔引擎 ＋ 超車風切與甩尾 ＋ 方格旗號角',
     cues: ['三紅一綠燈', '四檔換檔衝刺', '甩尾終點快門', '方格旗號角'],
   },
   J: {
-    label: 'J · 萬象凝聚',
+    label: '11 · 萬象凝聚',
     key: 'EbMaj9#11・機場動態雕塑',
     style: '立體聲懸浮金屬球風鈴波浪 ＋ 鋼片琴獎品顯影 ＋ 晶塵散射 ＋ 精品大廳和聲',
     cues: ['金屬球風鈴波', '獎品鋼片琴', '金塵晶爆', '精品大廳和弦'],
   },
   M: {
-    label: 'M · 紅包漫天',
+    label: '12 · 紅包漫天',
     key: 'D 五聲音階・台灣尾牙喜慶',
     style: '熱鬧堂鼓與拍板節奏 ＋ 壓軸大鼓重擊 ＋ 紙封撕開 ＋ 立體金幣叮噹 ＋ 大鑼五聲',
     cues: ['堂鼓紅包飛舞', '壓軸大鼓', '撕封拆紅包', '大鑼金幣雨'],
@@ -1505,16 +1505,16 @@ function createStageSound(initial = {}) {
         if (p >= 0.50) {
           fireOnce('H_act3_transform', () => {
             // 1. Chest armor ratchet gear unlocking (tik-tik-tik-tik-KACHUNK!)
-            ratchetGear({ count: 6, step: 0.036, baseHz: 1650, endHz: 3400, gain: 0.24, delay: 0, pan: 0, lock: true });
+            ratchetGear({ count: 6, step: 0.032, baseHz: 1650, endHz: 3400, gain: 0.24, delay: 0, pan: 0, lock: true });
             // 2. Left & right hydraulic arms unfolding in stereo!
-            servoMotor({ startHz: 210, endHz: 640, dur: 0.36, gain: 0.26, delay: 0.22, pan: -0.78, panTo: -0.2, gearHz: 52 });
-            servoMotor({ startHz: 245, endHz: 710, dur: 0.36, gain: 0.26, delay: 0.38, pan: 0.78, panTo: 0.2, gearHz: 56 });
+            servoMotor({ startHz: 210, endHz: 640, dur: 0.30, gain: 0.26, delay: 0.18, pan: -0.78, panTo: -0.2, gearHz: 52 });
+            servoMotor({ startHz: 245, endHz: 710, dur: 0.30, gain: 0.26, delay: 0.32, pan: 0.78, panTo: 0.2, gearHz: 56 });
             // 3. Heavy twin shoulder & knee steel plates locking into battle stance!
-            metalClang({ baseHz: 230, dur: 0.34, gain: 0.34, delay: 0.56, pan: -0.55, heavy: 1.2 });
-            metalClang({ baseHz: 295, dur: 0.34, gain: 0.36, delay: 0.70, pan: 0.55, heavy: 1.2 });
-            // 4. Deep leg hydraulic brace + steam exhaust burst!
-            servoMotor({ startHz: 290, endHz: 115, dur: 0.26, gain: 0.24, delay: 0.78, pan: 0, gearHz: 30 });
-            hydraulicHiss({ dur: 0.38, gain: 0.24, startHz: 4800, endHz: 1050, delay: 0.84, pan: 0 });
+            metalClang({ baseHz: 230, dur: 0.28, gain: 0.34, delay: 0.46, pan: -0.55, heavy: 1.2 });
+            metalClang({ baseHz: 295, dur: 0.28, gain: 0.36, delay: 0.58, pan: 0.55, heavy: 1.2 });
+            // 4. Deep leg hydraulic brace + steam exhaust burst (tightened for 4.4s timeline)!
+            servoMotor({ startHz: 290, endHz: 115, dur: 0.22, gain: 0.24, delay: 0.65, pan: 0, gearHz: 30 });
+            hydraulicHiss({ dur: 0.24, gain: 0.24, startHz: 4800, endHz: 1050, delay: 0.68, pan: 0 });
           });
         }
 
@@ -1529,16 +1529,16 @@ function createStageSound(initial = {}) {
           });
         }
 
-        // ACT 04 (0.78): 胸口魔動爐心超載蓄能 — Rising Plasma Turbine + High-Voltage Charge!
-        if (p >= 0.78) {
+        // ACT 04 (0.74): 胸口魔動爐心超載蓄能 — Rising Plasma Turbine + High-Voltage Charge!
+        if (p >= 0.74) {
           fireOnce('H_act4_charge', () => {
             servoMotor({ startHz: 260, endHz: 1280, dur: 0.54, gain: 0.22, gearHz: 68 });
             tone({ type: 'sawtooth', freq: 164.81, freqTo: 659.25, dur: 0.52, gain: 0.14, attack: 0.06, filterHz: 600, filterTo: 3800, hall: 0.65, drive: 0.5 });
           });
         }
 
-        // 0.855: 爐心召喚光束砲發射 — Plasma Cannon Roar + Recoil Lock + Power Chord!
-        if (p >= 0.855) {
+        // 0.885: 爐心召喚光束砲發射 — Plasma Cannon Roar + Recoil Lock + Power Chord!
+        if (p >= 0.885) {
           fireOnce('H_act4_beam', () => {
             subImpact({ freq: 165, endFreq: 34, dur: 0.62, gain: 0.52, room: 0.45, hall: 0.65, drive: 0.65 });
             metalClang({ baseHz: 280, dur: 0.35, gain: 0.3, delay: 0.02, heavy: 1.1, hall: 0.4 });
@@ -2073,23 +2073,22 @@ function createStageSound(initial = {}) {
   };
 }
 
-
 // =========================================================================
 // Audition Studio UI Controller
 // =========================================================================
 const STUDIO_META = [
-  { id: "A", group: "AH", name: "星際姓名矩陣", dur: 3650, hold: 0.86, sigLabel: "📡 聲納", cues: [[0,"全像啟動"],[0.14,"3D 聲納"],[0.64,"三連鎖定"],[1,"全像綻放"]] },
-  { id: "B", group: "AH", name: "黑金典藏卡牌", dur: 3900, hold: 0.86, sigLabel: "🃏 洗牌", cues: [[0.04,"交錯洗牌"],[0.52,"金箔展扇"],[0.72,"低音心跳"],[1,"爵士翻牌"]] },
-  { id: "C", group: "AH", name: "透明樂透機", dur: 4350, hold: 0.86, sigLabel: "🎱 彩球", cues: [[0,"氣室鼓風"],[0.10,"空心彈跳"],[0.65,"吸管抽球"],[0.84,"啵聲開獎"]] },
-  { id: "D", group: "AH", name: "像素扭蛋機", dur: 4300, hold: 0.81, sigLabel: "👾 8-bit", cues: [[0.04,"轉鈕齒輪"],[0.50,"掉蛋滑音"],[0.815,"扭蛋彈開"],[1,"紅白機曲"]] },
-  { id: "E", group: "AH", name: "宇宙星際穿梭", dur: 4700, hold: 0.835, featured: true, sigLabel: "🌌 BRAAAM", cues: [[0,"黑洞引力"],[0.17,"曲速星流"],[0.72,"真空靜止"],[0.85,"超新星爆發"]] },
-  { id: "F", group: "AH", name: "金庫解鎖", dur: 5100, hold: 0.86, sigLabel: "🔒 鋼栓", cues: [[0.09,"三段密碼"],[0.38,"四重鋼栓"],[0.52,"蒸氣洩壓"],[0.64,"重門銅管"]] },
-  { id: "G", group: "AH", name: "萬人光牆", dur: 4100, hold: 0.92, sigLabel: "⚡ 雷射", cues: [[0,"脈衝光點"],[0.30,"雷射掃射"],[0.56,"小鼓滾奏"],[1,"EDM Drop"]] },
-  { id: "H", group: "AH", name: "魔動召喚機甲", dur: 5200, hold: 0.855, featured: true, sigLabel: "⚙ 變形", cues: [[0,"01 魔動聖陣"],[0.21,"02 裝甲咬合"],[0.50,"03 液壓變形"],[0.855,"04 爐心光束"]] },
-  { id: "I", group: "MORE", name: "像素極速賽車", dur: 5400, hold: 0.94, sigLabel: "🏎 換檔", cues: [[0.03,"三紅一綠"],[0.13,"四檔衝刺"],[0.76,"甩尾快門"],[1,"方格號角"]] },
-  { id: "J", group: "MORE", name: "萬象凝聚", dur: 5200, hold: 0.73, sigLabel: "🔔 金屬球", cues: [[0,"金屬風鈴波"],[0.54,"鋼片顯影"],[0.76,"金塵晶爆"],[1,"大廳和聲"]] },
-  { id: "M", group: "MORE", name: "紅包漫天", dur: 4800, hold: 0.63, sigLabel: "🥁 堂鼓鑼", cues: [[0,"堂鼓拍板"],[0.58,"壓軸大鼓"],[0.65,"紙封撕開"],[0.80,"大鑼金幣"]] },
-  { id: "classic", group: "MORE", name: "經典舞台", dur: 3000, hold: 1.0, sigLabel: "🎵 滾輪", cues: [[0,"馬林巴轉"],[0.5,"高速滾動"],[1,"電鋼琴收尾"]] },
+  { id: "classic", num: 1, group: "AH", name: "經典舞台", dur: 3000, hold: 1.0, sigLabel: "🎵 滾輪", cues: [[0,"馬林巴轉"],[0.5,"高速滾動"],[1,"電鋼琴收尾"]] },
+  { id: "A", num: 2, group: "AH", name: "星際姓名矩陣", dur: 3650, hold: 0.86, sigLabel: "📡 聲納", cues: [[0,"全像啟動"],[0.14,"3D 聲納"],[0.64,"三連鎖定"],[1,"全像綻放"]] },
+  { id: "B", num: 3, group: "AH", name: "黑金典藏卡牌", dur: 3900, hold: 0.86, sigLabel: "🃏 洗牌", cues: [[0.04,"交錯洗牌"],[0.52,"金箔展扇"],[0.72,"低音心跳"],[1,"爵士翻牌"]] },
+  { id: "C", num: 4, group: "AH", name: "透明樂透機", dur: 4350, hold: 0.86, sigLabel: "🎱 彩球", cues: [[0,"氣室鼓風"],[0.10,"空心彈跳"],[0.65,"吸管抽球"],[0.84,"啵聲開獎"]] },
+  { id: "D", num: 5, group: "AH", name: "像素扭蛋機", dur: 4300, hold: 0.81, sigLabel: "👾 8-bit", cues: [[0.04,"轉鈕齒輪"],[0.50,"掉蛋滑音"],[0.815,"扭蛋彈開"],[1,"紅白機曲"]] },
+  { id: "E", num: 6, group: "AH", name: "宇宙星際穿梭", dur: 4700, hold: 0.835, featured: true, sigLabel: "🌌 BRAAAM", cues: [[0,"黑洞引力"],[0.17,"曲速星流"],[0.72,"真空靜止"],[0.85,"超新星爆發"]] },
+  { id: "F", num: 7, group: "AH", name: "金庫解鎖", dur: 5100, hold: 0.86, sigLabel: "🔒 鋼栓", cues: [[0.09,"三段密碼"],[0.38,"四重鋼栓"],[0.52,"蒸氣洩壓"],[0.64,"重門銅管"]] },
+  { id: "G", num: 8, group: "AH", name: "萬人光牆", dur: 4100, hold: 0.92, sigLabel: "⚡ 雷射", cues: [[0,"脈衝光點"],[0.30,"雷射掃射"],[0.56,"小鼓滾奏"],[1,"EDM Drop"]] },
+  { id: "H", num: 9, group: "AH", name: "魔動召喚機甲", dur: 4400, hold: 0.855, featured: true, sigLabel: "⚙ 變形", cues: [[0,"01 魔動聖陣"],[0.21,"02 裝甲咬合"],[0.50,"03 液壓變形"],[0.71,"04 落地"],[0.74,"05 爐心蓄力"],[0.885,"06 爐心光束"]] },
+  { id: "I", num: 10, group: "MORE", name: "像素極速賽車", dur: 5400, hold: 0.94, sigLabel: "🏎 換檔", cues: [[0.03,"三紅一綠"],[0.13,"四檔衝刺"],[0.76,"甩尾快門"],[1,"方格號角"]] },
+  { id: "J", num: 11, group: "MORE", name: "萬象凝聚", dur: 5200, hold: 0.73, sigLabel: "🔔 金屬球", cues: [[0,"金屬風鈴波"],[0.54,"鋼片顯影"],[0.76,"金塵晶爆"],[1,"大廳和聲"]] },
+  { id: "M", num: 12, group: "MORE", name: "紅包漫天", dur: 4800, hold: 0.63, sigLabel: "🥁 堂鼓鑼", cues: [[0,"堂鼓拍板"],[0.58,"壓軸大鼓"],[0.65,"紙封撕開"],[0.80,"大鑼金幣"]] },
 ];
 
 const sound = createStageSound({ volume: 0.75, enabled: true });
@@ -2121,7 +2120,7 @@ function buildCards() {
     card.innerHTML =
       "<div class=\"card-head\">" +
         "<div class=\"card-name\">" +
-          "<span class=\"tag\">" + (m.id === "classic" ? "★" : m.id) + "</span>" +
+          "<span class=\"tag\">" + m.num + "</span>" +
           "<span class=\"card-title\">" + m.name + "</span>" +
         "</div>" +
         "<span class=\"card-dur\">" + (m.dur / 1000).toFixed(1) + "s</span>" +
@@ -2143,7 +2142,7 @@ function buildCards() {
     card.querySelector("[data-act=sig]").onclick = async () => {
       if (!await prepareAudio()) return;
       sound.previewSignature(m.id);
-      $("nowPlaying").textContent = (m.id === "classic" ? "經典舞台" : m.id + " · " + m.name) + "（招牌擬音）";
+      $("nowPlaying").textContent = m.num + " · " + m.name + "（招牌擬音）";
       $("nowPhase").textContent = m.sigLabel;
     };
     card.querySelector("[data-act=fanfare]").onclick = async () => {
@@ -2151,7 +2150,7 @@ function buildCards() {
       const cnt = +$("winnerCount").value;
       const red = $("reduced").checked;
       sound.triggerReveal(m.id, { winnerCount: cnt, reduced: red });
-      $("nowPlaying").textContent = (m.id === "classic" ? "經典舞台" : m.id + " · " + m.name) + "（專屬揭曉）";
+      $("nowPlaying").textContent = m.num + " · " + m.name + "（專屬揭曉）";
       $("nowPhase").textContent = "FANFARE";
       if (cnt > 1 && !red) schedulePings(m.id, cnt);
     };
@@ -2215,7 +2214,7 @@ async function startSession(meta) {
   };
   sound.startRound(meta.id, { semi, reduced });
   cardEls.get(meta.id).classList.add("active");
-  $("nowPlaying").textContent = (meta.id === "classic" ? "經典舞台" : meta.id + " · " + meta.name) + (reduced ? "（減少動態）" : semi ? "（半自動）" : "（全自動）");
+  $("nowPlaying").textContent = meta.num + " · " + meta.name + (reduced ? "（減少動態）" : semi ? "（半自動）" : "（全自動）");
 }
 
 function triggerSessionReveal() {

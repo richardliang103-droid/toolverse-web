@@ -404,6 +404,70 @@ function drawFullMecha(c, t, unfold, charge, fire, alpha) {
   c.restore();
   c.restore();
 }
+function drawSpeedLines(c, t, intensity, coreY, tier) {
+  if (intensity <= 0.02) return;
+  const count = tier === 0 ? 40 : tier === 1 ? 72 : 110;
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < count; i++) {
+    const e = embers[i % embers.length];
+    const ang = i * 2.399963 + e[0] * 0.35;
+    const phase = (e[1] + t * (0.85 + intensity * 1.5) * (0.7 + e[2] * 0.6)) % 1;
+    const rInner = mix(460, 105, phase);
+    const len = (46 + e[3] * 130) * (0.45 + intensity);
+    const wHalf = (0.7 + e[2] * 1.9) * (0.5 + intensity * 0.8);
+    const dx = cos(ang), dy = sin(ang);
+    const px = -dy * wHalf, py = dx * wHalf;
+    c.globalAlpha = intensity * sin(PI * phase) * (0.35 + e[3] * 0.6);
+    c.fillStyle = e[0] < 0.62 ? '#FFF5C4' : (e[0] < 0.86 ? '#5CEBFF' : '#FF7873');
+    c.beginPath();
+    c.moveTo(dx * rInner + px, coreY + dy * rInner * 0.72 + py);
+    c.lineTo(dx * (rInner + len), coreY + dy * (rInner + len) * 0.72);
+    c.lineTo(dx * rInner - px, coreY + dy * rInner * 0.72 - py);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+}
+function drawImpactFrame(c, p, coreY, tier) {
+  const windows = [[0.50, 0.528, 0.55], [0.885, 0.922, 1]];
+  for (const [a, b, gain] of windows) {
+    if (p < a || p > b) continue;
+    const strength = sin(PI * ramp(p, a, b)) * gain;
+    if (strength <= 0.03) continue;
+    c.save();
+    c.globalAlpha = 0.94 * strength;
+    c.fillStyle = '#000';
+    c.fillRect(-900, -700, 1800, 1400);
+    c.globalAlpha = strength;
+    c.fillStyle = '#fff';
+    const shards = tier === 0 ? 26 : 44;
+    for (let i = 0; i < shards; i++) {
+      const e = embers[(i * 3) % embers.length];
+      const ang = i * 2.399963 + e[0] * 0.5;
+      const r0 = 34 + e[1] * 70;
+      const r1 = r0 + 190 + e[2] * 340;
+      const wHalf = 2 + e[3] * 7;
+      const dx = cos(ang), dy = sin(ang);
+      c.beginPath();
+      c.moveTo(dx * r0 - dy * wHalf, coreY + dy * r0 * 0.74 + dx * wHalf);
+      c.lineTo(dx * r1, coreY + dy * r1 * 0.74);
+      c.lineTo(dx * r0 + dy * wHalf, coreY + dy * r0 * 0.74 - dx * wHalf);
+      c.closePath();
+      c.fill();
+    }
+    c.beginPath();
+    c.ellipse(0, coreY, 52 * strength + 14, 40 * strength + 11, 0, 0, TAU);
+    c.fill();
+    c.globalAlpha = 0.9 * strength;
+    c.strokeStyle = '#000';
+    c.lineWidth = 7;
+    c.beginPath();
+    c.ellipse(0, coreY, 96 * strength + 26, 72 * strength + 20, 0, 0, TAU);
+    c.stroke();
+    c.restore();
+  }
+}
 export function drawMadoMechaScene(c, t, m, leave, reduced, R, tier, names) {
   const p = m;
   const summonIn = ramp(p, 0.00, 0.16);
@@ -414,11 +478,11 @@ export function drawMadoMechaScene(c, t, m, leave, reduced, R, tier, names) {
   const mechaShow = ramp(p, 0.50, 0.57);
   const mechaUnfold = ramp(p, 0.50, 0.77);
   const haloIn = ramp(p, 0.55, 0.78);
-  const coreCharge = ramp(p, 0.76, 0.86);
-  const beamFire = ramp(p, 0.855, 0.99);
+  const coreCharge = ramp(p, 0.74, 0.885);
+  const beamFire = ramp(p, 0.885, 0.99);
   let shakeMag = 0;
   if (!reduced) {
-    if (p >= 0.38 && p < 0.46) shakeMag = 3.2 * (1 - ramp(p, 0.38, 0.46));else if (p >= 0.72 && p < 0.80) shakeMag = 3.8 * (1 - ramp(p, 0.72, 0.80));else if (p >= 0.855 && p < 0.96) shakeMag = 4.6 * (1 - ramp(p, 0.855, 0.96));
+    if (p >= 0.38 && p < 0.46) shakeMag = 5.2 * (1 - ramp(p, 0.38, 0.46));else if (p >= 0.72 && p < 0.80) shakeMag = 6.4 * (1 - ramp(p, 0.72, 0.80));else if (p >= 0.885 && p < 0.97) shakeMag = 8.5 * (1 - ramp(p, 0.885, 0.97));
   }
   c.save();
   if (shakeMag > 0.05) {
@@ -427,12 +491,12 @@ export function drawMadoMechaScene(c, t, m, leave, reduced, R, tier, names) {
   }
   const scale = R / 228 * (1 + 0.15 * leave);
   c.scale(scale, scale);
-  const moteCount = tier === 0 ? 22 : tier === 1 ? 45 : 68;
+  const moteCount = tier === 0 ? 28 : tier === 1 ? 56 : 88;
   c.save();
   c.globalCompositeOperation = 'lighter';
   for (let i = 0; i < moteCount; i++) {
     const [u, v, d, q] = embers[i];
-    const speed = 0.09 + d * 0.18 + vortex * 0.55 + beamFire * 0.45;
+    const speed = 0.13 + d * 0.26 + vortex * 0.85 + beamFire * 0.7;
     const life = (v + t * speed) % 1;
     const spread = 240 - vortex * 95;
     const mx = (u - 0.5) * spread * 2 + sin(t * 2.1 + i) * 16;
@@ -586,8 +650,8 @@ export function drawMadoMechaScene(c, t, m, leave, reduced, R, tier, names) {
       c.fillStyle = bgGrad;
       c.beginPath();
       c.moveTo(0, coreY - 12);
-      c.lineTo(-340, coreY - 125 - 95 * beamFire);
-      c.lineTo(-340, coreY + 125 + 95 * beamFire);
+      c.lineTo(-380, coreY - 150 - 130 * beamFire);
+      c.lineTo(-380, coreY + 150 + 130 * beamFire);
       c.lineTo(0, coreY + 12);
       c.closePath();
       c.fill();
@@ -612,12 +676,18 @@ export function drawMadoMechaScene(c, t, m, leave, reduced, R, tier, names) {
       c.globalAlpha = 1 - beamFire * 0.65;
       disc(c, 0, coreY, 18 + pulse * 330, null, PAL.goldHi, 5 - 3.5 * beamFire);
       disc(c, 0, coreY, 12 + pulse * 265, null, PAL.cyan, 3 - 2 * beamFire);
-      flare(c, 0, coreY, 220 + beamFire * 340, 14 + beamFire * 18, PAL.cyan);
+      flare(c, 0, coreY, 260 + beamFire * 460, 18 + beamFire * 26, PAL.cyan);
       flare(c, 0, coreY, 260 + beamFire * 260, 5, '#ffffff');
       beam(c, 0, coreY, 45 + beamFire * 240, PAL.goldHi + 'cc');
       glint(c, 0, coreY, 24 + beamFire * 110, '#ffffff');
       c.restore();
     }
+  }
+  if (!reduced) {
+    const chargeLate = ramp(p, 0.79, 0.885);
+    const burst = sin(PI * clamp(beamFire * 1.12));
+    drawSpeedLines(c, t, clamp(chargeLate * 0.62 + burst), -48, tier);
+    drawImpactFrame(c, p, -48, tier);
   }
   c.restore();
 }

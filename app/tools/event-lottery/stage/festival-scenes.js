@@ -76,8 +76,6 @@ function constellation({
   w: width,
   h: height,
   c: ctx,
-  paint: paint,
-  img: image,
   wall: hasBackdrop,
   qty: quantity,
   name: singleWinner,
@@ -161,7 +159,13 @@ function constellation({
       length: r
     }, (C, x) => [0.34 * cos(x * 0.41), 0.34 * sin(x * 0.41), 0.8]);
   }
-  let m = A(null),
+  let m = Array.from({
+      length: r
+    }, (_, idx) => {
+      let ang = idx * 2.399963,
+        rad = 0.08 + 0.34 * sqrt((idx + 0.5) / r);
+      return [cos(ang) * rad, sin(ang) * rad, 0.5 + 0.5 * (1 - rad / 0.42)];
+    }),
     labelText = quantity === 1 && singleWinner ? singleWinner : "恭喜",
     S = A(labelText);
   let f = Array.from({
@@ -203,7 +207,6 @@ function constellation({
     ctx.drawImage(o, 0, 0, width, height);
     ctx.globalAlpha = 1;
     let R = smoothStep(0.26, 0.495, progress),
-      T = smoothStep(0.572, 0.688, progress) * (1 - smoothStep(0.754, 0.84, progress)),
       C = smoothStep(0.76, 0.98, progress);
     let x = elapsed >= 0 ? semi ? smoothStep(320, 760, elapsed) : smoothStep(0, 400, elapsed) : 0,
       _ = seconds * 0.38 + R * 1.2;
@@ -283,19 +286,18 @@ function constellation({
       let Q = s + U,
         H = p + G,
         W = x > 0.25 || C > 0.1 || O % 7 === 1;
-      ctx.globalAlpha = smoothStep(0, 0.055, min(Q / width, 1 - Q / width, H / height, 1 - H / height)) * (ready ? 0.64 : 0.98) * (1 - 0.87 * T) * (0.78 + 0.22 * sin(O + seconds * 3));
+      ctx.globalAlpha = smoothStep(0, 0.055, min(Q / width, 1 - Q / width, H / height, 1 - H / height)) * (ready ? 0.64 : 0.98) * (0.78 + 0.22 * sin(O + seconds * 3));
       ctx.drawImage(b[W ? O % 5 ? 1 : 0 : O % 3 === 0 ? 2 : 4], Q - B * 0.5, H - B * 0.5, B, B);
       if (O % 43 === 0 && sin(L * 1.83) > 0.66) {
         sparkle(ctx, Q, H, B * 1.8, "#fffbdc");
       }
     }
-    if (ctx.globalAlpha = 1, T > 0) {
-      paint(ctx, y * (1 + 0.06 * sin(seconds * 2)), s, p, sin(seconds * 2) * 0.14, T);
-      let O = p + y * (smoothStep(0.53, 0.73, progress) - 0.5);
-      ctx.globalAlpha = sin(T * PI) * 0.74;
-      fillRect(ctx, s - y * 0.56, O, y * 1.12, 2, gradient(ctx, s - y * 0.56, 0, s + y * 0.56, 0, "#ffebbf\
-00", "#ffeab3", "#ffebbf00"));
-      ctx.globalAlpha = 1;
+    if (progress > 0.35 && progress < 0.84) {
+      let corePulse = smoothStep(0.35, 0.56, progress) * (1 - smoothStep(0.75, 0.84, progress));
+      ctx.save();
+      ctx.globalAlpha = corePulse * 0.72;
+      halo(ctx, s, p, y * (0.28 + 0.16 * sin(seconds * 3.5)), "#ffe49e88");
+      ctx.restore();
     }
     if (x > 0.5) {
       ctx.globalAlpha = smoothStep(0.5, 1, x) * 0.78;
@@ -308,7 +310,6 @@ function pixelRace({
   w: width,
   h: height,
   c: ctx,
-  paint: paint,
   wall: hasBackdrop,
   seed: seed
 }) {
@@ -528,6 +529,10 @@ f9c51" : "#fffacc");
         fillRect(s, sbO - 53, sbY - 22, 106, 51, "#ffcb59");
         fillRect(s, sbO - 51, sbY - 20, 102, 47, "#16162c");
         for (let k = 0; k < 5; k++) for (let ge = 0; ge < 2; ge++) for (let oe of [-50, 42]) fillRect(s, sbO + oe + 4 * ge, sbY - 17 + k * 4, 4, 4, (k + ge) % 2 ? "#e6e0cd" : "#211d35");
+        fillRect(s, sbO - 8, sbY - 15, 16, 8, "#ffd861");
+        fillRect(s, sbO - 6, sbY - 7, 12, 4, "#ffaf42");
+        fillRect(s, sbO - 2, sbY - 3, 4, 5, "#ffd861");
+        fillRect(s, sbO - 7, sbY + 2, 14, 3, "#e6e0cd");
         label(s, z > 0.96 ? "PHOTO FINISH" : "GRAND PRIX", sbO, sbY + 20, 9, "#ffe175", "monospace");
         s.restore();
       }
@@ -570,10 +575,6 @@ f9c51" : "#fffacc");
     }
     ctx.drawImage(r, 0, x, width, C);
     ctx.restore();
-    if (!ready && sbAlpha > 0) {
-      let scaleY = C / u;
-      paint(ctx, 35 * scaleY, width * 0.5, x + (sbY - 5) * scaleY, 0, sbAlpha);
-    }
     if (ready) {
       fillRect(ctx, 0, 0, width, height, gradient(ctx, 0, 0, 0, height, "#10162d35", "#16183641", "#181529dd"));
     } else {
@@ -590,7 +591,6 @@ function redEnvelopes({
   w: width,
   h: height,
   c: ctx,
-  paint: paint,
   wall: hasBackdrop,
   qty: quantity,
   semi: semi
@@ -814,7 +814,6 @@ function redEnvelopes({
       if (z > 0) {
         let x = C - z * r * 0.39;
         halo(ctx, u, x, r * 0.36, "#ffd36587");
-        paint(ctx, r * 0.43 * z, u, x, (1 - z) * 1.6, centerFade);
         for (let _ = 0; _ < 18; _++) {
           let V = _ * 2.1 + seconds * 0.3;
           sparkle(ctx, u + r * 0.215 * cos(V), x + r * 0.22 * sin(V), r * 0.011 * z, "#ffffb6");

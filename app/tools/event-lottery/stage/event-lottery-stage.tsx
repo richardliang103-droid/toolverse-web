@@ -587,12 +587,6 @@ export function EventLotteryStage() {
       {!themed && <StageParticles />}
       <div className="event-lottery-stage-scrim" aria-hidden="true" />
       {themed && display.phase === "revealed" && <canvas ref={confettiCanvas} className="cinema-confetti" aria-hidden="true" />}
-
-      {audio.needsUnlock && (display.phase === "idle" || display.phase === "prepared" || holding) && (
-        <button type="button" className="event-lottery-stage-unlock">
-          {audio.failed ? "音效未啟用，點此重試" : "點此啟用舞台音效"}
-        </button>
-      )}
       <button
         className="event-lottery-stage-fullscreen"
         type="button"
@@ -621,13 +615,15 @@ export function EventLotteryStage() {
         {!transientError && display.phase === "notice" && <h2>{display.message}</h2>}
         {cinema && activePrize && (
           <>
-            <div key={activePrize.id} className="cinema-art" aria-hidden="true">
-              <div className="cinema-float">
-                {/* Local image also supplies the scene texture, without a remote optimizer. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={activePrize.imageDataUrl || "/lottery-gift.svg"} width={520} height={460} alt="" draggable={false} />
+            {cinema !== "results" && (
+              <div key={activePrize.id} className="cinema-art" aria-hidden="true">
+                <div className="cinema-float">
+                  {/* Local image also supplies the scene texture, without a remote optimizer. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={activePrize.imageDataUrl || "/lottery-gift.svg"} width={520} height={460} alt="" draggable={false} />
+                </div>
               </div>
-            </div>
+            )}
             <div className="cinema-caption">
               <h2 title={activePrizeDisplayName}>{activePrizeDisplayName}</h2>
               <p aria-live="polite">{cinema === "ready" ? activePrizeNoEligible ? "目前沒有符合資格的人員" : `本輪抽出 ${quantity} 名` : status}</p>
