@@ -144,6 +144,18 @@
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .event-lottery-stage[data-cinema]:not([data-holding]) .event-lottery-stage-advance-button:enabled:not(:hover,:focus-visible) {animation:cinema-dim 3.6s both}
 }
+/* A single short turn on reveal. Keep the final photo still. */
+@media (prefers-reduced-motion: no-preference) {
+  .event-lottery-stage[data-cinema="results"] .cinema-still {
+    animation: prize-settle 2.4s ease-in-out;
+  }
+}
+@keyframes prize-settle {
+  0% {transform:rotateX(5deg) rotateY(-16deg) rotateZ(-2deg)}
+  34% {transform:translateY(-1.5%) rotateX(-3deg) rotateY(12deg) rotateZ(1deg)}
+  68% {transform:rotateY(-5deg)}
+  100% {transform:none}
+}
 @keyframes cinema-dim {0%,65%{opacity:1}100%{opacity:.38}}
 @keyframes cinema-float {
   0%,100% {transform:translateY(-2%) rotateX(6deg) rotateY(-19deg) rotateZ(-4deg)}

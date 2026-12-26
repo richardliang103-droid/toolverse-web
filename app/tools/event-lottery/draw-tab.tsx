@@ -132,7 +132,7 @@ export function DrawTab({
                   <button className="button button-blue draw-button" type="button" onClick={onReveal}>揭曉本輪</button>
                 </HelpTooltip>
               ) : (
-                <HelpTooltip text="立即依「本輪抽出人數」從符合資格名單抽出得獎者並在舞台播放動畫；支援簡報筆／空白鍵操作。" label="說明：強制開始抽獎">
+                <HelpTooltip text="立即依「本輪抽出人數」從符合資格名單抽出得獎者。全自動會自行揭曉，半自動請再按「揭曉本輪」。" label="說明：強制開始抽獎">
                   <button className="button button-blue draw-button" type="button" onClick={handleStartDraw} disabled={drawLocked || !drawTargetPrize || drawRemaining === 0}>{drawLocked ? "抽選中…" : "強制開始抽獎"}</button>
                 </HelpTooltip>
               )}
