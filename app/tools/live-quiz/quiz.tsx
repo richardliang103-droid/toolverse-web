@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { buildXlsx, parseXlsx } from "@/lib/xlsx";
@@ -399,7 +400,7 @@ export default function Quiz() {
       <main className="lq">
         <div className="lq-wrap">
           <nav>
-            <a href="/">← ToolVerse</a>
+            <Link href="/">← ToolVerse</Link>
             <small>LIVE QUIZ　／　BETA</small>
           </nav>
           <h1>
