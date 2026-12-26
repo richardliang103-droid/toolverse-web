@@ -615,15 +615,13 @@ export function EventLotteryStage() {
         {!transientError && display.phase === "notice" && <h2>{display.message}</h2>}
         {cinema && activePrize && (
           <>
-            {cinema !== "results" && (
-              <div key={activePrize.id} className="cinema-art" aria-hidden="true">
-                <div className="cinema-float">
-                  {/* Local image also supplies the scene texture, without a remote optimizer. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={activePrize.imageDataUrl || "/lottery-gift.svg"} width={520} height={460} alt="" draggable={false} />
-                </div>
+            <div key={activePrize.id} className="cinema-art" aria-hidden="true">
+              <div className={cinema === "results" ? "cinema-still" : "cinema-float"}>
+                {/* Reuse the local image for the stationary winner photo. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={activePrize.imageDataUrl || "/lottery-gift.svg"} width={520} height={460} alt="" draggable={false} />
               </div>
-            )}
+            </div>
             <div className="cinema-caption">
               <h2 title={activePrizeDisplayName}>{activePrizeDisplayName}</h2>
               <p aria-live="polite">{cinema === "ready" ? activePrizeNoEligible ? "目前沒有符合資格的人員" : `本輪抽出 ${quantity} 名` : status}</p>

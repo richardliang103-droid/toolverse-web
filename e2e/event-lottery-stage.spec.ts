@@ -188,6 +188,7 @@ test("cinema: full frame, large artwork, compact label and same winner", async (
   expect((await art.boundingBox())!.height).toBeGreaterThan(216);
   await page.keyboard.press("Space");
   await expect(page.locator('[data-cinema="drawing"]')).toBeVisible();
+  await expect(page.locator(".cinema-art")).toHaveCSS("opacity", "0");
   expect((await scene.boundingBox())?.width).toBe(1280);
   expect((await page.locator("header").boundingBox())!.height).toBeLessThan(108);
   const winners = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)!).winners, EVENT_LOTTERY_STORAGE_KEY);
@@ -195,7 +196,12 @@ test("cinema: full frame, large artwork, compact label and same winner", async (
   expect(locked).toHaveLength(1);
   await expect(page.locator(".event-lottery-stage-winner-name")).toHaveText("舞台測試");
   await expect(scene).toHaveCount(0);
-  await expect(art).toHaveCount(0);
+  await expect(art).toHaveCount(1);
+  await expect(art).toBeVisible();
+  await expect(page.locator(".cinema-art")).toHaveCSS("opacity", "1");
+  const photo = await art.boundingBox();
+  const card = await page.locator(".event-lottery-stage-winner-card").boundingBox();
+  expect(photo!.x + photo!.width).toBeLessThan(card!.x);
   await expect(eventTitle).toHaveCSS('opacity', '0');
   const caption = page.locator('.cinema-caption h2');
   await expect(caption).toBeVisible();
