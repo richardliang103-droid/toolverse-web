@@ -28,8 +28,10 @@ test("stage: keyboard ownership, semi-auto reload and one reveal per batch", asy
   const snapshot = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!), EVENT_LOTTERY_STORAGE_KEY);
   await expect(main).toHaveAttribute("data-theme-stage", "F");
   await stage.locator(".event-lottery-stage-fullscreen").press("Enter");
-  await expect(stage.locator(".event-lottery-stage-fullscreen")).toHaveAttribute("aria-label", "離開全螢幕");
-  await stage.locator(".event-lottery-stage-fullscreen").press("Space");
+  await expect.poll(() => stage.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await expect(stage.locator(".event-lottery-stage-fullscreen")).toBeHidden();
+  await stage.keyboard.press("f");
+  await expect(stage.locator(".event-lottery-stage-fullscreen")).toBeVisible();
   await expect(go).toContainText("開始抽獎");
   expect((await snapshot()).winners).toHaveLength(0);
   await go.click();
@@ -77,9 +79,9 @@ for (const entry of ["fullscreen", "console", "reduced"] as const) {
     const snap = () => stage.evaluate(key => JSON.parse(localStorage.getItem(key)!), EVENT_LOTTERY_STORAGE_KEY);
     if (entry === "fullscreen") {
       await full.click();
-      await expect(full).toHaveAttribute("aria-label", "離開全螢幕");
+      await expect(full).toBeHidden();
       await stage.keyboard.press("Space");
-      await expect(full).toHaveAttribute("aria-label", "離開全螢幕");
+      await expect(full).toBeHidden();
     } else if (entry === "console") {
       await page.bringToFront();
       await page.getByRole("tab", { name: "抽獎控制" }).click();
@@ -199,6 +201,9 @@ test("cinema: full frame, large artwork, compact label and same winner", async (
   await expect(art).toHaveCount(1);
   await expect(art).toBeVisible();
   await expect(page.locator(".cinema-art")).toHaveCSS("opacity", "1");
+  const still = page.locator(".cinema-still");
+  await expect(still).toHaveCSS("animation-name", "prize-settle");
+  await expect(still).toHaveCSS("transform", "none");
   const photo = await art.boundingBox();
   const card = await page.locator(".event-lottery-stage-winner-card").boundingBox();
   expect(photo!.x + photo!.width).toBeLessThan(card!.x);
@@ -260,7 +265,17 @@ test("help tooltip: mutual exclusion (click+hover, Space+Tab) and Escape close",
   await expect(bubbles).toHaveCount(0);
 });
 
-test("help tooltip: touch toggle open/close and opening stage help cannot draw", async ({ browser }) => {
+test("console shows whether keyboard shortcuts are forwarded", async ({ page }) => {
+  await page.goto("/tools/event-lottery");
+  const status = page.locator(".event-lottery-focus");
+  await page.getByRole("tab", { name: "名單與參加者" }).click();
+  await page.getByPlaceholder("新名單群組名稱，例如：內場員工").focus();
+  await expect(status).toHaveText("目前在後台 · 快捷鍵暫停");
+  await page.getByRole("heading", { name: "名單與參加者", exact: true }).click();
+  await expect(status).toHaveText("目前在後台 · 快捷鍵轉送舞台");
+});
+
+test("console help: touch toggles without drawing", async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true });
   const page = await context.newPage();
   const state = createEmptyEventState();
@@ -273,19 +288,16 @@ test("help tooltip: touch toggle open/close and opening stage help cannot draw",
   await page.locator(".event-lottery-admin-header").waitFor();
   await page.evaluate(([key, value]) => localStorage.setItem(key, value),
     [EVENT_LOTTERY_STORAGE_KEY, JSON.stringify(prepareStagePrize(state, prize.id))]);
-  await page.goto("/tools/event-lottery/stage");
+  await page.reload();
 
-  const helpTrigger = page.getByRole("button", { name: "說明：舞台操作與全螢幕" });
+  const helpTrigger = page.locator(".event-lottery-help-trigger").first();
   const bubbles = page.getByRole("tooltip");
-  const go = page.locator(".event-lottery-stage-advance-button");
   const winnersCount = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).winners.length, EVENT_LOTTERY_STORAGE_KEY);
 
-  await expect(go).toContainText("開始抽獎");
   await helpTrigger.tap();
   await expect(helpTrigger).toHaveAttribute("aria-expanded", "true");
   await expect(bubbles).toHaveCount(1);
   expect(await winnersCount()).toBe(0);
-  await expect(go).toContainText("開始抽獎");
 
   // Second tap closes the tooltip and still never draws
   await helpTrigger.tap();
@@ -414,14 +426,14 @@ for (const viewport of [
 
     await page.goto("/tools/event-lottery/stage");
     await page.locator(".event-lottery-stage-advance-button").waitFor();
-    await assertHelpHitRegionsIsolated(page, `${viewport.name} stage`);
+    await expect(page.locator(".event-lottery-help-trigger")).toHaveCount(0);
 
     await context.close();
   });
 }
 
 for (const revealMode of ["sequential", "batch"] as const) {
-  test(`help tooltip: auto-closes on completion of ${revealMode} reveal`, async ({ page }) => {
+  test(`stage remains free of help controls during ${revealMode} reveal`, async ({ page }) => {
     const state = createEmptyEventState();
     state.soundEnabled = false;
     state.animationDurationMs = 2400;
@@ -441,7 +453,7 @@ for (const revealMode of ["sequential", "batch"] as const) {
       [EVENT_LOTTERY_STORAGE_KEY, JSON.stringify(prepareStagePrize(state, prize.id))]);
     await page.goto("/tools/event-lottery/stage");
 
-    const helpTrigger = page.getByRole("button", { name: "說明：舞台操作與全螢幕" });
+    const helpTrigger = page.locator(".event-lottery-help-trigger");
     const bubbles = page.getByRole("tooltip");
     const go = page.locator(".event-lottery-stage-advance-button");
     const names = page.locator(".event-lottery-stage-winner-name");
@@ -456,22 +468,12 @@ for (const revealMode of ["sequential", "batch"] as const) {
     // Wait for deterministic intermediate partial reveal (2 of 3 for batch, 1 of 3 for sequential)
     const intermediateCount = revealMode === "batch" ? 2 : 1;
     await expect(names).toHaveCount(intermediateCount);
-    await helpTrigger.click();
-    await expect(helpTrigger).toHaveAttribute("aria-expanded", "true");
-    await expect(bubbles).toHaveCount(1);
-    expect(await names.count()).toBeLessThan(3);
-
-    // Once final reveal completes, presentationStillRolling flips false and closes the tooltip
+    await expect(helpTrigger).toHaveCount(0);
+    await expect(bubbles).toHaveCount(0);
     await expect(names).toHaveCount(3);
-    await expect(helpTrigger).toHaveAttribute("aria-expanded", "false");
+    await expect(helpTrigger).toHaveCount(0);
     await expect(bubbles).toHaveCount(0);
     expect((await snapshot()).winners).toEqual(locked.winners);
-
-    // Usable again after pointer leaves and re-enters
-    await page.mouse.move(0, 0);
-    await helpTrigger.hover();
-    await expect(helpTrigger).toHaveAttribute("aria-expanded", "true");
-    await expect(bubbles).toHaveCount(1);
   });
 }
 
@@ -507,6 +509,7 @@ for (const [label, totalCount, expectedClass] of [
     await expect(list).toHaveClass(new RegExp(`\\b${expectedClass}\\b`));
     await expect(page.locator(".event-lottery-stage-winner-name")).toHaveCount(totalCount);
     await expect(page.locator(".cinema-art .cinema-still img")).toBeVisible();
+    await expect(page.locator(".cinema-still")).toHaveCSS("animation-name", "none");
     const winners = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).winners, EVENT_LOTTERY_STORAGE_KEY);
     expect(winners).toHaveLength(totalCount);
   });
