@@ -183,6 +183,8 @@ test("cinema: full frame, large artwork, compact label and same winner", async (
   expect((await scene.boundingBox())?.height).toBe(720);
   const art = page.locator(".cinema-art img");
   await expect(art).toBeVisible();
+  const eventTitle = page.locator('.event-lottery-stage-header h1');
+  await expect(eventTitle).toHaveCSS('opacity', '1');
   expect((await art.boundingBox())!.height).toBeGreaterThan(216);
   await page.keyboard.press("Space");
   await expect(page.locator('[data-cinema="drawing"]')).toBeVisible();
@@ -193,6 +195,10 @@ test("cinema: full frame, large artwork, compact label and same winner", async (
   expect(locked).toHaveLength(1);
   await expect(page.locator(".event-lottery-stage-winner-name")).toHaveText("舞台測試");
   await expect(scene).toHaveCount(0);
-  await expect(art).toBeVisible();
+  await expect(art).toHaveCount(0);
+  await expect(eventTitle).toHaveCSS('opacity', '0');
+  const caption = page.locator('.cinema-caption h2');
+  await expect(caption).toBeVisible();
+  await expect(caption).toHaveText('旅行禮券');
   expect(await winners()).toEqual(locked);
 });
