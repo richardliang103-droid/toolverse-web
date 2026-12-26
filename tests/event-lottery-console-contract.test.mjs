@@ -181,7 +181,11 @@ test("shared HelpTooltip component, styles, and representative control bindings 
   // 共用說明元件具備 hover / focus / click-touch / Escape / 視窗邊界定位與可及性語意
   assert.match(helpSource, /export function HelpTooltip\(/);
   assert.match(helpSource, /lifecycleKey\?:\s*string \| number \| boolean;/);
-  assert.match(helpSource, /<HelpTooltipTrigger[\s\S]*?key=\{/);
+  assert.match(helpSource, /<HelpTooltipTrigger[\s\S]*?lifecycleKey=\{lifecycleKey\}/);
+  assert.match(helpSource, /prevLifecycleKey !== lifecycleKey/);
+  assert.match(helpSource, /setHovered\(false\)/);
+  assert.match(helpSource, /setFocused\(false\)/);
+  assert.match(helpSource, /setPinned\(false\)/);
   assert.match(helpSource, /onMouseEnter=/);
   assert.match(helpSource, /onMouseLeave=/);
   assert.match(helpSource, /onFocus=/);
@@ -244,7 +248,7 @@ test("shared HelpTooltip component, styles, and representative control bindings 
   assert.doesNotMatch(prizesSource, /<label\b[^>]*>(?:(?!<\/label>)[\s\S])*?<HelpTooltip/);
 
   // 舞台 HelpTooltip 綁定全螢幕與展示階段生命週期鍵，且保留全螢幕按鈕原本行為
-  assert.match(stageSource, /const helpLifecycleKey = `\$\{isFullscreen \? "fs" : "win"\}:\$\{display\.phase\}:\$\{previewRolling \? "rolling" : "still"\}:\$\{display\.phase === "drawing" \|\| display\.phase === "revealed" \? display\.pendingReveal\.drawId : activePrize\?\.id \?\? "none"\}`;/);
+  assert.match(stageSource, /const helpLifecycleKey = `\$\{isFullscreen \? "fs" : "win"\}:\$\{display\.phase\}:\$\{presentationStillRolling \? "rolling" : "still"\}:\$\{display\.phase === "drawing" \|\| display\.phase === "revealed" \? display\.pendingReveal\.drawId : activePrize\?\.id \?\? "none"\}`;/);
   assert.match(stageSource, /<HelpTooltip[\s\S]*?dark[\s\S]*?lifecycleKey=\{helpLifecycleKey\}[\s\S]*?全螢幕/);
   assert.match(stageSource, /aria-label=\{isFullscreen \? "離開全螢幕" : "全螢幕顯示"\}/);
   assert.match(stageSource, /void toggleFullscreen\(\);/);

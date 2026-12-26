@@ -572,7 +572,7 @@ export function EventLotteryStage() {
   const quantity = cinema === "ready" ? stageDrawCount : winnerLayoutCount;
   const status = holding ? "等待揭曉" : cinema === "drawing" ? "抽獎中" : sequentialStillRolling
     ? `已公布 ${visibleCount} / ${winnerLayoutCount} 名` : display.phase === "preview" ? "得獎紀錄" : "恭喜得獎";
-  const helpLifecycleKey = `${isFullscreen ? "fs" : "win"}:${display.phase}:${previewRolling ? "rolling" : "still"}:${display.phase === "drawing" || display.phase === "revealed" ? display.pendingReveal.drawId : activePrize?.id ?? "none"}`;
+  const helpLifecycleKey = `${isFullscreen ? "fs" : "win"}:${display.phase}:${presentationStillRolling ? "rolling" : "still"}:${display.phase === "drawing" || display.phase === "revealed" ? display.pendingReveal.drawId : activePrize?.id ?? "none"}`;
   return (
     <div
       data-cinema={cinema}

@@ -25,13 +25,32 @@ type HelpTooltipTriggerProps = {
   text: string;
   label: string;
   dark: boolean;
+  lifecycleKey?: string | number | boolean;
 };
 
-function HelpTooltipTrigger({ text, label, dark }: HelpTooltipTriggerProps) {
+type ActiveTooltipController = {
+  id: string;
+  close: () => void;
+};
+
+let activeTooltip: ActiveTooltipController | null = null;
+
+function HelpTooltipTrigger({ text, label, dark, lifecycleKey }: HelpTooltipTriggerProps) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [pos, setPos] = useState<BubblePosition | null>(null);
+  const [prevLifecycleKey, setPrevLifecycleKey] = useState(lifecycleKey);
+
+  // Reset open/position state during render without remounting the button so a
+  // stationary pointer over the trigger does not fire a synthetic mouseenter.
+  if (prevLifecycleKey !== lifecycleKey) {
+    setPrevLifecycleKey(lifecycleKey);
+    if (hovered) setHovered(false);
+    if (focused) setFocused(false);
+    if (pinned) setPinned(false);
+    if (pos !== null) setPos(null);
+  }
 
   const tooltipId = useId();
   const wrapRef = useRef<HTMLSpanElement>(null);
@@ -41,11 +60,35 @@ function HelpTooltipTrigger({ text, label, dark }: HelpTooltipTriggerProps) {
   const isOpen = hovered || focused || pinned;
 
   const closeAll = useCallback(() => {
+    if (activeTooltip?.id === tooltipId) {
+      activeTooltip = null;
+    }
     setPinned(false);
     setHovered(false);
     setFocused(false);
     setPos(null);
-  }, []);
+  }, [tooltipId]);
+
+  const claimActive = useCallback(() => {
+    if (activeTooltip && activeTooltip.id !== tooltipId) {
+      activeTooltip.close();
+    }
+    activeTooltip = { id: tooltipId, close: closeAll };
+  }, [tooltipId, closeAll]);
+
+  useEffect(() => {
+    if (!isOpen && activeTooltip?.id === tooltipId) {
+      activeTooltip = null;
+    }
+  }, [isOpen, tooltipId]);
+
+  useEffect(() => {
+    return () => {
+      if (activeTooltip?.id === tooltipId) {
+        activeTooltip = null;
+      }
+    };
+  }, [tooltipId]);
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -97,6 +140,8 @@ function HelpTooltipTrigger({ text, label, dark }: HelpTooltipTriggerProps) {
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
         closeAll();
       }
     }
@@ -106,12 +151,12 @@ function HelpTooltipTrigger({ text, label, dark }: HelpTooltipTriggerProps) {
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("resize", handleViewportChange);
     window.addEventListener("scroll", handleViewportChange, true);
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("resize", handleViewportChange);
       window.removeEventListener("scroll", handleViewportChange, true);
     };
@@ -126,12 +171,18 @@ function HelpTooltipTrigger({ text, label, dark }: HelpTooltipTriggerProps) {
         aria-label={label}
         aria-expanded={isOpen}
         aria-describedby={isOpen ? tooltipId : undefined}
-        onMouseEnter={() => setHovered(true)}
+        onMouseEnter={() => {
+          claimActive();
+          setHovered(true);
+        }}
         onMouseLeave={() => {
           setHovered(false);
           if (!focused && !pinned) setPos(null);
         }}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          claimActive();
+          setFocused(true);
+        }}
         onBlur={() => {
           setFocused(false);
           if (!hovered && !pinned) setPos(null);
@@ -141,6 +192,7 @@ function HelpTooltipTrigger({ text, label, dark }: HelpTooltipTriggerProps) {
           if (pinned) {
             closeAll();
           } else {
+            claimActive();
             setPinned(true);
           }
         }}
@@ -167,10 +219,10 @@ function HelpTooltipTrigger({ text, label, dark }: HelpTooltipTriggerProps) {
 export function HelpTooltip({ text, label = "操作說明", dark = false, lifecycleKey, children }: HelpTooltipProps) {
   const trigger = (
     <HelpTooltipTrigger
-      key={lifecycleKey === undefined ? undefined : String(lifecycleKey)}
       text={text}
       label={label}
       dark={dark}
+      lifecycleKey={lifecycleKey}
     />
   );
 

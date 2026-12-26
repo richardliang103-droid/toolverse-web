@@ -459,13 +459,13 @@
 .event-lottery-help-group {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   max-width: 100%;
 }
 .event-lottery-help-label-row {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
 }
 .event-lottery-help-anchor {
   position: relative;
@@ -474,6 +474,7 @@
   flex-shrink: 0;
 }
 .event-lottery-help-trigger {
+  position: relative;
   width: 20px;
   height: 20px;
   padding: 0;
@@ -490,6 +491,12 @@
   line-height: 1;
   cursor: pointer;
   transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.event-lottery-help-trigger::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 999px;
 }
 .event-lottery-help-trigger:hover,
 .event-lottery-help-trigger:focus-visible,

@@ -208,3 +208,182 @@ test("cinema: full frame, large artwork, compact label and same winner", async (
   await expect(caption).toHaveText('旅行禮券');
   expect(await winners()).toEqual(locked);
 });
+
+test("help tooltip: mutual exclusion (click+hover, Space+Tab) and Escape close", async ({ page }) => {
+  await page.goto("/tools/event-lottery");
+  await page.locator(".event-lottery-admin-header").waitFor();
+
+  const triggers = page.locator(".event-lottery-help-trigger");
+  const tooltipA = triggers.nth(0);
+  const tooltipB = triggers.nth(1);
+  const bubbles = page.getByRole("tooltip");
+
+  // A pinned by click, then hover B -> A closes, only B is open
+  await tooltipA.click();
+  await expect(tooltipA).toHaveAttribute("aria-expanded", "true");
+  await expect(bubbles).toHaveCount(1);
+  await tooltipB.hover();
+  await expect(tooltipA).toHaveAttribute("aria-expanded", "false");
+  await expect(tooltipB).toHaveAttribute("aria-expanded", "true");
+  await expect(bubbles).toHaveCount(1);
+
+  // Escape closes active tooltip
+  await page.keyboard.press("Escape");
+  await expect(tooltipB).toHaveAttribute("aria-expanded", "false");
+  await expect(bubbles).toHaveCount(0);
+
+  // Remove unrelated focusable elements from Tab order so a single Tab moves directly from A to B
+  await page.evaluate(() => {
+    const focusable = document.querySelectorAll<HTMLElement>(
+      'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    for (const el of focusable) {
+      if (!el.classList.contains("event-lottery-help-trigger")) {
+        el.tabIndex = -1;
+      }
+    }
+  });
+
+  // A pinned by Space, then focus B via Tab -> A closes, only B is open
+  await tooltipA.focus();
+  await page.keyboard.press("Space");
+  await expect(tooltipA).toHaveAttribute("aria-expanded", "true");
+  await expect(bubbles).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(tooltipB).toBeFocused();
+  await expect(tooltipA).toHaveAttribute("aria-expanded", "false");
+  await expect(tooltipB).toHaveAttribute("aria-expanded", "true");
+  await expect(bubbles).toHaveCount(1);
+
+  await page.keyboard.press("Escape");
+  await expect(tooltipB).toHaveAttribute("aria-expanded", "false");
+  await expect(bubbles).toHaveCount(0);
+});
+
+test("help tooltip: touch toggle open/close and opening stage help cannot draw", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true });
+  const page = await context.newPage();
+  const state = createEmptyEventState();
+  state.soundEnabled = false;
+  state.participants = [createParticipant({ name: "觸控測試員", rosterId: state.rosters[0].id })];
+  const prize = createPrize({ name: "觸控獎", totalCount: 1, order: 0 });
+  state.prizes = [prize];
+
+  await page.goto("/tools/event-lottery");
+  await page.locator(".event-lottery-admin-header").waitFor();
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value),
+    [EVENT_LOTTERY_STORAGE_KEY, JSON.stringify(prepareStagePrize(state, prize.id))]);
+  await page.goto("/tools/event-lottery/stage");
+
+  const helpTrigger = page.getByRole("button", { name: "說明：舞台操作與全螢幕" });
+  const bubbles = page.getByRole("tooltip");
+  const go = page.locator(".event-lottery-stage-advance-button");
+  const winnersCount = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).winners.length, EVENT_LOTTERY_STORAGE_KEY);
+
+  await expect(go).toContainText("開始抽獎");
+  await helpTrigger.tap();
+  await expect(helpTrigger).toHaveAttribute("aria-expanded", "true");
+  await expect(bubbles).toHaveCount(1);
+  expect(await winnersCount()).toBe(0);
+  await expect(go).toContainText("開始抽獎");
+
+  // Second tap closes the tooltip and still never draws
+  await helpTrigger.tap();
+  await expect(helpTrigger).toHaveAttribute("aria-expanded", "false");
+  await expect(bubbles).toHaveCount(0);
+  expect(await winnersCount()).toBe(0);
+
+  await context.close();
+});
+
+for (const revealMode of ["sequential", "batch"] as const) {
+  test(`help tooltip: auto-closes on completion of ${revealMode} reveal`, async ({ page }) => {
+    const state = createEmptyEventState();
+    state.soundEnabled = false;
+    state.animationDurationMs = 2400;
+    state.participants = Array.from({ length: 4 }, (_, i) =>
+      createParticipant({ name: `自動關閉 ${i}`, rosterId: state.rosters[0].id }));
+    const prize = createPrize({
+      name: `模式-${revealMode}`,
+      totalCount: 3,
+      order: 0,
+      presentation: { stageTheme: "F", playMode: "semi", revealMode, batchSize: 2 },
+    });
+    state.prizes = [prize];
+
+    await page.goto("/tools/event-lottery");
+    await page.locator(".event-lottery-admin-header").waitFor();
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value),
+      [EVENT_LOTTERY_STORAGE_KEY, JSON.stringify(prepareStagePrize(state, prize.id))]);
+    await page.goto("/tools/event-lottery/stage");
+
+    const helpTrigger = page.getByRole("button", { name: "說明：舞台操作與全螢幕" });
+    const bubbles = page.getByRole("tooltip");
+    const go = page.locator(".event-lottery-stage-advance-button");
+    const names = page.locator(".event-lottery-stage-winner-name");
+    const snapshot = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!), EVENT_LOTTERY_STORAGE_KEY);
+
+    await go.click();
+    await expect(go).toHaveText("揭曉本輪");
+    const locked = await snapshot();
+    expect(locked.winners).toHaveLength(3);
+
+    await go.click();
+    // Wait for deterministic intermediate partial reveal (2 of 3 for batch, 1 of 3 for sequential)
+    const intermediateCount = revealMode === "batch" ? 2 : 1;
+    await expect(names).toHaveCount(intermediateCount);
+    await helpTrigger.click();
+    await expect(helpTrigger).toHaveAttribute("aria-expanded", "true");
+    await expect(bubbles).toHaveCount(1);
+    expect(await names.count()).toBeLessThan(3);
+
+    // Once final reveal completes, presentationStillRolling flips false and closes the tooltip
+    await expect(names).toHaveCount(3);
+    await expect(helpTrigger).toHaveAttribute("aria-expanded", "false");
+    await expect(bubbles).toHaveCount(0);
+    expect((await snapshot()).winners).toEqual(locked.winners);
+
+    // Usable again after pointer leaves and re-enters
+    await page.mouse.move(0, 0);
+    await helpTrigger.hover();
+    await expect(helpTrigger).toHaveAttribute("aria-expanded", "true");
+    await expect(bubbles).toHaveCount(1);
+  });
+}
+
+for (const [label, totalCount, expectedClass] of [
+  ["one", 1, "count-1"],
+  ["few", 3, "count-few"],
+  ["many", 12, "count-many"],
+] as const) {
+  test(`cinema: preserves ${label} winner layout and stationary prize image`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const state = createEmptyEventState();
+    state.soundEnabled = false;
+    state.animationDurationMs = 600;
+    state.participants = Array.from({ length: totalCount + 2 }, (_, i) =>
+      createParticipant({ name: `得獎者-${i}`, rosterId: state.rosters[0].id }));
+    const prize = createPrize({
+      name: `版型-${label}`,
+      totalCount,
+      order: 0,
+      presentation: { stageTheme: "F", playMode: "auto", revealMode: "simultaneous" },
+    });
+    state.prizes = [prize];
+
+    await page.goto("/tools/event-lottery");
+    await page.locator(".event-lottery-admin-header").waitFor();
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value),
+      [EVENT_LOTTERY_STORAGE_KEY, JSON.stringify(prepareStagePrize(state, prize.id))]);
+    await page.goto("/tools/event-lottery/stage");
+
+    await page.locator(".event-lottery-stage-advance-button").click();
+    const list = page.locator(".event-lottery-stage-winner-list");
+    await expect(list).toHaveClass(new RegExp(`\\b${expectedClass}\\b`));
+    await expect(page.locator(".event-lottery-stage-winner-name")).toHaveCount(totalCount);
+    await expect(page.locator(".cinema-art .cinema-still img")).toBeVisible();
+    const winners = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).winners, EVENT_LOTTERY_STORAGE_KEY);
+    expect(winners).toHaveLength(totalCount);
+  });
+}
