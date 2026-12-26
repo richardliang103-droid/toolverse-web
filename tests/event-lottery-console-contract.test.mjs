@@ -127,7 +127,7 @@ test("stage and standalone studio ship the same sound engine for every theme", a
   assert.match(studio, /id: "H", num: 9,[\s\S]*?dur: 4400/);
 });
 
-test("stage sound UI removed, presentation shortcuts 1-12, and no prize replay during/after effects", async () => {
+test("stage sound UI removed, presentation shortcuts 1-12, and stationary prize photo after effects", async () => {
   const [stageSource, cinemaCss, useSoundSource, settingsSource, controlsSource, rendererSource, festivalSource] = await Promise.all([
     source("app/tools/event-lottery/stage/event-lottery-stage.tsx"),
     source("app/tools/event-lottery/stage/cinema.css"),
@@ -150,6 +150,7 @@ test("stage sound UI removed, presentation shortcuts 1-12, and no prize replay d
   assert.doesNotMatch(rendererSource, /prizeTexture|emerge\(/);
   assert.doesNotMatch(festivalSource, /\bpaint\(/);
   assert.doesNotMatch(festivalSource, /\bA\(null\)/);
-  assert.match(stageSource, /cinema !== "results"/);
+  assert.match(stageSource, /cinema === "results" \? "cinema-still" : "cinema-float"/);
+  assert.equal(stageSource.match(/className="cinema-art"/g)?.length, 1);
   assert.match(cinemaCss, /--stage-bars/);
 });
