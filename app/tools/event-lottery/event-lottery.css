@@ -459,19 +459,21 @@
 .event-lottery-help-group {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 2px;
   max-width: 100%;
 }
 .event-lottery-help-label-row {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 2px;
 }
 .event-lottery-help-anchor {
   position: relative;
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+  /* Reserve space around the 20x20 trigger so its ::after touch target stays inside the anchor box. */
+  padding: 5px;
 }
 .event-lottery-help-trigger {
   position: relative;

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   createEmptyEventState, createParticipant, createPrize, EVENT_LOTTERY_STORAGE_KEY, prepareStagePrize,
 } from "../lib/event-lottery";
@@ -295,6 +295,130 @@ test("help tooltip: touch toggle open/close and opening stage help cannot draw",
 
   await context.close();
 });
+
+async function assertHelpHitRegionsIsolated(page: Page, label: string, expectedIconSize?: number) {
+  const result = await page.evaluate((iconSize) => {
+    const isVisible = (el: Element) => {
+      const style = getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") {
+        return false;
+      }
+      const rect = el.getBoundingClientRect();
+      return el.getClientRects().length > 0 && rect.width > 0 && rect.height > 0;
+    };
+
+    const triggers = Array.from(document.querySelectorAll<HTMLElement>(".event-lottery-help-trigger"))
+      .filter(isVisible);
+
+    const controls = Array.from(document.querySelectorAll<HTMLElement>(
+      'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"]',
+    )).filter(isVisible);
+
+    const sizeMismatches: string[] = [];
+    const hitExpansionMismatches: string[] = [];
+    const overlaps: string[] = [];
+
+    for (const trigger of triggers) {
+      const rect = trigger.getBoundingClientRect();
+      const cs = getComputedStyle(trigger);
+      const after = getComputedStyle(trigger, "::after");
+      const hasAfter = after.content !== "none" && after.content !== "";
+
+      if (iconSize !== undefined && (Math.round(rect.width) !== iconSize || Math.round(rect.height) !== iconSize)) {
+        sizeMismatches.push(`${trigger.getAttribute("aria-label") || "help"}: ${rect.width}x${rect.height}`);
+      }
+
+      const padLeft = rect.left + (parseFloat(cs.borderLeftWidth) || 0);
+      const padTop = rect.top + (parseFloat(cs.borderTopWidth) || 0);
+      const padRight = rect.right - (parseFloat(cs.borderRightWidth) || 0);
+      const padBottom = rect.bottom - (parseFloat(cs.borderBottomWidth) || 0);
+
+      const hitBox = hasAfter && after.position === "absolute"
+        ? {
+            left: Math.min(rect.left, padLeft + (parseFloat(after.left) || 0)),
+            top: Math.min(rect.top, padTop + (parseFloat(after.top) || 0)),
+            right: Math.max(rect.right, padRight - (parseFloat(after.right) || 0)),
+            bottom: Math.max(rect.bottom, padBottom - (parseFloat(after.bottom) || 0)),
+          }
+        : { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+
+      if ((hitBox.right - hitBox.left) <= rect.width || (hitBox.bottom - hitBox.top) <= rect.height) {
+        hitExpansionMismatches.push(
+          `${trigger.getAttribute("aria-label") || "help"}: hit ${(hitBox.right - hitBox.left).toFixed(1)}x${(hitBox.bottom - hitBox.top).toFixed(1)} <= visible ${rect.width}x${rect.height}`,
+        );
+      }
+
+      for (const control of controls) {
+        if (control === trigger) continue;
+        const cRect = control.getBoundingClientRect();
+        const intersects =
+          hitBox.left < cRect.right &&
+          hitBox.right > cRect.left &&
+          hitBox.top < cRect.bottom &&
+          hitBox.bottom > cRect.top;
+        if (intersects) {
+          const triggerLabel = trigger.getAttribute("aria-label") || trigger.className;
+          const controlLabel = control.getAttribute("aria-label") || control.id || control.className || control.tagName;
+          overlaps.push(`${triggerLabel} overlaps ${controlLabel}`);
+        }
+      }
+    }
+
+    return {
+      triggerCount: triggers.length,
+      sizeMismatches,
+      hitExpansionMismatches,
+      overlaps,
+    };
+  }, expectedIconSize);
+
+  expect(result.triggerCount, `${label}: expected visible help triggers`).toBeGreaterThan(0);
+  expect(result.sizeMismatches, `${label}: visible help icon size`).toEqual([]);
+  expect(result.hitExpansionMismatches, `${label}: enlarged touch target`).toEqual([]);
+  expect(result.overlaps, `${label}: help hit region overlap`).toEqual([]);
+}
+
+for (const viewport of [
+  { name: "mobile-390x844", width: 390, height: 844 },
+  { name: "desktop-1280x800", width: 1280, height: 800 },
+] as const) {
+  test(`help tooltip: enlarged hit regions never overlap adjacent controls (${viewport.name})`, async ({ browser }) => {
+    const context = await browser.newContext({
+      hasTouch: true,
+      viewport: { width: viewport.width, height: viewport.height },
+    });
+    const page = await context.newPage();
+    const state = createEmptyEventState();
+    state.soundEnabled = false;
+    state.participants = [createParticipant({ name: "隔離測試員", rosterId: state.rosters[0].id })];
+    const prize = createPrize({ name: "隔離測試獎", totalCount: 1, order: 0 });
+    state.prizes = [prize];
+
+    await page.goto("/tools/event-lottery");
+    await page.locator(".event-lottery-admin-header").waitFor();
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value),
+      [EVENT_LOTTERY_STORAGE_KEY, JSON.stringify(prepareStagePrize(state, prize.id))]);
+    await page.reload();
+    await page.locator(".event-lottery-admin-header").waitFor();
+
+    const tabs = page.getByRole("tab");
+    const tabCount = await tabs.count();
+    expect(tabCount).toBeGreaterThan(0);
+    for (let i = 0; i < tabCount; i++) {
+      const tab = tabs.nth(i);
+      if (await tab.isVisible()) {
+        await tab.click();
+        await assertHelpHitRegionsIsolated(page, `${viewport.name} console tab #${i}`, 20);
+      }
+    }
+
+    await page.goto("/tools/event-lottery/stage");
+    await page.locator(".event-lottery-stage-advance-button").waitFor();
+    await assertHelpHitRegionsIsolated(page, `${viewport.name} stage`);
+
+    await context.close();
+  });
+}
 
 for (const revealMode of ["sequential", "batch"] as const) {
   test(`help tooltip: auto-closes on completion of ${revealMode} reveal`, async ({ page }) => {
