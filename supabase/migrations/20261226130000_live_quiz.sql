@@ -13,6 +13,7 @@ create table live_quiz.rooms (
   phase text not null default 'lobby',
   starts_at timestamptz,
   ends_at timestamptz,
+  snapshot jsonb, -- current sealed question only, cleared on next
   expires timestamptz not null default now()+interval '6 hours'
 );
 create index on live_quiz.rooms(expires);
@@ -57,9 +58,21 @@ declare
   myrank int;
   myscore int;
   details jsonb;
+  requested_idx int;
+  personal jsonb;
 begin
   if who is null then raise exception '請重新登入'; end if;
+  if action in ('next','close','finish','export','answer') then
+    -- Bound the input before casting, including oversized integers.
+    if coalesce(payload->>'idx','') !~ '^-?[0-9]+$' or length(payload->>'idx') > 3 then
+      raise exception '題號格式錯誤，請重新整理後再試';
+    end if;
+    requested_idx := (payload->>'idx')::int;
+  end if;
   if action = 'create' then
+    if jsonb_typeof(payload->'speed') not in ('boolean','null') then
+      raise exception '競速設定須為布林值';
+    end if;
     if coalesce(jsonb_typeof(payload->'deck'),'') <> 'array'
        or jsonb_array_length(payload->'deck') not between 1 and 100
        or length(payload::text) > 160000
@@ -97,16 +110,24 @@ begin
   else raise exception '未知操作'; end if;
   t := clock_timestamp();
   if r.code is null or r.expires <= t then raise exception '房間不存在或已到期'; end if;
+  -- Wait for in-flight answers (FOR SHARE) only on a cache miss. Re-read
+  -- under lock in case another reader filled the cache or the host advanced.
+  if action in ('read','export') and r.snapshot is null and
+      (r.phase='done' or (r.phase='open' and t>=r.ends_at)) then
+    select * into r from live_quiz.rooms where code=pin for update;
+    t := clock_timestamp();
+    if r.code is null or r.expires <= t then raise exception '房間不存在或已到期'; end if;
+  end if;
   host := r.owner_id=who;
   if action in ('next','close','finish','export') then
     if not host then raise exception '限主持人操作'; end if;
-    if (payload->>'idx')::int is distinct from r.idx then raise exception '題目已更新'; end if;
+    if requested_idx is distinct from r.idx then raise exception '題目已更新'; end if;
     if action='close' and r.phase='open' and t>=r.starts_at then
       update live_quiz.rooms set ends_at=least(ends_at,t) where code=pin returning * into r;
     elsif action='next' and (r.phase='lobby' or (r.phase='open' and t>=r.ends_at))
       and r.idx+1 < jsonb_array_length(r.deck) then
       if not exists(select from live_quiz.players where room=pin) then raise exception '請先等玩家加入'; end if;
-      update live_quiz.rooms set idx=idx+1,phase='open',starts_at=t+interval '4 seconds',
+      update live_quiz.rooms set idx=idx+1,snapshot=null,phase='open',starts_at=t+interval '4 seconds',
         ends_at=t+make_interval(secs=>4+(r.deck->(r.idx+1)->>'seconds')::int)
         where code=pin returning * into r;
     elsif action='finish' and r.phase='open' and t>=r.ends_at then
@@ -127,7 +148,7 @@ begin
   if r.idx>=0 then q:=r.deck->r.idx; else q:=null; end if;
   shown := r.phase='done' or (r.phase='open' and t>=r.ends_at);
   if action='answer' then
-    if host or r.phase<>'open' or (payload->>'idx')::int is distinct from r.idx
+    if host or r.phase<>'open' or requested_idx is distinct from r.idx
        or coalesce(payload->>'choice','') !~ '^[0-3]$'
        or (payload->>'choice')::int >= jsonb_array_length(q->'options')
     then raise exception '無效的作答'; end if;
@@ -141,26 +162,42 @@ begin
   if not host then
     select choice into pick from live_quiz.answers where room=pin and uid=who and idx=r.idx;
   end if;
-  if host or shown then
+  if shown then
+    if r.snapshot is null then
+      select jsonb_agg(n order by i),sum(n) into counts,received from (
+        select i,count(a.choice) n from generate_series(0,jsonb_array_length(q->'options')-1) i
+        left join live_quiz.answers a on a.room=pin and a.idx=r.idx and a.choice=i group by i
+      ) tally;
+      with scores as (
+        select p.uid,p.nickname,coalesce(sum(a.points),0) score,count(a.points) filter(where a.points>0) hits
+        from live_quiz.players p left join live_quiz.answers a on p.room=a.room and p.uid=a.uid and a.idx<=r.idx
+        where p.room=pin group by p.uid,p.nickname
+      ), ranked as (select *,rank() over(order by score desc) pos from scores)
+      select jsonb_agg(jsonb_build_object('name',nickname,'score',score,'rank',pos,'hits',hits) order by pos,nickname),
+             jsonb_object_agg(uid::text,jsonb_build_object('rank',pos,'score',score))
+        into board,personal from ranked;
+      r.snapshot := jsonb_build_object('counts',counts,'received',received,'board',board,'personal',personal,
+        'top5',jsonb_path_query_array(board,'$[0 to 4]'));
+      update live_quiz.rooms set snapshot=r.snapshot where code=pin;
+    end if;
+    counts:=r.snapshot->'counts';
+    received:=(r.snapshot->>'received')::int;
+    total:=jsonb_array_length(r.snapshot->'board');
+    if host then
+      board:=r.snapshot->'board';
+    else
+      board:=r.snapshot->'top5';
+      personal:=r.snapshot->'personal'->(who::text);
+      myrank:=(personal->>'rank')::int;
+      myscore:=(personal->>'score')::int;
+    end if;
+  elsif host then
     select count(*) into total from live_quiz.players where room=pin;
     select count(*) into received from live_quiz.answers where room=pin and idx=r.idx;
-  end if;
-  if shown then
-    select jsonb_agg(n order by i) into counts from (
-      select i,count(a.choice) n from generate_series(0,jsonb_array_length(q->'options')-1) i
-      left join live_quiz.answers a on a.room=pin and a.idx=r.idx and a.choice=i group by i
-    ) tally;
-  end if;
-  if shown or (host and r.phase='lobby') then
-    with scores as (
-      select p.uid,p.nickname,coalesce(sum(a.points),0) score,count(a.points) filter(where a.points>0) hits
-      from live_quiz.players p left join live_quiz.answers a on p.room=a.room and p.uid=a.uid and a.idx<=r.idx
-      where p.room=pin group by p.uid,p.nickname
-    ), ranked as (select *,rank() over(order by score desc) pos from scores)
-    select jsonb_agg(jsonb_build_object('name',nickname,'score',score,'rank',pos,'hits',hits) order by pos,nickname),
-      max(pos) filter(where uid=who),max(score) filter(where uid=who)
-    into board,myrank,myscore from ranked;
-    if not host then select jsonb_agg(value) into board from jsonb_array_elements(board) with ordinality x(value,i) where i<=5; end if;
+    if r.phase='lobby' then
+      select jsonb_agg(jsonb_build_object('name',nickname,'score',0,'rank',1,'hits',0) order by nickname)
+        into board from live_quiz.players where room=pin;
+    end if;
   end if;
   if action='export' then
     select jsonb_agg(jsonb_build_array(p.nickname,a.idx+1,a.choice,a.points) order by p.nickname,a.idx)
