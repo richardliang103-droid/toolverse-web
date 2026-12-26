@@ -68,6 +68,39 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "history", label: "得獎紀錄" },
 ];
 
+function ConsoleFocus({ dialogOpen }: { dialogOpen: boolean }) {
+  const [focus, setFocus] = useState<"away" | "paused" | "button" | "active">("away");
+  useEffect(() => {
+    function update() {
+      const el = document.activeElement;
+      if (document.hidden || !document.hasFocus()) setFocus("away");
+      else if (el?.closest("input, textarea, select, [contenteditable]")) setFocus("paused");
+      else if (el?.closest('button, a, [role="button"]')) setFocus("button");
+      else setFocus("active");
+    }
+    update();
+    window.addEventListener("focus", update);
+    window.addEventListener("blur", update);
+    document.addEventListener("visibilitychange", update);
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", update);
+    return () => {
+      window.removeEventListener("focus", update);
+      window.removeEventListener("blur", update);
+      document.removeEventListener("visibilitychange", update);
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", update);
+    };
+  }, []);
+  const status = focus === "away" ? "away" : dialogOpen ? "paused" : focus;
+  return (
+    <span role="status" className="event-lottery-focus" data-state={status === "button" ? "active" : status}>
+      {status === "away" ? "後台未取得焦點" : status === "paused" ? "目前在後台 · 快捷鍵暫停"
+        : status === "button" ? "目前在後台 · 按 → 轉送下一步" : "目前在後台 · 快捷鍵轉送舞台"}
+    </span>
+  );
+}
+
 export function EventLotteryConsole() {
   const [state, setState] = useState<LotteryEventState>(() => createEmptyEventState());
   const [hydrated, setHydrated] = useState(false);
@@ -643,6 +676,7 @@ export function EventLotteryConsole() {
           : "等待手機配對";
     return (
       <div className="event-lottery-status-bar">
+        <ConsoleFocus dialogOpen={showHelp || showRemainingRoster || Boolean(editingPrize && editingPrizeDraft)} />
         <span className="event-lottery-status-item">
           🎁 {remainingPrizes.length > 0 ? <>剩餘 <strong>{remainingPrizes.length}</strong> 項獎項／<strong>{remainingPrizeSlots}</strong> 個名額</> : "所有獎項已抽完"}
         </span>
@@ -653,7 +687,7 @@ export function EventLotteryConsole() {
           {revealReady ? "等待揭曉本輪" : drawLocked ? "🔒 前台播放中，請稍候" : "🔓 可以抽獎"}
         </span>
         <span className="event-lottery-status-item">📱 {remoteStatusLabel}</span>
-        <HelpTooltip text="將舞台視窗移到投影螢幕，讓控制台保持可見。" label="說明：開啟舞台展示">
+        <HelpTooltip text="把舞台移到投影螢幕，點右上角進入全螢幕。舞台按 F 可切換全螢幕，Esc 可退出。" label="說明：開啟舞台展示">
           <a className="button button-small button-blue" href="/tools/event-lottery/stage" target="_blank" rel="noopener"
             onClick={openProjection}>開啟舞台展示（獨立視窗）↗</a>
         </HelpTooltip>
@@ -962,16 +996,18 @@ export function EventLotteryConsole() {
             <p>3. <strong>獎項排序</strong>：在獎項清單中，按住獎項左側的「☰」符號上下拖曳，即可調整抽獎順序；系統會自動存檔，也可以在新增時指定接在第幾項後。</p>
             <h3>二、抽獎設定與同步</h3>
             <p>1. <strong>設定前台演出</strong>：在「活動設定」選預設主題；「獎項管理」新增或編輯時可指定各獎項的演出，也可以在「抽獎控制」選好獎項後調整。未指定的欄位會沿用活動設定。全自動按一次開始，半自動在顯示「等待揭曉」後再按一次。主題選單取得焦點時可按 1–9 或快速輸入 10–12 選擇對應主題；焦點在按鈕上時，Enter／空白鍵操作該按鈕。得獎名單只抽一次；逐一是每次公布一人，分批則依每批人數公布，例如抽 3 人、每批 2 人就是 2 人 → 1 人。要分輪抽選請調整「本輪抽出人數」。</p>
-            <p>2. <strong>準備畫面</strong>：確認控制視窗有選到前台的視窗，會看到最上方前台大標題在閃爍，代表已可進行抽獎，系統即會按照匯入獎項名單順序抽出。若有要臨時改抽後續某個獎項，可在「抽獎控制」選擇獎項並點擊<strong>同步顯示於前台</strong>；若前台螢幕有開啟，此時會切換至該獎項的「即將抽出」預備畫面，上方的黃底提示也會即時更新目前的預定進度。</p>
-            <p>3. <strong>前台快捷操控</strong>：可以直接在擁有前台大螢幕的電腦上按下<strong>空白鍵 / PageDown / 鍵盤方向鍵右鍵</strong>來觸發開獎（也支援 Enter、畫面下方的<strong>開始抽獎按鈕</strong>、投影筆與手機遙控）。前台畫面不會因為點擊背景其他地方而誤觸，只有按鈕、鍵盤、投影筆與手機遙控才會觸發下一步。前台支援<strong>智慧順序記憶</strong>，即使中途從後台跳著開獎，也會自動找到下一個尚未開出的獎項。若在後台操作完（例如剛按完取消重抽）忘了點回舞台分頁，簡報筆按鍵送到控制台分頁時會<strong>自動轉送給舞台執行</strong>；但游標停在輸入框或開著編輯視窗時不轉送，請先點一下頁面空白處或回到舞台。</p>
+            <p>2. <strong>開啟舞台</strong>：點「開啟舞台展示」，將獨立視窗移到投影幕。點舞台右上角或在舞台按 F 進入全螢幕，右上角按鈕會隱藏。回到舞台按 F 或 Esc 退出。音效在「活動設定」開關，遙控前請先點舞台背景或進入全螢幕，讓瀏覽器允許播放聲音。</p>
+            <p>3. <strong>準備與揭曉</strong>：在「抽獎控制」選獎項及本輪人數，點「同步顯示於前台」只會展示獎品。確認後再開始。主題特效期間收起獎品，揭曉時獎品會輕擺後定格，方便合照。開啟系統「減少動態」時省略擺動。</p>
+            <p>4. <strong>鍵盤與簡報筆</strong>：空白鍵、Enter、→ 或 PageDown 執行下一步。待機時先準備獎項，再按一次開始。←、PageUp 或 Backspace 清除舞台顯示，不會刪除紀錄。舞台未全螢幕時 Esc 也能清除。點背景不會抽獎。舞台下方的操作按鈕可在「活動設定」隱藏。</p>
+            <p>5. <strong>目前在後台</strong>：看狀態列確認鍵盤焦點。後台會把抽獎快捷鍵轉送給已開啟的舞台，輸入、選單或對話框中暫停轉送。點後台空白處即可恢復。按鈕取得焦點時，空白鍵和 Enter 操作該按鈕。後台的「？」可點開說明，按 Esc 關閉提示；若沒有提示或對話框，後台的 Esc 會送出清除指令。</p>
             <h3>三、突發狀況與歷史紀錄</h3>
-            <p>1. <strong>取消重抽</strong>：若有人不在現場或要捐出來重抽，請在「歷史中獎紀錄」點選<strong>顯示/關閉 取消重抽按鈕</strong>後，點擊該名旁邊的<strong>取消重抽</strong>。前台會顯示「感謝無私奉獻」3 秒，保留取消重抽的歷史紀錄並歸還一個獎項名額，隨後自動切換至重抽 1 人的畫面！</p>
-            <p>2. <strong>重新顯示名單</strong>：若不小心切到了其他畫面，可隨時在「獎項管理」分頁的獎項表格點擊<strong>👁️</strong>（顯示名單）按鈕，前台將立即調閱並切回該獎項的歷史中獎名單。</p>
-            <p>3. <strong>極端大量名單展示</strong>：系統自帶智慧縮排，可將大量中獎卡片集中於同一畫面。當您一次抽出超過預設排版數量時，前台螢幕會在 1 秒後<strong>自動啟動平滑來回捲動 (Auto-Scroll)</strong>，確保所有的名單能自動播放被看見。</p>
+            <p>1. <strong>取消重抽</strong>：若有人不在現場或要捐出來重抽，請在「歷史中獎紀錄」點選<strong>顯示/關閉 取消重抽按鈕</strong>後，點擊該名旁邊的<strong>取消重抽</strong>並再按一次確認。前台會顯示「感謝無私奉獻」3 秒，保留取消重抽的歷史紀錄並歸還一個獎項名額，隨後自動切換至重抽 1 人的畫面！</p>
+            <p>2. <strong>重新顯示名單</strong>：若不小心切到了其他畫面，可隨時在「獎項管理」分頁的獎項表格點擊<strong>👁️</strong>（顯示名單）按鈕，前台會播放預覽並顯示該獎項的得獎名單，不會再抽一次。</p>
+            <p>3. <strong>大量名單</strong>：全部揭曉後，若名單超出可見範圍，舞台會稍停再往返捲動。開啟「減少動態」時不會自動捲動。</p>
             <h3>四、系統備份與還原</h3>
-            <p>1. <strong>📦 匯出備份</strong>：按右上角的按鈕，系統會將一切資料打包為單一的 <code>.json</code> 檔案下載。<strong>備份範圍包含</strong>：手動輸入的大標題、抽獎模式與自訂動畫秒數、所有人員名單、所有設定好的獎項與其對應的圖片、抽獎歷史結果、取消資格紀錄，甚至是自訂的前台背景底圖。一鍵帶走，支援跨電腦轉移。</p>
-            <p>2. <strong>📥 匯入備份</strong>：點選匯入並選擇上述產生的備份檔，系統便會瞬間復原到該份記錄的完整進度，包含那些已經被抽走的名額與紀錄，適合活動當天更換硬體設備時無縫接軌。</p>
-            <p>3. <strong>🛑 重置系統資料</strong>：點擊後會把上述「所有」的系統資料一次大洗白，包含所有狀態回到預設值。（警告：此操作不可逆，建議於彩排結束或來年新活動前操作）。</p>
+            <p>1. <strong>匯出備份</strong>：下載 JSON，包含活動設定、名單、獎項與圖片、背景和得獎紀錄。換電腦前請先匯出，並妥善保管檔案。</p>
+            <p>2. <strong>匯入備份</strong>：選取有效的 JSON 後會覆蓋目前資料，建議先匯出現況。</p>
+            <p>3. <strong>重置系統資料</strong>：連按兩次確認後會清空活動資料與設定。只想清除得獎紀錄時，請改用「抽獎控制」的「重置抽獎進度」。</p>
           </section>
         </div>
       )}
