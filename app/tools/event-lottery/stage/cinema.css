@@ -59,6 +59,7 @@
   .cinema-caption p::after{display:none}
 }
 .event-lottery-stage[data-cinema="results"] {
+  .event-lottery-stage-header h1 {opacity:0}
   .event-lottery-stage-scrim {background:radial-gradient(ellipse at 50% 45%,var(--mist),transparent 68%),linear-gradient(transparent,#040b1890)}
   .cinema-caption {top:var(--safe-top);left:var(--rail);width:min(76vw,720px);text-align:left;display:flex;align-items:center;gap:1em}
   .cinema-caption h2 {font-size:clamp(16px,min(3.2dvh,4.4vw),38px);letter-spacing:.025em}
@@ -78,7 +79,6 @@
   .event-lottery-stage-winner-list:not(.count-1) .event-lottery-stage-winner-name {color:var(--accent)}
 }
 .event-lottery-stage[data-cinema="results"][data-ensemble] {
-  .event-lottery-stage-header h1{opacity:0}
   .cinema-caption {top:var(--safe-top);left:var(--rail);width:76vw;text-align:left;display:flex;align-items:center;gap:1.2vw}
   .cinema-caption h2 {font-size:clamp(16px,3.6dvh,44px)}
   .cinema-caption p {margin:0;flex:none;gap:.5em;font-size:clamp(12px,2.2dvh,24px)}
