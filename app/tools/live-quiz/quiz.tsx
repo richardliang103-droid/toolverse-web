@@ -139,17 +139,89 @@ function QR({ code }: { code: string }) {
     <span>輸入房號加入</span>
   );
 }
-function Board({ rows, final = false }: { rows: Row[]; final?: boolean }) {
+function Board({ rows, final = false, mine, total = rows.length }: {
+  rows: Row[];
+  final?: boolean;
+  mine?: string | null;
+  total?: number;
+}) {
+  const leaders = final ? rows : rows.slice(0, 5);
   return (
-    <section className="lq-card">
-      <small>{final ? "FINAL · 最終成績" : "TOP 5 · 即時排名"}</small>
-      {rows.slice(0, final ? 100 : 5).map((x) => (
-        <div key={x.name} className="lq-row">
+    <section className="lq-card lq-board" aria-label={final ? "最終成績" : "即時排名"}>
+      <div className="lq-board-head">
+        <small>{final ? "FINAL · 最終成績" : "TOP 5 · 即時排名"}</small>
+        <span>{total} 人參賽</span>
+      </div>
+      {leaders.map((x, index) => (
+        <div key={x.name} className="lq-row" data-self={x.name === mine} data-first={x.rank === 1}
+          style={{ animationDelay: Math.min(index, 4) * 65 + "ms" }}>
           <b>{final && x.rank <= 3 ? ["🥇", "🥈", "🥉"][x.rank - 1] : "#" + x.rank}</b>
-          <span>{x.name}</span>
-          <strong>{x.score.toLocaleString()}</strong>
+          <span>{x.name}{x.name === mine && <em>你</em>}</span>
+          <strong>{x.score.toLocaleString()} 分</strong>
         </div>
       ))}
+      {total > leaders.length && <p className="lq-note">顯示前 {leaders.length} 位，同分並列，按暱稱排序</p>}
+    </section>
+  );
+}
+
+// Mounted once per question. Polling the same result must not restart the reveal.
+function Recap({ room: r, stage }: { room: Room; stage: boolean }) {
+  const [ranking, setRanking] = useState(!stage);
+  const auto = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!stage) return;
+    const timer = setTimeout(() => setRanking(true), 3800);
+    auto.current = timer;
+    return () => clearTimeout(timer);
+  }, [stage]);
+  const correct = r.correct;
+  if (correct === null || !r.question) return null;
+  const verdict = r.choice === null ? "未作答" : r.choice === correct ? "答對了！" : "答錯了";
+  const answers = (
+    <div className="lq-distribution">
+      {r.question.options.map((option, index) => {
+        const votes = r.counts?.[index] ?? 0;
+        return (
+          <div key={index} data-correct={correct === index}>
+            <i style={{ width: (100 * votes) / Math.max(1, r.received) + "%" }} />
+            <b>{chars[index]}</b><span>{option}{index === r.choice && "（你的選擇）"}</span>
+            <strong>{index === correct && "✓ "}{votes} 票</strong>
+          </div>
+        );
+      })}
+    </div>
+  );
+  return (
+    <section className="lq-recap">
+      <div className="lq-line">
+        <small>QUESTION　{r.idx + 1} / {r.size}</small>
+        <strong>{r.received} / {r.total} 人作答</strong>
+      </div>
+      {!stage && (
+        <div className="lq-personal" aria-live="polite">
+          <div>{verdict}<strong>第 {r.rank} 名</strong></div>
+          <div>累計分數<strong>{r.score?.toLocaleString()} 分</strong></div>
+        </div>
+      )}
+      <div className="lq-solution">
+        <b>正解 {chars[correct]}</b><span>{r.question.options[correct]}</span>
+      </div>
+      {ranking ? (
+        <Board rows={r.board} mine={r.name} total={r.total} />
+      ) : (
+        <><h2 className="lq-question">{r.question.text}</h2>{answers}</>
+      )}
+      {stage ? (
+        <button className="lq-review" onClick={() => {
+          if (auto.current) clearTimeout(auto.current);
+          setRanking(!ranking);
+        }}>
+          {ranking ? "查看答題分布" : "查看即時排名"}
+        </button>
+      ) : (
+        <details><summary>查看題目與答題分布</summary><h2>{r.question.text}</h2>{answers}</details>
+      )}
     </section>
   );
 }
@@ -369,7 +441,10 @@ export default function Quiz() {
         ]);
         return;
       }
-      if (!room) history.replaceState(null, "", base + (result.host ? "?host=" : "?join=") + result.code);
+      if (!room) {
+        setEntry(result.host ? "host" : "join");
+        history.replaceState(null, "", base + (result.host ? "?host=" : "?join=") + result.code);
+      }
       apply(result, before);
     } catch (e) {
       setNotice(message(e));
@@ -668,6 +743,9 @@ function Round({
     wait = Math.ceil((r.start - now) / 1000);
   const control = operator || solo;
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [r.idx, r.phase]);
   return (
     <main className={"lq" + (stage ? " lq-stage" : "")}>
       <div className="lq-wrap">
@@ -751,7 +829,7 @@ function Round({
             {stage && <Podium room={r} />}
             {!stage && (
               <>
-                <Board rows={r.board} final />
+                <Board rows={r.board} final mine={r.name} total={r.total} />
                 {operator && (
                   <button disabled={busy} onClick={() => run("export")}>
                     下載成績 Excel
@@ -761,13 +839,15 @@ function Round({
               </>
             )}
           </>
+        ) : result && !control ? (
+          <Recap key={r.idx} room={r} stage={stage} />
         ) : (
           <div key={r.idx} className="lq-round">
             <div className="lq-line">
               <small>
                 QUESTION　{r.idx + 1} / {r.size}　·　{r.speed ? "競速" : "固定計分"}
               </small>
-              <strong role="timer">
+              <strong role="timer" data-urgent={!result && wait <= 0 && left <= 5}>
                 {result ? "正解公布" : wait > 0 ? "倒數 " + wait : left ? left + " 秒" : "收題中"}
               </strong>
             </div>
@@ -781,7 +861,7 @@ function Round({
             )}
             {!result && wait > 0 ? (
               <h1>
-                準備作答<span> {wait}</span>
+                準備作答<span key={wait} className="lq-count"> {wait}</span>
               </h1>
             ) : (
               <>
