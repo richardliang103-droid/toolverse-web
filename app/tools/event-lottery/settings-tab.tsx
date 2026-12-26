@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTooltip } from "./help-tooltip";
 import { PresentationControls } from "./presentation-controls";
 
 import { useRef } from "react";
@@ -54,7 +55,9 @@ export function SettingsTab({
         <label className="event-lottery-field" htmlFor="event-title">前台大標題
           <div className="event-lottery-title-editor">
             <input id="event-title" className="key-input" type="text" value={eventTitleDraft} maxLength={MAX_TITLE_LENGTH} onChange={(event) => onEventTitleDraftChange(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") onUpdateEventTitle(); }} />
-            <button className="button button-small button-blue" type="button" onClick={onUpdateEventTitle}>更新</button>
+            <HelpTooltip text="儲存並同步更新前台舞台上方顯示的活動大標題（留空會恢復預設標題）。" label="說明：更新前台大標題">
+              <button className="button button-small button-blue" type="button" onClick={onUpdateEventTitle}>更新</button>
+            </HelpTooltip>
           </div>
         </label>
         <PresentationControls state={state} commit={commit} disabled={drawLocked} />
@@ -66,7 +69,9 @@ export function SettingsTab({
           <div className="event-lottery-sound-control">
             <span>音效開關</span>
             <label className="check-row"><input type="checkbox" checked={state.soundEnabled} onChange={(event) => commit({ ...state, soundEnabled: event.target.checked })} />開啟音效</label>
-            <a href="/lottery-sound-studio.html" target="_blank" rel="noopener noreferrer">試聽 12 款主題音效 ↗</a>
+            <HelpTooltip text="在新分頁開啟獨立音效試聽室，可預先試聽各主題的抽選與揭曉音效（不會影響目前活動狀態）。" label="說明：試聽主題音效">
+              <a href="/lottery-sound-studio.html" target="_blank" rel="noopener noreferrer">試聽 12 款主題音效 ↗</a>
+            </HelpTooltip>
             <span className="panel-meta">若瀏覽器限制自動播放，遙控前先在舞台點背景或進全螢幕一次。</span>
           </div>
           <div className="event-lottery-sound-control">
@@ -77,8 +82,12 @@ export function SettingsTab({
         </div>
         <div className="event-lottery-background-row">
           <span className="panel-meta">前台背景</span>
-          <button className="button button-small button-secondary" type="button" onClick={() => backgroundInputRef.current?.click()}>{state.backgroundImageDataUrl ? "更換背景圖片" : "上傳背景圖片"}</button>
-          <button className="button button-small button-secondary" type="button" onClick={handleResetBackground}>{backgroundConfirm.armedId === "reset-background" ? "再按一次還原預設" : "還原預設"}</button>
+          <HelpTooltip text="上傳自訂舞台背景圖（會自動縮放壓縮，僅存於本機瀏覽器）。" label="說明：上傳背景圖片">
+            <button className="button button-small button-secondary" type="button" onClick={() => backgroundInputRef.current?.click()}>{state.backgroundImageDataUrl ? "更換背景圖片" : "上傳背景圖片"}</button>
+          </HelpTooltip>
+          <HelpTooltip text="移除自訂背景圖並恢復預設深色舞台背景（需按兩次確認）。" label="說明：還原預設背景">
+            <button className="button button-small button-secondary" type="button" onClick={handleResetBackground}>{backgroundConfirm.armedId === "reset-background" ? "再按一次還原預設" : "還原預設"}</button>
+          </HelpTooltip>
           <input ref={backgroundInputRef} className="file-input" type="file" accept="image/*" aria-label="上傳舞台背景圖片" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleBackgroundImage(file); event.target.value = ""; }} />
         </div>
       </div>
@@ -92,7 +101,9 @@ export function SettingsTab({
         <div className="panel-header"><h2>手機遙控</h2><span className="panel-meta">選填功能，不影響本機抽獎</span></div>
         {!remote.session && (
           <div className="event-lottery-quick-actions">
-            <button className="button button-blue" type="button" onClick={remote.enable} disabled={remote.busy}>{remote.busy ? "啟用中…" : "啟用手機遙控"}</button>
+            <HelpTooltip text="建立臨時遙控連線並產生 QR Code，供手機掃描後遠端控制舞台下一輪或揭曉。" label="說明：啟用手機遙控">
+              <button className="button button-blue" type="button" onClick={remote.enable} disabled={remote.busy}>{remote.busy ? "啟用中…" : "啟用手機遙控"}</button>
+            </HelpTooltip>
           </div>
         )}
         {remote.session && (
@@ -103,7 +114,9 @@ export function SettingsTab({
               {remote.paired && <p><strong>{remote.pairedStale ? "手機可能已離線" : "已配對"}</strong></p>}
               <p>Session 到期時間：{new Date(remote.session.expiresAt).toLocaleString("zh-TW", { hour12: false })}</p>
               <div className="event-lottery-quick-actions">
-                <button className="button button-small button-danger" type="button" onClick={remote.revoke} disabled={remote.busy}>撤銷手機遙控</button>
+                <HelpTooltip text="立即中斷目前的手機配對與連線金鑰，已掃描的手機將無法再操作。" label="說明：撤銷手機遙控">
+                  <button className="button button-small button-danger" type="button" onClick={remote.revoke} disabled={remote.busy}>撤銷手機遙控</button>
+                </HelpTooltip>
               </div>
             </div>
           </div>

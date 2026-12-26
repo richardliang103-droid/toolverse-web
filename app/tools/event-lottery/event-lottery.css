@@ -192,8 +192,9 @@
 .event-lottery-stage-has-image .event-lottery-stage-scrim { background: rgba(15,23,42,.6); }
 .event-lottery-stage-scrim { position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(15,23,42,.4) 0%, rgba(15,23,42,1) 100%); pointer-events: none; }
 .event-lottery-stage-particles { position: absolute; inset: 0; width: 100%; height: 100%; }
-.event-lottery-stage-fullscreen { position: absolute; top: 20px; right: 20px; z-index: 2; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(245,241,232,.35); border-radius: 10px; background: rgba(5,7,13,.4); color: #f5f1e8; cursor: pointer; opacity: .5; transition: opacity .18s ease; }
-.event-lottery-stage-fullscreen:hover { opacity: 1; }
+.event-lottery-stage-top-actions { position: absolute; top: 20px; right: 20px; z-index: 2; display: inline-flex; align-items: center; gap: 8px; }
+.event-lottery-stage-fullscreen { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(245,241,232,.35); border-radius: 10px; background: rgba(5,7,13,.4); color: #f5f1e8; cursor: pointer; opacity: .5; transition: opacity .18s ease; }
+.event-lottery-stage-fullscreen:hover, .event-lottery-stage-fullscreen:focus-visible { opacity: 1; }
 
 /* 舞台前進的唯一入口：明確的按鈕，取代原本「點擊畫面任何地方」，避免主持人
    或觀眾靠近螢幕時誤觸背景就不小心開下一輪。可操作時用金色發光呼吸提示
@@ -452,4 +453,107 @@
 @media (prefers-reduced-motion: reduce) {
   .event-lottery-stage:has(.lottery-theme-scene)::after { display: none; }
   .event-lottery-stage .event-lottery-stage-header h1, .event-lottery-stage .event-lottery-stage-advance-button { animation: none; }
+}
+
+/* === 共用操作說明觸發器與浮動提示 === */
+.event-lottery-help-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+}
+.event-lottery-help-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.event-lottery-help-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  /* Reserve space around the 20x20 trigger so its ::after touch target stays inside the anchor box. */
+  padding: 5px;
+}
+.event-lottery-help-trigger {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #94a3b8;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.event-lottery-help-trigger::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 999px;
+}
+.event-lottery-help-trigger:hover,
+.event-lottery-help-trigger:focus-visible,
+.event-lottery-help-trigger[aria-expanded="true"] {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #ffffff;
+}
+.event-lottery-help-trigger:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.event-lottery-help-anchor-dark .event-lottery-help-trigger {
+  width: 28px;
+  height: 28px;
+  border-color: rgba(245,241,232,.35);
+  border-radius: 999px;
+  background: rgba(5,7,13,.5);
+  color: #f5f1e8;
+  opacity: .7;
+  font-size: 13px;
+}
+.event-lottery-help-anchor-dark .event-lottery-help-trigger:hover,
+.event-lottery-help-anchor-dark .event-lottery-help-trigger:focus-visible,
+.event-lottery-help-anchor-dark .event-lottery-help-trigger[aria-expanded="true"] {
+  opacity: 1;
+  background: #fbbf24;
+  border-color: #fbbf24;
+  color: #0f172a;
+}
+.event-lottery-help-anchor-dark .event-lottery-help-trigger:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.event-lottery-help-bubble {
+  position: fixed;
+  z-index: 1200;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 10px 28px rgba(15,23,42,.32);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+.event-lottery-help-bubble[data-dark="true"] {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45);
 }

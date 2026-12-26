@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent } from "react";
 import { leadInMs } from "@/lib/event-lottery-motion.js";
 import { MAX_DRAW_COUNT_PER_ROUND, STAGE_THEMES, revealPlan, type LotteryEventState, type Presentation } from "@/lib/event-lottery";
+import { HelpTooltip } from "./help-tooltip";
 
 const THEME_SHORTCUT_KEYS = ["classic", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "M"] as const;
 
@@ -92,7 +93,7 @@ function PresentationField({
   value,
   choices,
   inheritLabel,
-  title,
+  helpText,
   onSelect,
   onKeyDown,
   onBlur,
@@ -103,7 +104,7 @@ function PresentationField({
   value: string | number;
   choices: Record<string, string>;
   inheritLabel?: string;
-  title?: string;
+  helpText?: string;
   onSelect: (raw: string) => void;
   onKeyDown?: (event: KeyboardEvent<HTMLSelectElement>) => void;
   onBlur?: () => void;
@@ -111,7 +112,11 @@ function PresentationField({
 }) {
   const pointerTriggeredRef = useRef(false);
 
-  return <label className="number-field">{label}
+  return <div className="number-field">
+    <span className="event-lottery-help-label-row">
+      <label htmlFor={id}>{label}</label>
+      {helpText && <HelpTooltip text={helpText} label={`說明：${label}`} />}
+    </span>
     <select id={id} className="key-input" value={value}
       onPointerDown={() => { pointerTriggeredRef.current = true; }}
       onKeyDownCapture={() => { pointerTriggeredRef.current = false; }}
@@ -125,12 +130,11 @@ function PresentationField({
         if (pointerTriggeredRef.current && !e.currentTarget.closest('[role="dialog"], dialog')) e.currentTarget.blur();
         pointerTriggeredRef.current = false;
       }}
-      onKeyDown={onKeyDown}
-      title={title}>
+      onKeyDown={onKeyDown}>
       {inheritLabel !== undefined && <option value="">{inheritLabel}</option>}
       {Object.entries(choices).map(([optionValue, optionTitle]) => <option value={optionValue} key={optionValue}>{optionTitle}</option>)}
     </select>
-  </label>;
+  </div>;
 }
 
 /** 活動設定改預設值；指定獎項時只寫入逐欄差異。 */
@@ -177,7 +181,7 @@ export function PresentationControls(props: Props) {
         value={local ? overrides.stageTheme ?? "" : show.stageTheme}
         choices={STAGE_THEMES}
         inheritLabel={local ? `沿用 · ${STAGE_THEMES[state.stageTheme]}` : undefined}
-        title="聚焦後按 1–9 或快速輸入 10–12 選擇對應主題"
+        helpText="選擇舞台視覺與音效風格；選單聚焦時可按 1–9 或快速輸入 10–12 選擇對應主題。"
         onSelect={raw => updateField("stageTheme", raw)}
         onKeyDown={handleKeyDown}
         onBlur={clearBuffer}
@@ -189,6 +193,7 @@ export function PresentationControls(props: Props) {
         value={local ? overrides.playMode ?? "" : show.playMode}
         choices={playback}
         inheritLabel={local ? `沿用 · ${playback[state.playMode]}` : undefined}
+        helpText="全自動：開始後自動播完並揭曉；半自動：動畫結束後暫停，需再按一次「揭曉本輪」才公布名單。"
         onSelect={raw => updateField("playMode", raw)}
       />
       <PresentationField
@@ -197,6 +202,7 @@ export function PresentationControls(props: Props) {
         value={local ? overrides.revealMode ?? "" : show.revealMode}
         choices={reveal}
         inheritLabel={local ? `沿用 · ${reveal[state.revealMode]}` : undefined}
+        helpText="一次公布：同時顯示所有得獎者；逐一公布：每次揭曉 1 人；分批公布：依「每批人數」分波揭曉。"
         onSelect={raw => updateField("revealMode", raw)}
       />
       {show.revealMode === "batch" && (
@@ -206,10 +212,15 @@ export function PresentationControls(props: Props) {
           value={local ? overrides.batchSize ?? "" : show.batchSize}
           choices={batchChoices}
           inheritLabel={local ? `沿用 · ${state.batchSize} 人` : undefined}
+          helpText="設定分批公布時每一波同時揭曉的人數，最後一批只公布剩餘人數。"
           onSelect={raw => updateField("batchSize", raw)}
         />
       )}
-      {props.scope !== undefined && Object.keys(overrides).length > 0 && <button type="button" className="button button-small button-secondary" onClick={() => props.change({})}>全部沿用活動設定</button>}
+      {props.scope !== undefined && Object.keys(overrides).length > 0 && (
+        <HelpTooltip text="清除此獎項的自訂演出設定，全部改回沿用「活動設定」的全域預設值。" label="說明：全部沿用活動設定">
+          <button type="button" className="button button-small button-secondary" onClick={() => props.change({})}>全部沿用活動設定</button>
+        </HelpTooltip>
+      )}
     </div>
     <p aria-live="polite">{waves.length > 0 && <><strong>本輪 {count} 人：{sequence}</strong>　</>}
       {show.revealMode === "batch" && (waves.length === 1 ? "不超過每批人數，本輪一次公布。" : "同一批一起出現，最後一批只公布剩餘人數。")}
