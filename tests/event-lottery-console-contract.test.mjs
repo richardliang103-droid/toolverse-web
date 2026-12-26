@@ -154,3 +154,98 @@ test("stage sound UI removed, presentation shortcuts 1-12, and stationary prize 
   assert.equal(stageSource.match(/className="cinema-art"/g)?.length, 1);
   assert.match(cinemaCss, /--stage-bars/);
 });
+
+test("shared HelpTooltip component, styles, and representative control bindings preserve original actions", async () => {
+  const [
+    helpSource,
+    stylesSource,
+    consoleSource,
+    settingsSource,
+    drawSource,
+    prizesSource,
+    historySource,
+    controlsSource,
+    stageSource,
+  ] = await Promise.all([
+    source("app/tools/event-lottery/help-tooltip.tsx"),
+    source("app/tools/event-lottery/event-lottery.css"),
+    source("app/tools/event-lottery/event-lottery-console.tsx"),
+    source("app/tools/event-lottery/settings-tab.tsx"),
+    source("app/tools/event-lottery/draw-tab.tsx"),
+    source("app/tools/event-lottery/prizes-tab.tsx"),
+    source("app/tools/event-lottery/history-tab.tsx"),
+    source("app/tools/event-lottery/presentation-controls.tsx"),
+    source("app/tools/event-lottery/stage/event-lottery-stage.tsx"),
+  ]);
+
+  // 共用說明元件具備 hover / focus / click-touch / Escape / 視窗邊界定位與可及性語意
+  assert.match(helpSource, /export function HelpTooltip\(/);
+  assert.match(helpSource, /lifecycleKey\?:\s*string \| number \| boolean;/);
+  assert.match(helpSource, /<HelpTooltipTrigger[\s\S]*?key=\{/);
+  assert.match(helpSource, /onMouseEnter=/);
+  assert.match(helpSource, /onMouseLeave=/);
+  assert.match(helpSource, /onFocus=/);
+  assert.match(helpSource, /onBlur=/);
+  assert.match(helpSource, /onClick=/);
+  assert.match(helpSource, /pointerdown/);
+  assert.match(helpSource, /event\.key === "Escape"/);
+  assert.match(helpSource, /getBoundingClientRect\(\)/);
+  assert.match(helpSource, /role="tooltip"/);
+  assert.match(helpSource, /aria-describedby=\{isOpen \? tooltipId : undefined\}/);
+  assert.match(helpSource, /aria-expanded=\{isOpen\}/);
+
+  // 共用樣式存在且氣泡採 fixed 防裁切、pointer-events: none 不阻擋相鄰按鈕
+  assert.match(stylesSource, /^\.event-lottery-help-trigger \{/m);
+  assert.match(stylesSource, /^\.event-lottery-help-bubble \{/m);
+  assert.match(stylesSource, /position:\s*fixed;/);
+  assert.match(stylesSource, /pointer-events:\s*none;/);
+
+  // 代表性控制有綁定 HelpTooltip，且原始按鈕文字與行為保留
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?📦 匯出備份[\s\S]*?<\/HelpTooltip>/);
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?📥 匯入備份[\s\S]*?<\/HelpTooltip>/);
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?重置系統資料[\s\S]*?<\/HelpTooltip>/);
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?開啟舞台展示（獨立視窗）↗[\s\S]*?<\/HelpTooltip>/);
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?＋ 新增群組[\s\S]*?<\/HelpTooltip>/);
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?＋ 新增[\s\S]*?<\/HelpTooltip>/);
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?選擇 CSV／Excel 檔案[\s\S]*?<\/HelpTooltip>/);
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?📥 下載人員名單範例 \(Excel\)[\s\S]*?<\/HelpTooltip>/);
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?匯入貼上的內容[\s\S]*?<\/HelpTooltip>/);
+  assert.match(consoleSource, /<HelpTooltip[\s\S]*?>[\s\S]*?📋 尚可抽人員明細[\s\S]*?<\/HelpTooltip>/);
+
+  assert.match(settingsSource, /<HelpTooltip[\s\S]*?>[\s\S]*?更新[\s\S]*?<\/HelpTooltip>/);
+  assert.match(settingsSource, /<HelpTooltip[\s\S]*?>[\s\S]*?試聽 12 款主題音效 ↗[\s\S]*?<\/HelpTooltip>/);
+  assert.match(settingsSource, /<HelpTooltip[\s\S]*?>[\s\S]*?上傳背景圖片[\s\S]*?<\/HelpTooltip>/);
+  assert.match(settingsSource, /<HelpTooltip[\s\S]*?>[\s\S]*?啟用手機遙控[\s\S]*?<\/HelpTooltip>/);
+
+  assert.match(drawSource, /<HelpTooltip[\s\S]*?>[\s\S]*?同步顯示於前台[\s\S]*?<\/HelpTooltip>/);
+  assert.match(drawSource, /<HelpTooltip[\s\S]*?>[\s\S]*?揭曉本輪[\s\S]*?<\/HelpTooltip>/);
+  assert.match(drawSource, /<HelpTooltip[\s\S]*?>[\s\S]*?強制開始抽獎[\s\S]*?<\/HelpTooltip>/);
+  assert.match(drawSource, /<HelpTooltip[\s\S]*?>[\s\S]*?清除舞台顯示[\s\S]*?<\/HelpTooltip>/);
+  assert.match(drawSource, /<HelpTooltip[\s\S]*?>[\s\S]*?重置抽獎進度[\s\S]*?<\/HelpTooltip>/);
+
+  assert.match(prizesSource, /<HelpTooltip[\s\S]*?>[\s\S]*?全員重抽[\s\S]*?<\/HelpTooltip>/);
+  assert.match(prizesSource, /<HelpTooltip[\s\S]*?>[\s\S]*?手動新增獎項[\s\S]*?<\/HelpTooltip>/);
+  assert.match(prizesSource, /<HelpTooltip[\s\S]*?>[\s\S]*?選擇獎項 CSV／Excel[\s\S]*?<\/HelpTooltip>/);
+  assert.match(prizesSource, /<HelpTooltip[\s\S]*?>[\s\S]*?上傳獎項清單[\s\S]*?<\/HelpTooltip>/);
+  assert.match(prizesSource, /<HelpTooltip[\s\S]*?>[\s\S]*?📥 下載獎品項目清單範例 \(Excel\)[\s\S]*?<\/HelpTooltip>/);
+  assert.match(prizesSource, /<HelpTooltip[\s\S]*?>[\s\S]*?onEditPrize\(prize\)[\s\S]*?<\/HelpTooltip>/);
+  assert.match(prizesSource, /<HelpTooltip[\s\S]*?>[\s\S]*?onShowPrizeWinners\(prize\.id\)[\s\S]*?<\/HelpTooltip>/);
+  assert.match(prizesSource, /<HelpTooltip[\s\S]*?>[\s\S]*?handleDeletePrize\(prize\.id\)[\s\S]*?<\/HelpTooltip>/);
+
+  assert.match(historySource, /<HelpTooltip[\s\S]*?>[\s\S]*?顯示\/關閉 取消重抽按鈕[\s\S]*?<\/HelpTooltip>/);
+  assert.match(historySource, /<HelpTooltip[\s\S]*?>[\s\S]*?匯出 Excel \(\.xlsx\)[\s\S]*?<\/HelpTooltip>/);
+  assert.match(historySource, /<HelpTooltip[\s\S]*?>[\s\S]*?取消重抽[\s\S]*?<\/HelpTooltip>/);
+
+  assert.match(controlsSource, /<HelpTooltip text=\{helpText\}/);
+  assert.match(controlsSource, /<HelpTooltip[\s\S]*?>[\s\S]*?全部沿用活動設定[\s\S]*?<\/HelpTooltip>/);
+
+  // label 不得包住 HelpTooltip（避免巢狀 label / button）
+  assert.doesNotMatch(controlsSource, /<label\b[^>]*>(?:(?!<\/label>)[\s\S])*?<HelpTooltip/);
+  assert.doesNotMatch(prizesSource, /<label\b[^>]*>(?:(?!<\/label>)[\s\S])*?<HelpTooltip/);
+
+  // 舞台 HelpTooltip 綁定全螢幕與展示階段生命週期鍵，且保留全螢幕按鈕原本行為
+  assert.match(stageSource, /const helpLifecycleKey = `\$\{isFullscreen \? "fs" : "win"\}:\$\{display\.phase\}:\$\{previewRolling \? "rolling" : "still"\}:\$\{display\.phase === "drawing" \|\| display\.phase === "revealed" \? display\.pendingReveal\.drawId : activePrize\?\.id \?\? "none"\}`;/);
+  assert.match(stageSource, /<HelpTooltip[\s\S]*?dark[\s\S]*?lifecycleKey=\{helpLifecycleKey\}[\s\S]*?全螢幕/);
+  assert.match(stageSource, /aria-label=\{isFullscreen \? "離開全螢幕" : "全螢幕顯示"\}/);
+  assert.match(stageSource, /void toggleFullscreen\(\);/);
+});

@@ -39,6 +39,7 @@ import { encodingLabel, type DetectedTextEncoding, type TextEncodingPreference }
 import { clearStageAction, prepareStage, previewPrizeWinnersAction, revealDraw, startDraw } from "./actions";
 import { downloadXlsx, PARTICIPANT_TEMPLATE_COLUMNS, PARTICIPANT_TEMPLATE_ROWS, readTableFile, type Notice } from "./console-shared";
 import { DrawTab } from "./draw-tab";
+import { HelpTooltip } from "./help-tooltip";
 import { HistoryTab } from "./history-tab";
 import { PrizesTab } from "./prizes-tab";
 import { SettingsTab } from "./settings-tab";
@@ -612,14 +613,20 @@ export function EventLotteryConsole() {
                   <span className="panel-meta">({memberCount}人)</span>
                 </div>
                 <div className="event-lottery-roster-upload-actions">
-                  <button className="button button-small button-danger" type="button" onClick={() => clearRoster(roster.id)}>{rosterConfirm.armedId === `clear:${roster.id}` ? "再按一次清空" : "清空"}</button>
-                  <button className="button button-small button-danger" type="button" onClick={() => handleDeleteRoster(roster.id)}>{rosterConfirm.armedId === roster.id ? "再按一次刪除" : "刪除群組"}</button>
+                  <HelpTooltip text="移除此群組內所有參加者（若群組內已有得獎紀錄，為保留歷史無法整組清空）。" label={`說明：清空「${roster.name}」`}>
+                    <button className="button button-small button-danger" type="button" onClick={() => clearRoster(roster.id)}>{rosterConfirm.armedId === `clear:${roster.id}` ? "再按一次清空" : "清空"}</button>
+                  </HelpTooltip>
+                  <HelpTooltip text="刪除此名單群組及其成員；已有得獎紀錄的群組無法刪除。" label={`說明：刪除「${roster.name}」`}>
+                    <button className="button button-small button-danger" type="button" onClick={() => handleDeleteRoster(roster.id)}>{rosterConfirm.armedId === roster.id ? "再按一次刪除" : "刪除群組"}</button>
+                  </HelpTooltip>
                 </div>
               </div>
             );
           })}
         </div>}
-        <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
+        <HelpTooltip text="下載含範例欄位的 .xlsx 範本檔（部門、姓名、員工編號），填寫後可直接於下方匯入。" label="說明：下載人員名單範例">
+          <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
+        </HelpTooltip>
       </div>
     );
   }
@@ -646,8 +653,10 @@ export function EventLotteryConsole() {
           {revealReady ? "等待揭曉本輪" : drawLocked ? "🔒 前台播放中，請稍候" : "🔓 可以抽獎"}
         </span>
         <span className="event-lottery-status-item">📱 {remoteStatusLabel}</span>
-        <a className="button button-small button-blue" href="/tools/event-lottery/stage" target="_blank" rel="noopener"
-          onClick={openProjection} title="將舞台視窗移到投影螢幕，讓控制台保持可見">開啟舞台展示（獨立視窗）↗</a>
+        <HelpTooltip text="將舞台視窗移到投影螢幕，讓控制台保持可見。" label="說明：開啟舞台展示">
+          <a className="button button-small button-blue" href="/tools/event-lottery/stage" target="_blank" rel="noopener"
+            onClick={openProjection}>開啟舞台展示（獨立視窗）↗</a>
+        </HelpTooltip>
       </div>
     );
   }
@@ -680,9 +689,15 @@ export function EventLotteryConsole() {
         <h1>抽獎系統控制面板</h1>
         <div className="event-lottery-quick-actions">
           <button className="button button-small button-secondary" type="button" onClick={() => setShowHelp(true)}>📖 系統操作說明</button>
-          <button className="button button-small button-blue" type="button" onClick={handleExportBackup}>📦 匯出備份</button>
-          <button className="button button-small button-secondary" type="button" onClick={() => backupInputRef.current?.click()}>📥 匯入備份</button>
-          <button className="button button-small button-danger" type="button" onClick={handleClearAllData}>{clearAllConfirm.armedId === "clear-all" ? "再按一次確定重置" : "重置系統資料"}</button>
+          <HelpTooltip text="將活動設定、名單、獎項圖片、得獎紀錄與背景圖打包為 .json 檔下載，可用於跨電腦轉移或還原。" label="說明：匯出備份">
+            <button className="button button-small button-blue" type="button" onClick={handleExportBackup}>📦 匯出備份</button>
+          </HelpTooltip>
+          <HelpTooltip text="選取先前匯出的 .json 備份檔，立即還原當時的完整活動設定、名單與已抽獎進度（會覆蓋目前資料）。" label="說明：匯入備份">
+            <button className="button button-small button-secondary" type="button" onClick={() => backupInputRef.current?.click()}>📥 匯入備份</button>
+          </HelpTooltip>
+          <HelpTooltip text="清除所有名單、獎項、得獎紀錄與設定並恢復預設值（需按兩次確認，操作不可復原）。" label="說明：重置系統資料">
+            <button className="button button-small button-danger" type="button" onClick={handleClearAllData}>{clearAllConfirm.armedId === "clear-all" ? "再按一次確定重置" : "重置系統資料"}</button>
+          </HelpTooltip>
           <input ref={backupInputRef} className="file-input" type="file" accept="application/json,.json" aria-label="匯入活動備份 JSON" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleImportBackup(file); event.target.value = ""; }} />
         </div>
       </header>
@@ -715,14 +730,18 @@ export function EventLotteryConsole() {
           <div className="panel-header"><h2>名單與參加者</h2><span className="panel-meta">共 {totalParticipantCount(state.participants)} 人 · 可抽 {availableParticipants.length} 人</span></div>
           <div className="event-lottery-stat-badges">
             <span className="event-lottery-stat-badge">總人數: {totalParticipantCount(state.participants)}</span>
-            <button className="event-lottery-stat-badge event-lottery-stat-badge-clickable" type="button" onClick={() => setShowRemainingRoster(true)} title="點擊查看剩餘名單明細">尚可抽: {availableParticipants.length}</button>
+            <HelpTooltip text="開啟尚可抽人員明細視窗，可依名單群組篩選、搜尋人員或匯出 Excel。" label="說明：查看尚可抽人員">
+              <button className="event-lottery-stat-badge event-lottery-stat-badge-clickable" type="button" onClick={() => setShowRemainingRoster(true)} title="點擊查看剩餘名單明細">尚可抽: {availableParticipants.length}</button>
+            </HelpTooltip>
           </div>
           <div className="event-lottery-group-breakdown">
             {state.rosters.map((roster) => <span className="event-lottery-group-badge" key={roster.id}>{roster.name}: {availableParticipants.filter((participant) => participant.rosterId === roster.id).length}</span>)}
           </div>
           <div className="event-lottery-inline-form">
             <input className="key-input" type="text" placeholder="新名單群組名稱，例如：內場員工" value={newRosterName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNewRosterName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleAddRoster(); }} />
-            <button className="button button-small button-blue" type="button" onClick={handleAddRoster} disabled={!newRosterName.trim() || state.rosters.length >= MAX_ROSTERS}>＋ 新增群組</button>
+            <HelpTooltip text="建立新的名單群組，可將不同身分的參加者分開管理並指定給特定獎項（僅存於本機）。" label="說明：新增群組">
+              <button className="button button-small button-blue" type="button" onClick={handleAddRoster} disabled={!newRosterName.trim() || state.rosters.length >= MAX_ROSTERS}>＋ 新增群組</button>
+            </HelpTooltip>
           </div>
           {renderRosterCards()}
 
@@ -735,7 +754,9 @@ export function EventLotteryConsole() {
               <select className="key-input" value={effectiveManualRosterId} onChange={(event) => setManualRosterId(event.target.value)} aria-label="加入名單群組">
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
               </select>
-              <button className="button button-small button-blue" type="button" onClick={handleAddParticipant} disabled={state.rosters.length === 0}>＋ 新增</button>
+              <HelpTooltip text="將單筆參加者加入所選名單群組（姓名與員工編號為必填）；若員工編號重複會先跳出確認。" label="說明：新增參加者">
+                <button className="button button-small button-blue" type="button" onClick={handleAddParticipant} disabled={state.rosters.length === 0}>＋ 新增</button>
+              </HelpTooltip>
             </div>
           </div>
 
@@ -752,14 +773,22 @@ export function EventLotteryConsole() {
                 <option value="big5">Big5／ANSI 繁中</option>
                 <option value="windows-1252">Windows-1252／ANSI 西文</option>
               </select>
-              <button className="button button-small button-secondary" type="button" onClick={() => csvFileInputRef.current?.click()} disabled={state.rosters.length === 0}>選擇 CSV／Excel 檔案</button>
+              <HelpTooltip text="從本機選擇 .csv 或 .xlsx 參加者名單檔（尚未匯入，需再按「上傳」才會寫入）。" label="說明：選擇參加者檔案">
+                <button className="button button-small button-secondary" type="button" onClick={() => csvFileInputRef.current?.click()} disabled={state.rosters.length === 0}>選擇 CSV／Excel 檔案</button>
+              </HelpTooltip>
               <input ref={csvFileInputRef} className="file-input" type="file" accept="text/csv,.csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="選擇參加者 CSV 或 Excel 檔案" onChange={(event) => setParticipantCsvFile(event.target.files?.[0] ?? null)} />
               <span className="panel-meta" title={participantCsvFile?.name}>{participantCsvFile?.name ?? "尚未選擇檔案"}</span>
-              <button className="button button-small button-blue" type="button" onClick={() => void uploadParticipantCsv()} disabled={!participantCsvFile || state.rosters.length === 0}>上傳</button>
-              <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
+              <HelpTooltip text="將選取的 CSV／Excel 匯入上方指定群組；重複員工編號會先詢問是否更新或跨組新增。" label="說明：上傳參加者名單">
+                <button className="button button-small button-blue" type="button" onClick={() => void uploadParticipantCsv()} disabled={!participantCsvFile || state.rosters.length === 0}>上傳</button>
+              </HelpTooltip>
+              <HelpTooltip text="下載含範例欄位的 .xlsx 範本檔（部門、姓名、員工編號），填寫後可直接選檔匯入。" label="說明：下載人員名單範例 (CSV 區塊)">
+                <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
+              </HelpTooltip>
             </div>
             <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n部門,姓名,員工編號\n業務部,小明,E001"} value={csvText} onChange={(event) => setCsvText(event.target.value)} />
-            <button className="button button-small button-secondary" type="button" onClick={() => applyParticipantCsv(csvText)} disabled={!csvText.trim() || state.rosters.length === 0}>匯入貼上的內容</button>
+            <HelpTooltip text="解析上方文字框的 CSV 內容並匯入指定名單群組；若員工編號重複會先詢問是否更新或跨組新增。" label="說明：匯入貼上的參加者內容">
+              <button className="button button-small button-secondary" type="button" onClick={() => applyParticipantCsv(csvText)} disabled={!csvText.trim() || state.rosters.length === 0}>匯入貼上的內容</button>
+            </HelpTooltip>
           </div>
 
           <div className="event-lottery-subsection">
@@ -769,13 +798,15 @@ export function EventLotteryConsole() {
                 <option value="all">全部群組</option>
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
               </select>
-              <button className="button button-small button-secondary" type="button" onClick={() => setShowRemainingRoster(true)}>📋 尚可抽人員明細</button>
+              <HelpTooltip text="查看目前仍具抽獎資格的人員清單，支援依名單篩選、搜尋與匯出 Excel。" label="說明：尚可抽人員明細">
+                <button className="button button-small button-secondary" type="button" onClick={() => setShowRemainingRoster(true)}>📋 尚可抽人員明細</button>
+              </HelpTooltip>
             </div>
             {visibleParticipants.length === 0
               ? <p className="result-empty"><strong>還沒有參加者</strong>用上方表單新增，或匯入 CSV。</p>
               : <>
                 <div className="csv-table-scroll"><table className="csv-table event-lottery-table">
-                  <thead><tr><th>部門</th><th>姓名</th><th>員工編號</th><th>名單群組</th><th>狀態</th><th></th></tr></thead>
+                  <thead><tr><th>部門</th><th>姓名</th><th>員工編號</th><th>名單群組</th><th><span className="event-lottery-help-label-row"><span>狀態</span><HelpTooltip text="點擊人員的「有效／已停用」按鈕可暫時排除或恢復其抽獎資格（不會刪除資料）。" label="說明：參加者狀態切換" /></span></th><th><span className="event-lottery-help-label-row"><span>操作</span><HelpTooltip text="移除未曾得獎的參加者（需按兩次確認）；已有得獎紀錄者無法刪除，請改為停用。" label="說明：刪除參加者" /></span></th></tr></thead>
                   <tbody>
                     {paginatedParticipants.map((participant: EventParticipant) => (
                       <tr key={participant.id}>
@@ -843,7 +874,9 @@ export function EventLotteryConsole() {
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
               </select>
               <input className="key-input" type="search" placeholder="搜尋姓名或員工編號…" value={remainingSearch} onChange={(event) => setRemainingSearch(event.target.value)} />
-              <button className="button button-small button-secondary" type="button" onClick={handleExportRemainingCsv}>匯出 Excel (.xlsx)</button>
+              <HelpTooltip text="將目前篩選後的尚可抽人員名單匯出為 .xlsx 檔。" label="說明：匯出尚可抽人員名單">
+                <button className="button button-small button-secondary" type="button" onClick={handleExportRemainingCsv}>匯出 Excel (.xlsx)</button>
+              </HelpTooltip>
             </div>
             <p className="panel-meta">顯示 {remainingParticipants.length} 人</p>
             <div className="csv-table-scroll">
@@ -905,7 +938,9 @@ export function EventLotteryConsole() {
             <PresentationControls state={state} prefix="edit-" scope="此獎項演出" count={editingPrizeDraft.totalCount}
               overrides={editingPrizeDraft.presentation} disabled={drawLocked}
               change={presentation => setEditingPrizeDraft(current => current ? {...current, presentation} : current)} />
-            <label className="check-row event-lottery-edit-repeat"><input type="checkbox" checked={editingPrizeDraft.allowRepeatWinners} onChange={(event) => setEditingPrizeDraft((current) => current ? { ...current, allowRepeatWinners: event.target.checked } : current)} />🚩 允許全員重抽(不排除已中獎者)</label>
+            <HelpTooltip text="勾選後，抽此獎項時不會排除先前已得獎的人員。" label="說明：允許全員重抽">
+              <label className="check-row event-lottery-edit-repeat"><input type="checkbox" checked={editingPrizeDraft.allowRepeatWinners} onChange={(event) => setEditingPrizeDraft((current) => current ? { ...current, allowRepeatWinners: event.target.checked } : current)} />🚩 允許全員重抽(不排除已中獎者)</label>
+            </HelpTooltip>
             <div className="event-lottery-quick-actions event-lottery-edit-actions">
               <button className="button button-danger" type="button" onClick={closePrizeEditor}>取消</button>
               <button className="button button-blue" type="button" onClick={savePrizeEditor}>儲存變更</button>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { disqualifyWinner, formatLotteryTimestamp, winnersToRows, type LotteryEventState } from "@/lib/event-lottery";
 import { downloadXlsx, type Notice } from "./console-shared";
+import { HelpTooltip } from "./help-tooltip";
 import type { EventLotterySyncMessage } from "./sync";
 import { useArmedConfirm } from "./use-armed-confirm";
 
@@ -45,8 +46,12 @@ export function HistoryTab({ active, state, commit, showNotice }: HistoryTabProp
       <section id="event-lottery-history" className="panel" aria-label="得獎紀錄">
       <div className="panel-header"><h2>歷史中獎紀錄</h2><span className="panel-meta">共 {state.winners.length} 筆</span></div>
       <div className="event-lottery-quick-actions">
-        <button className="button button-small button-secondary" type="button" onClick={() => setShowDisqualify((current) => !current)}>顯示/關閉 取消重抽按鈕</button>
-        <button className="button button-small button-secondary" type="button" onClick={handleExportWinnersCsv} disabled={state.winners.length === 0}>匯出 Excel (.xlsx)</button>
+        <HelpTooltip text="開啟後可對個別得獎者執行「取消重抽」，舞台會顯示感謝畫面 3 秒並歸還 1 個名額以供重抽。" label="說明：顯示/關閉 取消重抽按鈕">
+          <button className="button button-small button-secondary" type="button" onClick={() => setShowDisqualify((current) => !current)}>顯示/關閉 取消重抽按鈕</button>
+        </HelpTooltip>
+        <HelpTooltip text="將目前所有歷史中獎紀錄（含時間、獎項、姓名、員工編號與狀態）匯出為 .xlsx 檔。" label="說明：匯出 Excel (.xlsx)">
+          <button className="button button-small button-secondary" type="button" onClick={handleExportWinnersCsv} disabled={state.winners.length === 0}>匯出 Excel (.xlsx)</button>
+        </HelpTooltip>
       </div>
       {sortedWinners.length === 0
         ? <p className="result-empty"><strong>還沒有得獎紀錄</strong>到「抽獎控制」開始第一輪抽選。</p>
@@ -61,7 +66,11 @@ export function HistoryTab({ active, state, commit, showNotice }: HistoryTabProp
                   <td>{winner.participantName}</td>
                   <td>{winner.employeeId}</td>
                   <td>{winner.disqualified ? "已取消重抽" : "得獎"}</td>
-                  <td>{showDisqualify && !winner.disqualified && <button className="button button-small button-danger" type="button" onClick={() => handleDisqualify(winner.id)}>{winnerConfirm.armedId === winner.id ? "確定？" : "取消重抽"}</button>}</td>
+                  <td>{showDisqualify && !winner.disqualified && (
+                    <HelpTooltip text="將此得獎者標記為已取消重抽（需按兩次確認），舞台會顯示感謝畫面 3 秒並歸還 1 個名額。" label={`說明：取消重抽「${winner.participantName}」`}>
+                      <button className="button button-small button-danger" type="button" onClick={() => handleDisqualify(winner.id)}>{winnerConfirm.armedId === winner.id ? "確定？" : "取消重抽"}</button>
+                    </HelpTooltip>
+                  )}</td>
                 </tr>
               ))}
             </tbody>

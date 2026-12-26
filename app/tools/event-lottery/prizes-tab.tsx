@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTooltip } from "./help-tooltip";
 import { PresentationControls } from "./presentation-controls";
 
 import { useMemo, useRef, useState } from "react";
@@ -203,14 +204,24 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
           <label className="number-field" htmlFor="prize-count">總數量
             <input id="prize-count" className="number-input" type="number" min={1} value={prizeCount} onChange={(event) => setPrizeCount(Math.max(1, Math.round(Number(event.target.value)) || 1))} />
           </label>
-          <label className="number-field" htmlFor="prize-insert-after">接在此順序後（選填）
+          <div className="number-field">
+            <span className="event-lottery-help-label-row">
+              <label htmlFor="prize-insert-after">接在此順序後（選填）</label>
+              <HelpTooltip text="輸入現有獎項編號（例如 2），新增後會排在該項之後；留空則排在最後。" label="說明：接在此順序後" />
+            </span>
             <input id="prize-insert-after" className="number-input" type="number" min={1} value={prizeInsertAfter} onChange={(event) => setPrizeInsertAfter(event.target.value)} />
-          </label>
+          </div>
           <span className="event-lottery-upload-label">上傳獎品圖片:</span>
-          <button id="new-prize-image" className="button button-small button-secondary" type="button" onClick={() => newPrizeImageInputRef.current?.click()}>{prizeImageDataUrl ? "更換獎品圖片" : "上傳獎品圖片"}</button>
+          <HelpTooltip text="為新獎項選擇一張獎品圖片（會自動縮放壓縮並僅存於本機，抽獎時顯示於舞台）。" label="說明：上傳獎品圖片">
+            <button id="new-prize-image" className="button button-small button-secondary" type="button" onClick={() => newPrizeImageInputRef.current?.click()}>{prizeImageDataUrl ? "更換獎品圖片" : "上傳獎品圖片"}</button>
+          </HelpTooltip>
           <input ref={newPrizeImageInputRef} className="file-input" type="file" accept="image/*" aria-label="上傳新獎項的獎品圖片" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleNewPrizeImage(file); event.target.value = ""; }} />
-          <label className="check-row"><input type="checkbox" checked={prizeAllowRepeat} onChange={(event) => setPrizeAllowRepeat(event.target.checked)} />全員重抽</label>
-          <button className="button button-small button-blue" type="button" onClick={handleAddPrize}>手動新增獎項</button>
+          <HelpTooltip text="勾選後，抽此獎項時不會排除先前已得獎的人員。" label="說明：全員重抽">
+            <label className="check-row"><input type="checkbox" checked={prizeAllowRepeat} onChange={(event) => setPrizeAllowRepeat(event.target.checked)} />全員重抽</label>
+          </HelpTooltip>
+          <HelpTooltip text="依上方設定建立新獎項並加入清單；若未填「接在此順序後」，會排在最後一項。" label="說明：手動新增獎項">
+            <button className="button button-small button-blue" type="button" onClick={handleAddPrize}>手動新增獎項</button>
+          </HelpTooltip>
         </div>
         <fieldset className="event-lottery-roster-checks">
           <legend>可參加的名單群組（至少選擇一個）</legend>
@@ -233,12 +244,18 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
             <option value="big5">Big5／ANSI 繁中</option>
             <option value="windows-1252">Windows-1252／ANSI 西文</option>
           </select>
-          <button className="button button-small button-secondary" type="button" onClick={() => prizeCsvFileInputRef.current?.click()}>選擇獎項 CSV／Excel</button>
+          <HelpTooltip text="從本機選擇 .csv 或 .xlsx 獎項清單檔（尚未匯入，需再按「上傳獎項清單」才會加入）。" label="說明：選擇獎項 CSV／Excel">
+            <button className="button button-small button-secondary" type="button" onClick={() => prizeCsvFileInputRef.current?.click()}>選擇獎項 CSV／Excel</button>
+          </HelpTooltip>
           <input ref={prizeCsvFileInputRef} className="file-input" type="file" accept="text/csv,.csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="選擇獎項 CSV 或 Excel 檔案" onChange={(event) => setPrizeCsvFile(event.target.files?.[0] ?? null)} />
           <span className="panel-meta" title={prizeCsvFile?.name}>{prizeCsvFile?.name ?? "尚未選擇檔案"}</span>
           <span className="event-lottery-upload-label">上傳獎項清單CSV／Excel:</span>
-          <button id="prize-csv-upload-button" className="button button-small button-blue" type="button" onClick={() => void uploadPrizeCsv()} disabled={!prizeCsvFile}>上傳獎項清單</button>
-          <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PRIZE_TEMPLATE_ROWS, "獎品項目清單範例.xlsx", { sheetName: "獎項清單", columns: PRIZE_TEMPLATE_COLUMNS })}>📥 下載獎品項目清單範例 (Excel)</button>
+          <HelpTooltip text="批次匯入 CSV／Excel 獎項（欄位：抽獎順序,獎項,數量），並套用下方勾選的對象名單。" label="說明：上傳獎項清單">
+            <button id="prize-csv-upload-button" className="button button-small button-blue" type="button" onClick={() => void uploadPrizeCsv()} disabled={!prizeCsvFile}>上傳獎項清單</button>
+          </HelpTooltip>
+          <HelpTooltip text="下載含範例欄位的 .xlsx 範本檔（抽獎順序、獎項、數量），填寫後可直接於此匯入。" label="說明：下載獎品項目清單範例">
+            <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PRIZE_TEMPLATE_ROWS, "獎品項目清單範例.xlsx", { sheetName: "獎項清單", columns: PRIZE_TEMPLATE_COLUMNS })}>📥 下載獎品項目清單範例 (Excel)</button>
+          </HelpTooltip>
         </div>
         <fieldset className="event-lottery-roster-checks">
           <legend>CSV 匯入對象名單</legend>
@@ -250,7 +267,9 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
           ))}
         </fieldset>
         <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n名稱,總數量\n三獎,5"} value={prizeCsvText} onChange={(event) => setPrizeCsvText(event.target.value)} />
-        <button className="button button-small button-secondary" type="button" onClick={() => applyPrizeCsv(prizeCsvText)} disabled={!prizeCsvText.trim()}>匯入貼上的內容</button>
+        <HelpTooltip text="解析上方文字框的 CSV 內容並批次新增獎項，會套用上方勾選的「CSV 匯入對象名單」。" label="說明：匯入貼上的獎項內容">
+          <button className="button button-small button-secondary" type="button" onClick={() => applyPrizeCsv(prizeCsvText)} disabled={!prizeCsvText.trim()}>匯入貼上的內容</button>
+        </HelpTooltip>
       </div>
 
       {orderedPrizes.length === 0
@@ -324,20 +343,28 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
                 <div className="event-lottery-prize-actions">
                   <button className="gantt-row-delete" type="button" aria-label="往上移" disabled={index === 0} onClick={() => movePrize(prize.id, -1)}>↑</button>
                   <button className="gantt-row-delete" type="button" aria-label="往下移" disabled={index === orderedPrizes.length - 1} onClick={() => movePrize(prize.id, 1)}>↓</button>
-                  <button
-                    className={`button button-small ${state.stagePreview?.prizeId === prize.id ? "button-blue" : "button-secondary"}`}
-                    type="button"
-                    title={state.stagePreview?.prizeId === prize.id ? "停止顯示前台名單" : "顯示前台名單"}
-                    aria-label={state.stagePreview?.prizeId === prize.id ? `停止顯示「${prize.name}」的前台名單` : `顯示「${prize.name}」的前台名單`}
-                    onClick={() => onShowPrizeWinners(prize.id)}
-                    disabled={state.stagePreview?.prizeId !== prize.id && (drawLocked || !state.winners.some((winner) => winner.prizeId === prize.id))}
-                  >
-                    {state.stagePreview?.prizeId === prize.id ? "🛑" : "👁️"}
-                  </button>
-                  <button className="button button-small button-secondary" type="button" onClick={() => onEditPrize(prize)}>編輯</button>
-                  <button className="button button-small button-secondary" type="button" onClick={() => prizeImageInputRefs.current.get(prize.id)?.click()}>{prize.imageDataUrl ? "更換圖片" : "上傳圖片"}</button>
+                  <HelpTooltip text={state.stagePreview?.prizeId === prize.id ? "停止在舞台顯示此獎項的歷史得獎名單，恢復原本舞台畫面。" : "將此獎項已抽出的歷史得獎名單重新顯示於舞台（僅預覽，不會重抽）。"} label={`說明：預覽「${prize.name}」前台名單`}>
+                    <button
+                      className={`button button-small ${state.stagePreview?.prizeId === prize.id ? "button-blue" : "button-secondary"}`}
+                      type="button"
+                      title={state.stagePreview?.prizeId === prize.id ? "停止顯示前台名單" : "顯示前台名單"}
+                      aria-label={state.stagePreview?.prizeId === prize.id ? `停止顯示「${prize.name}」的前台名單` : `顯示「${prize.name}」的前台名單`}
+                      onClick={() => onShowPrizeWinners(prize.id)}
+                      disabled={state.stagePreview?.prizeId !== prize.id && (drawLocked || !state.winners.some((winner) => winner.prizeId === prize.id))}
+                    >
+                      {state.stagePreview?.prizeId === prize.id ? "🛑" : "👁️"}
+                    </button>
+                  </HelpTooltip>
+                  <HelpTooltip text="開啟完整編輯視窗，可調整此獎項的對象名單、是否允許全員重抽與個別舞台演出。" label={`說明：編輯「${prize.name}」`}>
+                    <button className="button button-small button-secondary" type="button" onClick={() => onEditPrize(prize)}>編輯</button>
+                  </HelpTooltip>
+                  <HelpTooltip text="上傳或更換此獎項的展示圖片（會自動縮放壓縮並僅存於本機）。" label={`說明：上傳「${prize.name}」圖片`}>
+                    <button className="button button-small button-secondary" type="button" onClick={() => prizeImageInputRefs.current.get(prize.id)?.click()}>{prize.imageDataUrl ? "更換圖片" : "上傳圖片"}</button>
+                  </HelpTooltip>
                   <input ref={(element) => { prizeImageInputRefs.current.set(prize.id, element); }} className="file-input" type="file" accept="image/*" aria-label={`上傳「${prize.name}」的圖片`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void handlePrizeImage(prize.id, file); event.target.value = ""; }} />
-                  <button className="button button-small button-danger" type="button" onClick={() => handleDeletePrize(prize.id)}>{prizeConfirm.armedId === prize.id ? "確定？" : "刪除"}</button>
+                  <HelpTooltip text="刪除此獎項（需按兩次確認）；已有得獎紀錄的獎項為保留歷史無法刪除。" label={`說明：刪除「${prize.name}」`}>
+                    <button className="button button-small button-danger" type="button" onClick={() => handleDeletePrize(prize.id)}>{prizeConfirm.armedId === prize.id ? "確定？" : "刪除"}</button>
+                  </HelpTooltip>
                 </div>
               </li>
             ))}

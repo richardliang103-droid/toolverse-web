@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTooltip } from "./help-tooltip";
 import { PresentationControls } from "./presentation-controls";
 
 import { useMemo, useState } from "react";
@@ -123,10 +124,24 @@ export function DrawTab({
               : <PresentationControls state={state} commit={commit} disabled={drawLocked} />}
             {drawTargetPrize && <p className="panel-meta">符合資格的候選人：{drawCandidates.length} 位 · 獎項剩餘名額：{drawRemaining} 個</p>}
             <div className="event-lottery-quick-actions">
-              <button className="button button-secondary" type="button" onClick={handlePrepareStage} disabled={drawLocked || !drawTargetPrize}>同步顯示於前台</button>
-              {revealReady ? <button className="button button-blue draw-button" type="button" onClick={onReveal}>揭曉本輪</button> : <button className="button button-blue draw-button" type="button" onClick={handleStartDraw} disabled={drawLocked || !drawTargetPrize || drawRemaining === 0}>{drawLocked ? "抽選中…" : "強制開始抽獎"}</button>}
-              <button className="button button-secondary" type="button" onClick={onClearStage}>清除舞台顯示</button>
-              <button className="button button-danger" type="button" onClick={onResetEvent}>{resetArmed ? "再按一次確定重置" : "重置抽獎進度"}</button>
+              <HelpTooltip text="將目前選擇的獎項切換至舞台預備畫面（尚未抽獎），方便主持人先介紹獎品。" label="說明：同步顯示於前台">
+                <button className="button button-secondary" type="button" onClick={handlePrepareStage} disabled={drawLocked || !drawTargetPrize}>同步顯示於前台</button>
+              </HelpTooltip>
+              {revealReady ? (
+                <HelpTooltip text="半自動模式下名單已鎖定完成，點擊後立即在舞台揭曉得獎者。" label="說明：揭曉本輪">
+                  <button className="button button-blue draw-button" type="button" onClick={onReveal}>揭曉本輪</button>
+                </HelpTooltip>
+              ) : (
+                <HelpTooltip text="立即依「本輪抽出人數」從符合資格名單抽出得獎者並在舞台播放動畫；支援簡報筆／空白鍵操作。" label="說明：強制開始抽獎">
+                  <button className="button button-blue draw-button" type="button" onClick={handleStartDraw} disabled={drawLocked || !drawTargetPrize || drawRemaining === 0}>{drawLocked ? "抽選中…" : "強制開始抽獎"}</button>
+                </HelpTooltip>
+              )}
+              <HelpTooltip text="將舞台恢復待機畫面，或提前中止目前的動畫／歷史名單預覽（不會刪除已抽出的紀錄）。" label="說明：清除舞台顯示">
+                <button className="button button-secondary" type="button" onClick={onClearStage}>清除舞台顯示</button>
+              </HelpTooltip>
+              <HelpTooltip text="清除所有已抽出的得獎紀錄並歸還全部獎項名額，保留名單與獎項設定（需按兩次確認）。" label="說明：重置抽獎進度">
+                <button className="button button-danger" type="button" onClick={onResetEvent}>{resetArmed ? "再按一次確定重置" : "重置抽獎進度"}</button>
+              </HelpTooltip>
             </div>
           </>}
       </section>

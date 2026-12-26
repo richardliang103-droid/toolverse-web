@@ -22,6 +22,7 @@ import { connectRemoteChannel, type RemoteChannelHandle } from "@/lib/event-lott
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase-browser";
 import type { RemoteMessage } from "@/lib/event-lottery-remote-types";
 import { clearStageAction, prepareStage, revealDraw, startDraw } from "../actions";
+import { HelpTooltip } from "../help-tooltip";
 import { loadEventState, useEventLotterySync } from "../sync";
 import { ThemeScene } from "./theme-scene";
 import { useStageSound } from "./use-stage-sound";
@@ -571,6 +572,7 @@ export function EventLotteryStage() {
   const quantity = cinema === "ready" ? stageDrawCount : winnerLayoutCount;
   const status = holding ? "等待揭曉" : cinema === "drawing" ? "抽獎中" : sequentialStillRolling
     ? `已公布 ${visibleCount} / ${winnerLayoutCount} 名` : display.phase === "preview" ? "得獎紀錄" : "恭喜得獎";
+  const helpLifecycleKey = `${isFullscreen ? "fs" : "win"}:${display.phase}:${previewRolling ? "rolling" : "still"}:${display.phase === "drawing" || display.phase === "revealed" ? display.pendingReveal.drawId : activePrize?.id ?? "none"}`;
   return (
     <div
       data-cinema={cinema}
@@ -587,27 +589,35 @@ export function EventLotteryStage() {
       {!themed && <StageParticles />}
       <div className="event-lottery-stage-scrim" aria-hidden="true" />
       {themed && display.phase === "revealed" && <canvas ref={confettiCanvas} className="cinema-confetti" aria-hidden="true" />}
-      <button
-        className="event-lottery-stage-fullscreen"
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation();
-          // Leave native activation intact for Tab / keyboard users.
-          if (event.detail > 0) event.currentTarget.blur();
-          void toggleFullscreen();
-        }}
-        aria-label={isFullscreen ? "離開全螢幕" : "全螢幕顯示"}
-      >
-        {isFullscreen ? (
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 3v4a2 2 0 0 1-2 2H3M15 3v4a2 2 0 0 0 2 2h4M9 21v-4a2 2 0 0 0-2-2H3M15 21v-4a2 2 0 0 1 2-2h4" />
-          </svg>
-        ) : (
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M3 9V5a2 2 0 0 1 2-2h4M21 9V5a2 2 0 0 0-2-2h-4M3 15v4a2 2 0 0 0 2 2h4M21 15v4a2 2 0 0 1-2 2h-4" />
-          </svg>
-        )}
-      </button>
+      <div className="event-lottery-stage-top-actions">
+        <HelpTooltip
+          dark
+          lifecycleKey={helpLifecycleKey}
+          text="切換全螢幕（快捷鍵 F）。舞台操作：空白鍵／→／PageDown 開始或揭曉，←／PageUp 清除畫面。"
+          label="說明：舞台操作與全螢幕"
+        />
+        <button
+          className="event-lottery-stage-fullscreen"
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            // Leave native activation intact for Tab / keyboard users.
+            if (event.detail > 0) event.currentTarget.blur();
+            void toggleFullscreen();
+          }}
+          aria-label={isFullscreen ? "離開全螢幕" : "全螢幕顯示"}
+        >
+          {isFullscreen ? (
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 3v4a2 2 0 0 1-2 2H3M15 3v4a2 2 0 0 0 2 2h4M9 21v-4a2 2 0 0 0-2-2H3M15 21v-4a2 2 0 0 1 2-2h4" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 9V5a2 2 0 0 1 2-2h4M21 9V5a2 2 0 0 0-2-2h-4M3 15v4a2 2 0 0 0 2 2h4M21 15v4a2 2 0 0 1-2 2h-4" />
+            </svg>
+          )}
+        </button>
+      </div>
 
       <header className="event-lottery-stage-header">
         <h1 className={stageFocused ? "event-lottery-stage-title-pulsing" : undefined}>{state.eventTitle}</h1>
