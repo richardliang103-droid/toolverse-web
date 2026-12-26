@@ -182,6 +182,7 @@ export function SecretSantaTool() {
             <button className="button button-blue santa-reveal-button" type="button" onClick={() => setRevealed(true)}>點我揭曉送禮對象</button>
           ) : (
             <div className="santa-reveal-result" aria-live="polite">
+              <div className="santa-box" aria-hidden="true"><i /></div>
               <span>你要送禮物給</span>
               <strong>{payload.recipient}</strong>
               {(payload.budget || payload.date) && (
@@ -253,8 +254,8 @@ export function SecretSantaTool() {
         ) : (
           <>
             <div className="santa-link-list">
-              {links.map((link) => (
-                <div className="santa-link-row" key={link.key}>
+              {links.map((link, index) => (
+                <div className="santa-link-row" key={link.url} style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}>
                   <strong className="santa-link-name">{link.giver}</strong>
                   <input
                     className="santa-link-input"

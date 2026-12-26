@@ -1,0 +1,123 @@
+/* Decorative layers never intercept a tap or hold up the draw. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .lottery-reveal-burst ~ .lottery-wheel-shell::after,
+  .bingo-pulse {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+    background: repeating-conic-gradient(currentColor 0deg 2deg, transparent 2deg 12deg);
+    mask-image: radial-gradient(closest-side, transparent 63%, black 78%, transparent);
+    animation: draw-rays .85s cubic-bezier(.16,.7,.2,1) both;
+  }
+  .lottery-reveal-burst ~ .lottery-wheel-shell::after {
+    inset: -7%;
+    color: #ffda78;
+  }
+  .lottery-wa .lottery-reveal-burst ~ .lottery-wheel-shell::after { color: #fb6946; }
+  .lottery-wheel-shell.is-spinning::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: repeating-conic-gradient(transparent 0deg 64deg, #ffbf49 84deg, #fff7cf 90deg);
+    mask-image: radial-gradient(closest-side, transparent 97%, black 98%);
+    animation: draw-orbit 1.3s linear infinite;
+  }
+
+  .groups-result-grid .group-card:not(.group-card-locked) {
+    position: relative;
+    --deal-angle: -5deg;
+    --deal-delay: calc(var(--card-index) * 60ms);
+    animation: draw-deal .52s var(--deal-delay) backwards;
+  }
+  .groups-result-grid .group-card:nth-child(even) { --deal-angle: 5deg; }
+  .group-card:not(.group-card-locked)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 40%, #ffffff85 50%, transparent 60%) 100% 0 / 300% 100%;
+    animation: draw-foil .65s var(--deal-delay) backwards;
+  }
+  .group-card-locked .group-member-row { animation: none; }
+
+  .bingo-call-stage { position: relative; isolation: isolate; overflow: clip; }
+  .bingo-pulse {
+    inset: 0;
+    margin: auto;
+    height: 125%;
+    aspect-ratio: 1;
+    z-index: -1;
+    color: #6083ff;
+  }
+  .bingo-call-stage strong { animation: draw-bounce .48s ease-out; }
+  .bingo-history-list li:first-child { animation: draw-stamp .55s ease-out; }
+
+  .santa-link-list .santa-link-row { animation: draw-deal .42s backwards; }
+  .santa-reveal-result strong { animation: draw-bounce .55s .14s backwards; }
+  .santa-box {
+    position: relative;
+    width: 52px;
+    height: 38px;
+    margin: 24px 0 10px;
+    border-radius: 3px 3px 8px 8px;
+    background: linear-gradient(90deg, #dc375b 40%, #ffdc79 40% 60%, #dc375b 60%);
+    box-shadow: inset 0 6px #942440;
+    animation: draw-bounce .45s;
+  }
+  .santa-box i {
+    position: absolute;
+    inset: -9px -4px auto;
+    height: 12px;
+    background: inherit;
+    border-radius: 4px;
+    transform-origin: left bottom;
+    animation: draw-open .72s ease-out both;
+  }
+  .santa-box i::before, .santa-box i::after {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    width: 18px;
+    height: 12px;
+    border: 4px solid #f5ac22;
+    border-radius: 70% 70% 0 70%;
+    right: 50%;
+  }
+  .santa-box i::after { left: 50%; transform: scaleX(-1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lottery-reveal-burst { display: none; }
+}
+
+@keyframes draw-orbit { to { transform: rotate(1turn); } }
+@keyframes draw-rays {
+  from { opacity: 0; transform: scale(.65); }
+  25% { opacity: .95; }
+  to { opacity: 0; transform: scale(1.18) rotate(14deg); }
+}
+@keyframes draw-deal {
+  from { transform: perspective(650px) translateY(22px) rotateX(28deg) rotate(var(--deal-angle, -2deg)) scale(.9); }
+  68% { transform: translateY(-4px) rotate(1deg); }
+  to { transform: none; }
+}
+@keyframes draw-foil { to { background-position: 0 0; } }
+@keyframes draw-bounce {
+  from { transform: translateY(-12px) scale(.52); }
+  50% { transform: translateY(3px) scale(1.06,.96); }
+  75% { transform: translateY(-2px) scale(.99,1.03); }
+  to { transform: none; }
+}
+@keyframes draw-stamp {
+  from { background-color: #b8ebd0; transform: scale(1.15) rotate(-6deg); }
+  to { transform: none; }
+}
+@keyframes draw-open {
+  0%, 28% { transform: none; }
+  65% { transform: translate(-9px,-12px) rotate(-28deg); }
+  100% { transform: translate(-5px,-2px) rotate(-14deg); }
+}

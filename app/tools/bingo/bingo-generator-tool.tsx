@@ -373,7 +373,8 @@ export function BingoGeneratorTool() {
               {currentCall ? (
                 <>
                   <small>剛抽出</small>
-                  <strong>{currentCall.label}</strong>
+                  <span key={currentCall.key} className="bingo-pulse" aria-hidden="true" />
+                  <strong key={`call-${currentCall.key}`}>{currentCall.label}</strong>
                 </>
               ) : (
                 <p>{callPool.length === 0 ? "字詞池是空的，請先輸入字詞或切換題目。" : "準備好就按「抽下一個」"}</p>
