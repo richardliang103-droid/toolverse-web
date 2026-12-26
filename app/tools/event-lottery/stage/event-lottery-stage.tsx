@@ -22,7 +22,6 @@ import { connectRemoteChannel, type RemoteChannelHandle } from "@/lib/event-lott
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase-browser";
 import type { RemoteMessage } from "@/lib/event-lottery-remote-types";
 import { clearStageAction, prepareStage, revealDraw, startDraw } from "../actions";
-import { HelpTooltip } from "../help-tooltip";
 import { loadEventState, useEventLotterySync } from "../sync";
 import { ThemeScene } from "./theme-scene";
 import { useStageSound } from "./use-stage-sound";
@@ -53,7 +52,6 @@ export function EventLotteryStage() {
   const [hydrated, setHydrated] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [transientError, setTransientError] = useState("");
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [stageFocused, setStageFocused] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -386,12 +384,6 @@ export function EventLotteryStage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [display.phase, state.pendingReveal?.drawId, nowTick]);
 
-  useEffect(() => {
-    function onFullscreenChange() { setIsFullscreen(Boolean(document.fullscreenElement)); }
-    document.addEventListener("fullscreenchange", onFullscreenChange);
-    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
-  }, []);
-
   // 原始前台只在展示視窗取得焦點時讓標題 pulse；切到後台時停下，避免投影畫面
   // 在主持人操作其他視窗時仍持續閃爍。
   useEffect(() => {
@@ -506,6 +498,8 @@ export function EventLotteryStage() {
         return;
       }
       if (event.repeat) return;
+      // Let the browser exit fullscreen without clearing the winners.
+      if (event.key === "Escape" && document.fullscreenElement) return;
       const shortcut = resolveStageShortcut(event.key);
       if (shortcut === "advance" || event.key.toLowerCase() === "f") audio.enable();
       if (shortcut === "advance") {
@@ -572,7 +566,6 @@ export function EventLotteryStage() {
   const quantity = cinema === "ready" ? stageDrawCount : winnerLayoutCount;
   const status = holding ? "等待揭曉" : cinema === "drawing" ? "抽獎中" : sequentialStillRolling
     ? `已公布 ${visibleCount} / ${winnerLayoutCount} 名` : display.phase === "preview" ? "得獎紀錄" : "恭喜得獎";
-  const helpLifecycleKey = `${isFullscreen ? "fs" : "win"}:${display.phase}:${presentationStillRolling ? "rolling" : "still"}:${display.phase === "drawing" || display.phase === "revealed" ? display.pendingReveal.drawId : activePrize?.id ?? "none"}`;
   return (
     <div
       data-cinema={cinema}
@@ -590,12 +583,6 @@ export function EventLotteryStage() {
       <div className="event-lottery-stage-scrim" aria-hidden="true" />
       {themed && display.phase === "revealed" && <canvas ref={confettiCanvas} className="cinema-confetti" aria-hidden="true" />}
       <div className="event-lottery-stage-top-actions">
-        <HelpTooltip
-          dark
-          lifecycleKey={helpLifecycleKey}
-          text="切換全螢幕（快捷鍵 F）。舞台操作：空白鍵／→／PageDown 開始或揭曉，←／PageUp 清除畫面。"
-          label="說明：舞台操作與全螢幕"
-        />
         <button
           className="event-lottery-stage-fullscreen"
           type="button"
@@ -605,17 +592,12 @@ export function EventLotteryStage() {
             if (event.detail > 0) event.currentTarget.blur();
             void toggleFullscreen();
           }}
-          aria-label={isFullscreen ? "離開全螢幕" : "全螢幕顯示"}
+          aria-label="全螢幕顯示"
+          aria-keyshortcuts="f"
         >
-          {isFullscreen ? (
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M9 3v4a2 2 0 0 1-2 2H3M15 3v4a2 2 0 0 0 2 2h4M9 21v-4a2 2 0 0 0-2-2H3M15 21v-4a2 2 0 0 1 2-2h4" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 9V5a2 2 0 0 1 2-2h4M21 9V5a2 2 0 0 0-2-2h-4M3 15v4a2 2 0 0 0 2 2h4M21 15v4a2 2 0 0 1-2 2h-4" />
-            </svg>
-          )}
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 9V5a2 2 0 0 1 2-2h4M21 9V5a2 2 0 0 0-2-2h-4M3 15v4a2 2 0 0 0 2 2h4M21 15v4a2 2 0 0 1-2 2h-4" />
+          </svg>
         </button>
       </div>
 
