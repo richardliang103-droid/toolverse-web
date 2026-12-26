@@ -202,7 +202,8 @@ export default function Quiz() {
   const [pin, setPin] = useState(""),
     [name, setName] = useState(""),
     [room, setRoom] = useState<Room | null>(null),
-    [stage, setStage] = useState(false);
+    [entry, setEntry] = useState<"home" | "join" | "host" | "stage">("home");
+  const stage = entry === "stage";
   const [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [offline, setOffline] = useState(false),
@@ -225,28 +226,32 @@ export default function Quiz() {
     let alive = true;
     async function init() {
       const params = new URLSearchParams(location.search);
-      const code = params.get("join") || params.get("stage") || params.get("host") || "";
-      setStage(params.has("stage"));
+      const mode = params.has("join") ? "join" : params.has("stage") ? "stage" : params.has("host") ? "host" : "home";
+      const code = mode === "home" ? "" : params.get(mode) ?? "";
+      setEntry(mode);
       setPin(code);
-      try {
-        const draft = JSON.parse(localStorage.getItem(saved) || "null");
-        if (draft) {
-          check(draft.deck);
-          setDeck(draft.deck);
-          setTitle(draft.title);
-          setSpeed(draft.speed);
-        }
-      } catch {}
+      if (mode === "home") {
+        try {
+          const draft = JSON.parse(localStorage.getItem(saved) || "null");
+          if (draft) {
+            check(draft.deck);
+            setDeck(draft.deck);
+            setTitle(draft.title);
+            setSpeed(draft.speed);
+          }
+        } catch {}
+      }
       if (/^\d{6}$/.test(code)) {
         try {
           const before = Date.now();
           const r = await request("read", code);
           if (alive) {
-            if (params.has("stage") && !r.host) throw Error("請在主持人的瀏覽器開啟舞台");
+            if (mode === "join" && r.host) throw Error("請用另一支手機或不同瀏覽器參賽");
+            if (mode !== "join" && !r.host) throw Error("請掃描活動 QR Code 參加問答。");
             apply(r, before);
           }
         } catch (e) {
-          if (alive && message(e) !== "請先加入房間") setNotice(message(e));
+          if (alive && (mode !== "join" || message(e) !== "請先加入房間")) setNotice(message(e));
         }
       }
       if (alive) setReady(true);
@@ -257,11 +262,11 @@ export default function Quiz() {
     };
   }, []);
   useEffect(() => {
-    if (!ready || room) return;
+    if (!ready || room || entry !== "home") return;
     try {
       localStorage.setItem(saved, JSON.stringify({ title, deck, speed }));
     } catch {}
-  }, [title, deck, speed, ready, room]);
+  }, [title, deck, speed, ready, room, entry]);
   const code = room?.code,
     phase = room?.phase,
     host = room?.host;
@@ -406,12 +411,23 @@ export default function Quiz() {
     </>
   );
   if (!ready) return <main className="lq">連線準備中…</main>;
+  if (!room && (entry === "stage" || entry === "host"))
+    return (
+      <main className="lq">
+        <div className="lq-wrap">
+          <h1>無法開啟此場次</h1>
+          <p>主持與投影請使用建立房間的瀏覽器。參加者請掃描活動 QR Code。</p>
+          {feedback}
+          <button onClick={() => location.reload()}>重新連線</button>
+        </div>
+      </main>
+    );
   if (!room)
     return (
       <main className="lq">
         <div className="lq-wrap">
           <nav>
-            <Link href="/">← ToolVerse</Link>
+            {entry === "home" && <Link href="/">← ToolVerse</Link>}
             <small>LIVE QUIZ　／　BETA</small>
           </nav>
           <h1>
@@ -450,9 +466,7 @@ export default function Quiz() {
             <p>免註冊。暱稱、題庫與成績會儲存在 Supabase，請勿填寫敏感資料。房間有效 6 小時。</p>
           </section>
           {feedback}
-          {location.search.includes("join=") || stage ? (
-            <a href={base}>回到主持人首頁</a>
-          ) : (
+          {entry === "home" && (
             <>
               <div className="lq-line">
                 <h2>主持人題庫</h2>
@@ -743,7 +757,7 @@ function Round({
                     下載成績 Excel
                   </button>
                 )}
-                　<a href={base}>回到問答首頁</a>
+                {control ? <a href={base}>回到問答首頁</a> : <p>感謝參加！可以關閉此頁面了。</p>}
               </>
             )}
           </>
