@@ -86,7 +86,17 @@ async function request(action: string, pin: string, payload: object = {}): Promi
   if (error) throw error;
   if (!data.session) {
     const login = await client.auth.signInAnonymously();
-    if (login.error) throw Error("無法匿名登入，請確認網路或稍後再試。");
+    if (login.error) {
+      const limited =
+        login.error.status === 429 ||
+        /rate[ _-]?limit/i.test(login.error.code ?? "") ||
+        /rate[ _-]?limit|too many requests/i.test(login.error.message);
+      throw Error(
+        limited
+          ? "目前同網路連線人數較多，請切換手機 4G/5G 或稍後再試"
+          : "無法匿名登入，請確認網路或稍後再試。",
+      );
+    }
   }
   const { data: room, error: problem } = await client
     .rpc("live_quiz", { action, pin, payload })
@@ -262,8 +272,9 @@ export default function Quiz() {
       reading = false;
     function schedule() {
       clearTimeout(timer);
-      if (!stopped)
-        timer = setTimeout(poll, document.hidden ? 7000 : host ? 850 : 1800 + Math.random() * 800);
+      if (stopped) return;
+      const playerDelay = phase === "result" ? 3200 + Math.random() * 1200 : 1800 + Math.random() * 800;
+      timer = setTimeout(poll, document.hidden ? 7000 : host ? 850 : playerDelay);
     }
     async function poll() {
       if (stopped || reading) return;
@@ -435,6 +446,7 @@ export default function Quiz() {
                 加入房間
               </button>
             </form>
+            <p>建議優先使用個人手機 4G/5G，共用 Wi-Fi 可能觸發登入限流。</p>
             <p>免註冊。暱稱、題庫與成績會儲存在 Supabase，請勿填寫敏感資料。房間有效 6 小時。</p>
           </section>
           {feedback}
@@ -491,6 +503,7 @@ export default function Quiz() {
                     <label className="lq-opt" key={i}>
                       <input
                         type="radio"
+                        name={"correct-" + at}
                         checked={q.correct === i}
                         aria-label={chars[i] + " 設為正解"}
                         onChange={() => patch({ correct: i })}
@@ -591,6 +604,32 @@ export default function Quiz() {
     );
   return <Round room={room} now={now} stage={stage} busy={busy} run={run} feedback={feedback} />;
 }
+function Podium({ room: r }: { room: Room }) {
+  const top3 = r.board.filter((x) => x.rank <= 3 && x.score > 0);
+  if (!top3.length) return null;
+  const groups =
+    top3.length <= 6
+      ? top3.map((row) => [row])
+      : [1, 2, 3].map((rank) => top3.filter((x) => x.rank === rank)).filter((rows) => rows.length);
+  return (
+    <div className="lq-podium" data-compact={groups.length > 3}>
+      {groups.map((rows) => {
+        const first = rows[0];
+        return (
+          <section className="lq-card" key={first.name} data-rank={first.rank}>
+            <b>#{first.rank}</b>
+            <h2>{rows.slice(0, 3).map((x) => x.name).join("、")}</h2>
+            {rows.length > 1 && (
+              <p>{rows.length > 3 ? "等" : ""}共 {rows.length} 位並列第 {first.rank} 名</p>
+            )}
+            {first.score} 分
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function Round({
   room: r,
   now,
@@ -695,20 +734,7 @@ function Round({
                 第 {r.rank} 名 · {r.score} 分
               </h2>
             )}
-            {stage && (
-              <div className="lq-podium">
-                {r.board
-                  .filter((x) => x.rank <= 3 && x.score > 0)
-                  .slice(0, 3)
-                  .map((x) => (
-                    <section className="lq-card" key={x.name}>
-                      <b>#{x.rank}</b>
-                      <h2>{x.name}</h2>
-                      {x.score} 分
-                    </section>
-                  ))}
-              </div>
-            )}
+            {stage && <Podium room={r} />}
             {!stage && (
               <>
                 <Board rows={r.board} final />
