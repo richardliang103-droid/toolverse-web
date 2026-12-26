@@ -339,7 +339,7 @@ export function RandomGroupsTool() {
                   <article
                     className={`group-card group-card-tone-${index % TONE_COUNT}${groupLocked ? " group-card-locked" : ""}`}
                     key={`${shuffleRound}-${index}`}
-                    style={{ "--card-index": index } as React.CSSProperties}
+                    style={{ "--card-index": Math.min(index, 6) } as React.CSSProperties}
                   >
                     <div className="group-card-head">
                       <h3>第 {index + 1} 組<span>{group.length} 人</span></h3>
@@ -358,7 +358,7 @@ export function RandomGroupsTool() {
                         return (
                           <li
                             className={`animated-list-item group-member-row${isLeader ? " group-leader-row" : ""}`}
-                            style={{ animationDelay: `${index * 70 + 140 + memberIndex * 45}ms` }}
+                            style={{ animationDelay: `${Math.min(index, 6) * 60 + 100 + Math.min(memberIndex, 8) * 35}ms` }}
                             key={member.id}
                           >
                             <span>{member.name}{isLeader && <b className="group-leader-tag">組長</b>}</span>

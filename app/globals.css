@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./draw-motion.css";
 
 :root {
   --ink: #101628;
@@ -540,12 +541,7 @@ a.tool-card:hover { transform: translate(-3px,-3px); box-shadow: 7px 7px 0 var(-
 .groups-forecast { color: var(--muted); font-size: 13px; }
 .groups-workspace .key-note { margin-top: 14px; }
 .groups-result-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
-.group-card { padding: 16px 18px; border: 1px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink); animation: group-card-pop .38s ease backwards; animation-delay: calc(var(--card-index, 0) * 70ms); }
-/* 只動 transform 不動 opacity：動畫時鐘被暫停（省電、背景分頁）時內容仍可見。 */
-@keyframes group-card-pop {
-  from { transform: translateY(14px) scale(.96); }
-  to { transform: none; }
-}
+.group-card { padding: 16px 18px; border: 1px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink); }
 .group-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .group-card h3 { flex: 1 1 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; font-size: 17px; letter-spacing: -.02em; }
 .group-card h3 span { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 11px; font-weight: 600; color: var(--muted); }
@@ -1488,12 +1484,10 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 .santa-reveal-title { margin: 0; font-size: clamp(22px, 3.2vw, 32px); letter-spacing: -.02em; }
 .santa-reveal-hint { max-width: 430px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
 .santa-reveal-button { min-height: 54px; padding-inline: 30px; font-size: 17px; }
-.santa-reveal-result { display: grid; justify-items: center; gap: 4px; animation: santa-pop .28s ease-out both; }
+.santa-reveal-result { display: grid; justify-items: center; gap: 4px; }
 .santa-reveal-result > span { color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .08em; }
 .santa-reveal-result strong { font-size: clamp(40px, 8vw, 72px); line-height: 1.1; font-weight: 850; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .santa-reveal-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
-@keyframes santa-pop { from { transform: translateY(8px) scale(.96); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .santa-reveal-result { animation: none; } }
 @media (max-width: 640px) {
   .santa-meta-fields { grid-template-columns: 1fr; }
   .santa-link-row { grid-template-columns: 1fr auto; }
