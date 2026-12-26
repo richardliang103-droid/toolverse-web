@@ -152,6 +152,7 @@ test("stage sound UI removed, presentation shortcuts 1-12, and stationary prize 
   assert.doesNotMatch(festivalSource, /\bA\(null\)/);
   assert.match(stageSource, /cinema === "results" \? "cinema-still" : "cinema-float"/);
   assert.equal(stageSource.match(/className="cinema-art"/g)?.length, 1);
+  assert.match(cinemaCss, /prize-settle 2.4s ease-in-out/);
   assert.match(cinemaCss, /--stage-bars/);
 });
 
@@ -247,9 +248,9 @@ test("shared HelpTooltip component, styles, and representative control bindings 
   assert.doesNotMatch(controlsSource, /<label\b[^>]*>(?:(?!<\/label>)[\s\S])*?<HelpTooltip/);
   assert.doesNotMatch(prizesSource, /<label\b[^>]*>(?:(?!<\/label>)[\s\S])*?<HelpTooltip/);
 
-  // 舞台 HelpTooltip 綁定全螢幕與展示階段生命週期鍵，且保留全螢幕按鈕原本行為
-  assert.match(stageSource, /const helpLifecycleKey = `\$\{isFullscreen \? "fs" : "win"\}:\$\{display\.phase\}:\$\{presentationStillRolling \? "rolling" : "still"\}:\$\{display\.phase === "drawing" \|\| display\.phase === "revealed" \? display\.pendingReveal\.drawId : activePrize\?\.id \?\? "none"\}`;/);
-  assert.match(stageSource, /<HelpTooltip[\s\S]*?dark[\s\S]*?lifecycleKey=\{helpLifecycleKey\}[\s\S]*?全螢幕/);
-  assert.match(stageSource, /aria-label=\{isFullscreen \? "離開全螢幕" : "全螢幕顯示"\}/);
+  assert.match(consoleSource, /目前在後台/);
+  assert.doesNotMatch(stageSource, /HelpTooltip|helpLifecycleKey/);
+  assert.ok(stylesSource.includes(".event-lottery-stage:fullscreen .event-lottery-stage-top-actions"));
+  assert.match(stageSource, /aria-label="全螢幕顯示"/);
   assert.match(stageSource, /void toggleFullscreen\(\);/);
 });
