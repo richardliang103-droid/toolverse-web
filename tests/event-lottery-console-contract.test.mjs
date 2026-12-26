@@ -102,3 +102,21 @@ test("舞台揭曉動畫與全螢幕背景：一次抽出不再搶先彈出最�
   assert.ok(stylesSource.includes(".event-lottery-stage:fullscreen { background-color: #05070d; }"));
   assert.ok(stylesSource.includes(".event-lottery-stage-has-image { background-size: cover; background-position: center; background-repeat: no-repeat; }"));
 });
+
+test("stage and standalone studio ship the same sound engine for every theme", async () => {
+  const { STAGE_THEMES } = await import("../lib/event-lottery.ts");
+  const { SOUND_THEMES, createStageSound } = await import("../app/tools/event-lottery/stage/stage-sound.js");
+  const studio = await source("public/lottery-sound-studio.html");
+  const engine = await source("app/tools/event-lottery/stage/stage-sound.js");
+  assert.deepEqual(Object.keys(SOUND_THEMES).sort(), Object.keys(STAGE_THEMES).sort());
+  assert.ok(studio.includes(engine.trim().replaceAll("export ", "")));
+  assert.deepEqual([...studio.matchAll(/\{ id: "(\w+)", group:/g)].map(m => m[1]).sort(), Object.keys(SOUND_THEMES).sort());
+  const sound = createStageSound();
+  assert.equal(await sound.unlock(), false);
+  sound.setEnabled(false);
+  sound.startRound("H");
+  sound.syncFrame("H", 1);
+  sound.triggerReveal("H");
+  sound.dispose();
+  assert.equal(sound.getStatus().unlocked, false);
+});

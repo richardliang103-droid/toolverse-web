@@ -175,3 +175,10 @@
 @media (prefers-reduced-motion: reduce) {
   .event-lottery-stage[data-cinema] .event-lottery-stage-winner-card { animation: none; transform: none; }
 }
+
+.event-lottery-stage .event-lottery-stage-unlock {
+  position: absolute; z-index: 5; top: calc(var(--safe-top, 20px) + 48px); right: var(--rail, 20px);
+  color: #fff; background: #061124dd; border: 1px solid #ffffff66; border-radius: 2em;
+  padding: .65em 1em; font-size: clamp(13px, 1.65dvh, 18px); min-height: 40px;
+}
+.event-lottery-stage .event-lottery-stage-unlock:focus-visible { outline: 3px solid white; outline-offset: 3px; }

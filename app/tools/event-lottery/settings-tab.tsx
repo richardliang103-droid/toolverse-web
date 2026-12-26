@@ -66,6 +66,8 @@ export function SettingsTab({
           <div className="event-lottery-sound-control">
             <span>音效開關</span>
             <label className="check-row"><input type="checkbox" checked={state.soundEnabled} onChange={(event) => commit({ ...state, soundEnabled: event.target.checked })} />開啟音效</label>
+            <a href="/lottery-sound-studio.html" target="_blank" rel="noopener noreferrer">試聽 12 款主題音效 ↗</a>
+            <span className="panel-meta">使用後台或手機遙控前，請先在投影舞台點一下啟用音效。</span>
           </div>
           <div className="event-lottery-sound-control">
             <span>前台抽獎按鈕</span>

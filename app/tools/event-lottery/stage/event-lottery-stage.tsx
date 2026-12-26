@@ -24,11 +24,12 @@ import type { RemoteMessage } from "@/lib/event-lottery-remote-types";
 import { clearStageAction, prepareStage, revealDraw, startDraw } from "../actions";
 import { loadEventState, useEventLotterySync } from "../sync";
 import { ThemeScene } from "./theme-scene";
+import { useStageSound } from "./use-stage-sound";
 import "./cinema.css";
 import { StageParticles } from "./stage-particles";
 
-/** 單輪超過這個人數時，只在第一位與最後一位放彩帶／出聲音，避免上百人逐一揭曉時
- *  變成連續轟炸的彩帶與音效。 */
+/** 單輪超過這個人數時，只在第一位與最後一位放彩帶，避免上百人逐一揭曉時
+ *  變成連續轟炸的彩帶。 */
 const CELEBRATE_ALL_THRESHOLD = 30;
 
 function reducedMotion() {
@@ -46,66 +47,6 @@ function fireConfetti(finale: boolean, theme: PendingReveal["stageTheme"], launc
   launch({ ...palette, ...(theme === "D" ? { shapes: ["square" as const] } : {}), particleCount: finale ? 90 : 55, spread: finale ? 100 : 72, startVelocity: 34, ticks: 140, scalar: finale ? 1 : 0.8, origin: { y: 0.55 } });
 }
 
-type AudioContextLike = AudioContext;
-
-/** 整個舞台分頁共用同一個 AudioContext，不要每位得獎者都新建一個——單輪抽出
- *  上百人時，重複建立／關閉 AudioContext 本身就會造成明顯的音訊卡頓。 */
-function getSharedAudioContext(ref: React.MutableRefObject<AudioContextLike | null>): AudioContextLike | null {
-  if (ref.current) return ref.current;
-  const AudioContextClass = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioContextClass) return null;
-  try {
-    ref.current = new AudioContextClass();
-    return ref.current;
-  } catch {
-    return null;
-  }
-}
-
-/** 用 Web Audio 合成一聲短鈴聲；不內建任何外部音檔，避免授權問題。部分瀏覽器
- * 需要使用者手勢才能播放聲音，播放失敗就靜默略過，不影響畫面流程。 */
-function playChime(context: AudioContextLike) {
-  try {
-    if (context.state === "suspended") void context.resume();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.setValueAtTime(880, context.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(1318.5, context.currentTime + 0.18);
-    gain.gain.setValueAtTime(0.0001, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.22, context.currentTime + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.5);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.55);
-  } catch {
-    /* 播放失敗（例如尚未有使用者互動）就靜默略過 */
-  }
-}
-
-/** 參考前台在轉盤期間播放 roll.mp3；這裡用短促的低音 tick 取代外部音檔，
- *  保留持續滾動的聽覺回饋，同時不把未確認授權的素材打包進 Toolverse。 */
-function playRollingTick(context: AudioContextLike) {
-  try {
-    if (context.state === "suspended") void context.resume();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "triangle";
-    oscillator.frequency.setValueAtTime(180, context.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(120, context.currentTime + 0.06);
-    gain.gain.setValueAtTime(0.0001, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.035, context.currentTime + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.08);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.1);
-  } catch {
-    /* 音效是裝飾效果，播放失敗不得中斷抽獎。 */
-  }
-}
-
 export function EventLotteryStage() {
   const [state, setState] = useState<LotteryEventState>(() => createEmptyEventState());
   const [hydrated, setHydrated] = useState(false);
@@ -121,8 +62,6 @@ export function EventLotteryStage() {
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const winnerAutoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const winnerAutoScrollDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rollingSoundRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const audioContextRef = useRef<AudioContextLike | null>(null);
   // 這一輪抽選（用 drawId 識別）如果曾經被觀察到處於「抽選中」倒數階段，代表這個
   // 分頁是全程在場的——揭曉過程要播動畫、放彩帶、出聲音。如果分頁是在揭曉開始後
   // 才打開或重新整理（例如舞台分頁被關掉又重開），就直接靜靜顯示目前該有的進度，
@@ -147,6 +86,7 @@ export function EventLotteryStage() {
   const sequentialRevealMode = display.phase === "revealed" ? display.pendingReveal.revealMode : null;
   const sequentialRevealTotal = display.phase === "revealed" ? display.pendingReveal.winnerIds.length : 0;
   const visibleCount = display.phase === "revealed" ? visibleWinnerCount(display.pendingReveal, new Date(nowTick)) : 0;
+  const audio = useStageSound(state, display, visibleCount);
   const displayedWinnerIds = display.phase === "revealed"
     ? display.pendingReveal.winnerIds.slice(0, visibleCount)
     : display.phase === "preview" && !previewRolling ? display.winnerIds : [];
@@ -187,14 +127,6 @@ export function EventLotteryStage() {
       if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
       if (winnerAutoScrollRef.current) clearInterval(winnerAutoScrollRef.current);
       if (winnerAutoScrollDelayRef.current) clearTimeout(winnerAutoScrollDelayRef.current);
-      if (rollingSoundRef.current) clearInterval(rollingSoundRef.current);
-      // audioContextRef 是延遲建立的單例（見 getSharedAudioContext），卸載當下的
-      // .current 才是要收掉的那個，不是 mount 當時的快照，故意在 cleanup 裡才讀取。
-      // cleanup 可能因 React StrictMode／HMR 被重入，先清掉 ref 並確認狀態，避免對
-      // 已關閉的 AudioContext 再呼叫 close() 造成未處理的 InvalidStateError。
-      const audioContext = audioContextRef.current;
-      audioContextRef.current = null;
-      if (audioContext && audioContext.state !== "closed") void audioContext.close().catch(() => undefined);
     };
   }, []);
 
@@ -409,25 +341,6 @@ export function EventLotteryStage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [display.phase, state.pendingReveal?.drawId]);
 
-  // 參考前台在抽選期間會持續播放 roll 音效；以固定節奏合成短 tick，避免
-  // 每一個得獎者建立一個獨立音效物件，也讓背景分頁恢復時不必補播歷史音檔。
-  useEffect(() => {
-    if (rollingSoundRef.current) clearInterval(rollingSoundRef.current);
-    rollingSoundRef.current = null;
-    if (holding || (display.phase !== "drawing" && !previewRolling)) return;
-    const soundEnabled = display.phase === "drawing" ? display.pendingReveal.soundEnabled : state.soundEnabled;
-    if (!soundEnabled) return;
-    rollingSoundRef.current = setInterval(() => {
-      const context = getSharedAudioContext(audioContextRef);
-      if (context) playRollingTick(context);
-    }, 150);
-    return () => {
-      if (rollingSoundRef.current) clearInterval(rollingSoundRef.current);
-      rollingSoundRef.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [display.phase, holding, previewRolling, state.pendingReveal?.drawId, state.pendingReveal?.soundEnabled, state.stagePreview?.revealAt, state.soundEnabled]);
-
   // Keep the burst within the fullscreen element, behind the prize and all names.
   useEffect(() => {
     if (!themed || display.phase !== "revealed" || !confettiCanvas.current || reducedMotion()) return;
@@ -436,7 +349,7 @@ export function EventLotteryStage() {
     return () => { launch.reset(); cascade.current = null; };
   }, [themed, display.phase, state.pendingReveal?.drawId]);
 
-  // 慶祝效果（彩帶／音效）：只有全程在場的分頁才播放，且用「目前該顯示到第幾位」
+  // 慶祝效果（彩帶）：只有全程在場的分頁才播放，且用「目前該顯示到第幾位」
   // 跟「上次已經慶祝到第幾位」的差距來補放，就算某一次 tick 一口氣跳過好幾位
   // （分頁剛從背景節流恢復）也只會各自判斷是不是第一位／最後一位，不會補放
   // 中間那些原本就不打算逐一慶祝的名次。
@@ -454,10 +367,6 @@ export function EventLotteryStage() {
       if (celebrateEvery || isFirst || isLast || (pending.revealMode === "batch" && already === 0)) {
         const launch = pending.stageTheme === "classic" ? confetti : cascade.current;
         if (launch && (pending.revealMode !== "simultaneous" || isLast)) fireConfetti(isLast, pending.stageTheme, launch);
-        if (pending.soundEnabled) {
-          const context = getSharedAudioContext(audioContextRef);
-          if (context) playChime(context);
-        }
       }
     }
     celebratedCountsRef.current.set(pending.drawId, visibleCount);
@@ -597,6 +506,7 @@ export function EventLotteryStage() {
       }
       if (event.repeat) return;
       const shortcut = resolveStageShortcut(event.key);
+      if (shortcut === "advance" || event.key.toLowerCase() === "f") audio.enable();
       if (shortcut === "advance") {
         event.preventDefault();
         handleAdvance();
@@ -667,6 +577,8 @@ export function EventLotteryStage() {
       data-ensemble={cinema === "results" && quantity > 1 ? quantity : undefined}
       data-holding={holding || undefined}
       ref={stageRef}
+      onPointerDownCapture={audio.enable}
+      onClickCapture={audio.enable}
       data-theme-stage={stageTheme}
       className={`event-lottery-stage${hasBackground ? " event-lottery-stage-has-image" : ""}`}
       style={hasBackground ? { backgroundImage: `url(${state.backgroundImageDataUrl})` } : undefined}
@@ -676,6 +588,11 @@ export function EventLotteryStage() {
       <div className="event-lottery-stage-scrim" aria-hidden="true" />
       {themed && display.phase === "revealed" && <canvas ref={confettiCanvas} className="cinema-confetti" aria-hidden="true" />}
 
+      {audio.needsUnlock && (display.phase === "idle" || display.phase === "prepared" || holding) && (
+        <button type="button" className="event-lottery-stage-unlock">
+          {audio.failed ? "音效未啟用，點此重試" : "點此啟用舞台音效"}
+        </button>
+      )}
       <button
         className="event-lottery-stage-fullscreen"
         type="button"
