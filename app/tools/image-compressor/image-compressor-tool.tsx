@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { ChangeEvent, DragEvent, useEffect, useRef, useState } from "react";
 import { CountUp } from "@/components/count-up";
 import { createZip, downloadBlob } from "@/lib/download-zip";
@@ -77,21 +79,21 @@ export function ImageCompressorTool() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       if (saved) {
         const options = sanitizeOptions(JSON.parse(saved));
         // 還原此裝置的偏好需要一次性的 client hydration。
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setFormat(options.format); setQuality(options.quality); setMaxEdge(options.maxEdge);
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { draftStorage.removeItem(STORAGE_KEY); }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ format, quality, maxEdge }));
+    draftStorage.setItem(STORAGE_KEY, JSON.stringify({ format, quality, maxEdge }));
   }, [hydrated, format, quality, maxEdge]);
 
   function addFiles(list: FileList | File[] | null) {
