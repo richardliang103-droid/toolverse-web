@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useRef, useState } from "react";
 import { QR_MAX_LENGTH, contrastWarning, qrFilename } from "@/lib/qr";
 import { qrTextForTemplate, type QrTemplate, type WifiAuth } from "@/lib/qr-templates";
@@ -103,21 +105,21 @@ export function QrCodeTool() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = sanitizeStoredState(JSON.parse(saved));
         // 不保存 QR 內容：Wi-Fi 密碼、名片與簡訊都可能是敏感資料。
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setDark(data.dark); setLight(data.light); setLevel(data.level); setSize(data.size);
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { draftStorage.removeItem(STORAGE_KEY); }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ dark, light, level, size }));
+    draftStorage.setItem(STORAGE_KEY, JSON.stringify({ dark, light, level, size }));
   }, [hydrated, dark, light, level, size]);
 
   useEffect(() => {
