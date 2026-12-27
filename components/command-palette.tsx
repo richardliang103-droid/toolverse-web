@@ -37,6 +37,7 @@ export function CommandPalette() {
     setQuery("");
     setActive(0);
     dialog.showModal();
+    dialog.querySelector(".palette-results")?.scrollTo(0, 0);
     inputRef.current?.focus();
   }, []);
 
@@ -47,6 +48,7 @@ export function CommandPalette() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
       const isPaletteKey = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
       if (!isPaletteKey) return;
       // 在輸入框裡也要能開——這是全域導覽，不是文字編輯快速鍵。
@@ -64,11 +66,14 @@ export function CommandPalette() {
   }
 
   function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (results.length === 0) return;
       const delta = event.key === "ArrowDown" ? 1 : -1;
-      setActive((previous) => (previous + delta + results.length) % results.length);
+      const index = (active + delta + results.length) % results.length;
+      setActive(index);
+      document.getElementById(`palette-option-${results[index].slug}`)?.scrollIntoView({ block: "nearest" });
       return;
     }
     if (event.key === "Enter") {
@@ -106,13 +111,17 @@ export function CommandPalette() {
             type="text"
             role="combobox"
             aria-expanded="true"
-            aria-controls="palette-results"
+            aria-controls={results.length ? "palette-results" : undefined}
             aria-activedescendant={results[active] ? `palette-option-${results[active].slug}` : undefined}
             autoComplete="off"
             placeholder="搜尋工具或格式… 例如：甘特、PNG、PDF"
             value={query}
             // 關鍵字改變時選取移回第一筆，否則游標會停在已經被過濾掉的位置。
-            onChange={(event) => { setQuery(event.target.value); setActive(0); }}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActive(0);
+              dialogRef.current?.querySelector(".palette-results")?.scrollTo(0, 0);
+            }}
             onKeyDown={onInputKeyDown}
           />
           {results.length === 0
