@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createSafeMarkdownRenderer } from "@/lib/markdown-safety";
 import { TEXT_TOOL_SLUGS } from "@/lib/handoff";
@@ -35,16 +37,16 @@ export function MarkdownEditorTool() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       // 還原上次的草稿需要一次性的 client hydration。
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (typeof saved === "string" && saved.trim() !== "") setText(saved);
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+      if (typeof saved === "string") setText(saved);
+    } catch { draftStorage.removeItem(STORAGE_KEY); }
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, text);
+    if (hydrated) draftStorage.setItem(STORAGE_KEY, text);
   }, [hydrated, text]);
 
   useEffect(() => {
