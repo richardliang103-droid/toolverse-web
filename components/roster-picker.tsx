@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useState } from "react";
 import { normalizeParticipants } from "@/lib/lottery";
 import { MAX_ROSTERS, ROSTERS_STORAGE_KEY, rosterDefaultName, sanitizeRosters } from "@/lib/rosters";
@@ -19,19 +21,19 @@ export function RosterPicker({ currentText, onLoad }: RosterPickerProps) {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(ROSTERS_STORAGE_KEY);
+      const saved = draftStorage.getItem(ROSTERS_STORAGE_KEY);
       if (saved) {
         // 還原共用名單庫需要一次性的 client hydration。
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setRosters(sanitizeRosters(JSON.parse(saved)));
       }
-    } catch { localStorage.removeItem(ROSTERS_STORAGE_KEY); }
+    } catch { draftStorage.removeItem(ROSTERS_STORAGE_KEY); }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(ROSTERS_STORAGE_KEY, JSON.stringify(rosters));
+    if (hydrated) draftStorage.setItem(ROSTERS_STORAGE_KEY, JSON.stringify(rosters));
   }, [hydrated, rosters]);
 
   function saveCurrent() {
