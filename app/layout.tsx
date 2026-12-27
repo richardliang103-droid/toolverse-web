@@ -4,6 +4,7 @@ import { ClickSpark } from "@/components/click-spark";
 import { RecentToolTracker } from "@/components/personal/recent-tool-tracker";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import "./globals.css";
+import "./interface.css";
 
 export const viewport: Viewport = {
   themeColor: [
