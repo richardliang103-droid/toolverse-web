@@ -113,7 +113,7 @@ export function parsePersonnelRoster(rawText: string, removeDuplicates = true): 
 
   const firstRow = parsed[0].map((field) => field.trim());
   const hasHeader = firstRow.some((field) => isNameHeader(field) || isDepartmentHeader(field));
-  const width = Math.max(2, ...parsed.map((row) => row.length));
+  const width = Math.max(2, firstRow.length);
   const headers = (hasHeader ? firstRow : firstRow.map((_, index) => defaultHeader(index))).slice(0, width);
   while (headers.length < width) headers.push(defaultHeader(headers.length));
   let nameColumn = headers.findIndex(isNameHeader);
