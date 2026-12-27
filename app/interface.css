@@ -1,0 +1,97 @@
+/* Carry the directory's symbol and ink colours into the workspace. */
+.tool-page .tool-title {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.3vw, 18px);
+  min-width: 0;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.tool-title .compact-tool-icon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  font-size: .85em;
+  letter-spacing: normal;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  box-shadow: 0 3px 0 color-mix(in srgb, currentColor 28%, transparent);
+}
+.compact-tool-heading > div { flex-wrap: wrap; }
+.compact-tool-heading .privacy-badge {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.45;
+}
+.tool-intro .tool-title { margin-block: 12px; font-size: clamp(32px, 5vw, 50px); }
+.compact-tool-heading .back-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
+/* Reserve a row so clearing a filter never shifts the grid vertically. */
+.directory-filters { padding-bottom: 8px; }
+.directory-summary {
+  display: flex;
+  align-items: center;
+  grid-column: 1 / -1;
+  min-height: 44px;
+  gap: 14px;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.directory-summary::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.directory-summary p { margin: 0; }
+.directory-summary strong { display: inline-block; color: var(--ink); margin-left: 10px; font-size: 18px; }
+.directory-summary .directory-clear { order: 1; margin: 0; min-height: 36px; }
+.directory-empty { overflow-wrap: anywhere; border: 1px dashed var(--line); border-radius: 14px; }
+.directory-chip-active:hover { color: var(--paper); }
+.directory-page .compact-tool-number { color: var(--muted); }
+.compact-tool-frame .compact-tool {
+  padding-block: 36px 20px;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.compact-tool-frame:focus-within .compact-tool,
+.compact-tool-frame:hover .compact-tool {
+  border-color: var(--ink);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.compact-tool-frame:has(.compact-tool-favorite-active) .compact-tool {
+  background-image: linear-gradient(115deg, color-mix(in srgb, #ed8697 10%, transparent), transparent 55%);
+}
+.directory-page :is(.directory-chip, .compact-tool, .compact-tool-favorite, .directory-clear):focus-visible,
+.tool-page :is(.back-link, .button, .drop-zone):focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.palette-option-active { box-shadow: inset 3px 0 var(--blue); }
+.intake-recommendation-copy { min-width: 0; }
+
+@media (max-width: 640px) {
+  .directory-search { max-width: none; min-width: 0; font-size: 16px; }
+  .directory-chips { gap: 6px; }
+  .directory-chip { min-height: 40px; padding-inline: 12px; }
+  .compact-tool-frame .compact-tool { padding: 16px 52px 16px 14px; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; }
+  .compact-tool-frame .compact-tool-icon { width: 44px; height: 44px; }
+  .compact-tool-frame .compact-tool-number { display: none; }
+  .compact-tool-frame .compact-tool-arrow { position: absolute; bottom: 10px; right: 19px; }
+  .compact-tool-frame .compact-tool-favorite { width: 40px; height: 40px; }
+  .compact-tool-frame .compact-tool-copy small { -webkit-line-clamp: 2; }
+  .compact-tool-heading .tool-title { font-size: clamp(26px, 7.5vw, 34px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tool-title .compact-tool-icon { animation: tool-stamp .36s ease-out; }
+  .directory-summary strong { animation: count-step .2s ease-out; }
+  .compact-tool-favorite-active span { animation: tool-stamp .32s ease-out; }
+  .compact-tool:focus-visible .compact-tool-arrow { transform: translateX(4px); }
+}
+@keyframes tool-stamp {
+  from { transform: rotate(-9deg) scale(.82); }
+  65% { transform: rotate(3deg) scale(1.06); }
+}
+@keyframes count-step { from { transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce), (hover: none) {
+  .compact-tool-frame .compact-tool:hover,
+  .compact-tool-frame .compact-tool:hover :is(.compact-tool-icon, .compact-tool-arrow) { transform: none; }
+  .compact-tool-frame .spotlight-card::before,
+  .compact-tool-frame .spotlight-card::after { display: none; }
+}

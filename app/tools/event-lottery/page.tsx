@@ -1,3 +1,4 @@
+import { ToolTitle } from "@/components/tool-title";
 import type { Metadata } from "next";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ToolInfo } from "@/components/tool-info";
@@ -10,7 +11,7 @@ export default function EventLotteryPage() {
     <main className="tool-page">
       <section className="compact-tool-heading page-shell event-lottery-full-width">
         <div>
-          <h1>活動抽獎控制台</h1>
+          <ToolTitle slug="event-lottery">活動抽獎控制台</ToolTitle>
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <span className="privacy-badge">✓ 名單留在本機；遙控只傳摘要</span>
             <ThemeToggle />
