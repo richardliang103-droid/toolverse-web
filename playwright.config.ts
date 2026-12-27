@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const production = process.env.E2E_NEXT === "1";
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -15,13 +17,17 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
-  projects: [
+  projects: production ? [
+    { name: "next-chrome", use: { ...devices["Desktop Chrome"] } },
+    { name: "next-android", use: { ...devices["Pixel 5"] } },
+    { name: "next-webkit", use: { ...devices["Desktop Safari"] } },
+  ] : [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
-    command: "npm run build && npm run start -- --port 4173",
+    command: production ? "npx next start --hostname 127.0.0.1 --port 4173" : "npm run build && npm run start -- --port 4173",
     url: "http://127.0.0.1:4173",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !production && !process.env.CI,
     timeout: 120_000,
   },
 });
