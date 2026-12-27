@@ -3,7 +3,7 @@ export type Participant = { id: string; label: string };
 /** 每一行都是一張獨立的籤；id 不能以顯示名稱取代，否則同名者會互相影響。 */
 export function normalizeParticipants(rawText: string, removeDuplicates = true): Participant[] {
   const lines = rawText.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
-  const labels = removeDuplicates ? lines.filter((label, index) => lines.indexOf(label) === index) : lines;
+  const labels = removeDuplicates ? [...new Set(lines)] : lines;
   const occurrences = new Map<string, number>();
   return labels.map((label) => {
     const occurrence = occurrences.get(label) ?? 0;
