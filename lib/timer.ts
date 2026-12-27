@@ -1,8 +1,8 @@
 export const MAX_TIMER_MS = 99 * 60_000 + 59_000;
 
-/** 顯示為 MM:SS（不足補零；上限 99:59）。 */
+/** 顯示為 MM:SS（剩餘零頭進位，避免提早顯示 00:00；上限 99:59）。 */
 export function formatClock(ms: number) {
-  const clamped = Math.max(0, Math.min(Math.round(ms / 1000) * 1000, MAX_TIMER_MS));
+  const clamped = Math.max(0, Math.min(Math.ceil(ms / 1000) * 1000, MAX_TIMER_MS));
   const minutes = Math.floor(clamped / 60_000);
   const seconds = Math.floor((clamped % 60_000) / 1000);
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;

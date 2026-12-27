@@ -42,26 +42,17 @@ export function encodeWavPcm16(channels: Float32Array[], sampleRate: number): Ar
 
 /** 秒數顯示：mm:ss.s */
 export function formatSeconds(seconds: number): string {
-  const clamped = Math.max(0, seconds);
-  const minutes = Math.floor(clamped / 60);
-  const rest = clamped - minutes * 60;
+  const ticks = Number.isFinite(seconds) ? Math.max(0, Math.round(seconds * 10)) : 0;
+  const minutes = Math.floor(ticks / 600);
+  const rest = (ticks % 600) / 10;
   return `${String(minutes).padStart(2, "0")}:${rest.toFixed(1).padStart(4, "0")}`;
 }
 
-/** 修剪範圍防呆：0 ≤ start < end ≤ duration，保留至少 0.1 秒（整段不到 0.1
- *  秒的極短音檔則保留整段，不能為了湊滿 0.1 秒而讓 end 超過 duration）。
- *  畫面上的輸入框／滑桿一律用未四捨五入的原始 duration 當 max，所以這裡
- *  的夾限運算也對原始 duration 做，不能先把 duration 本身四捨五入掉——
- *  否則極短音檔（例如 0.03 秒）會被四捨五入成 0.0，start 與 end 一起被壓成
- *  同一個數字，變成「長度 0」的裁切範圍，違反 start < end 這個不變量。
- *  一般情況維持跟畫面 mm:ss.s 顯示一致的 1 位小數；只有整段音檔短於 0.1 秒
- *  這個 1 位小數本身就不夠表示的極端情況，才改用更細的精度確保 start < end
- *  仍然成立。 */
+/** 保留真實尾端，不把短音檔或最後不足 0.1 秒的片段四捨五入掉。 */
 export function clampTrimRange(start: number, end: number, duration: number): { start: number; end: number } {
-  const safeDuration = Math.max(0, duration);
-  const minWindow = Math.min(0.1, safeDuration);
-  const safeStart = Math.min(Math.max(0, start), Math.max(0, safeDuration - minWindow));
-  const safeEnd = Math.max(safeStart + minWindow, Math.min(end, safeDuration));
-  const precision = safeDuration < 0.1 ? 3 : 1;
-  return { start: Number(safeStart.toFixed(precision)), end: Number(safeEnd.toFixed(precision)) };
+  if (!Number.isFinite(duration) || duration <= 0) return { start: 0, end: 0 };
+  if (duration <= 0.1) return { start: 0, end: duration };
+  const from = Math.min(duration - 0.1, Math.max(0, Number.isFinite(start) ? start : 0));
+  const to = Math.min(duration, Math.max(from + 0.1, Number.isFinite(end) ? end : duration));
+  return { start: from, end: to };
 }

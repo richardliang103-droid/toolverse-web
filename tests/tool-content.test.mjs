@@ -39,3 +39,9 @@ test("filterTools：關鍵字與分類過濾", () => {
   assert.deepEqual(filterTools("QR", "image"), []);
   assert.equal(filterTools("不存在的工具xyz", "all").length, 0);
 });
+
+test("全形輸入與多個搜尋詞可跨名稱和格式比對", () => {
+  assert.ok(filterTools("  ＰＮＧ　裁切 ", "all").some((tool) => tool.slug === "image-crop"));
+  assert.deepEqual(filterTools("  表格   ＣＳＶ ", "all"), filterTools("csv 表格", "all"));
+  assert.equal(filterTools("現場 無相符關鍵字", "all").length, 0);
+});

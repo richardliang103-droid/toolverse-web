@@ -26,19 +26,35 @@ function promisify<T>(request: IDBRequest<T>): Promise<T> {
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 function openDatabase(): Promise<IDBDatabase> {
-  dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
+    let blocked = false;
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(ITEM_STORE)) db.createObjectStore(ITEM_STORE, { keyPath: "id" });
       if (!db.objectStoreNames.contains(BLOB_STORE)) db.createObjectStore(BLOB_STORE, { keyPath: "key" });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      if (blocked) { db.close(); return; }
+      const reset = () => {
+        if (dbPromise === opening) dbPromise = null;
+      };
+      db.onversionchange = () => { db.close(); reset(); };
+      db.onclose = reset;
+      resolve(db);
+    };
     request.onerror = () => reject(request.error ?? new Error("無法開啟工作區資料庫"));
     // 另一個分頁擋住升級時給明確錯誤，不要無聲卡住。
-    request.onblocked = () => reject(new Error("另一個 ToolVerse 分頁正在使用工作區，請關掉其他分頁後重試。"));
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("另一個 ToolVerse 分頁正在使用工作區，請關掉其他分頁後重試。"));
+    };
   });
-  return dbPromise;
+  dbPromise = opening;
+  void opening.catch(() => { if (dbPromise === opening) dbPromise = null; });
+  return opening;
 }
 
 /** 交易完成才算成功——`put` 的 request 成功不代表交易已經落地。 */

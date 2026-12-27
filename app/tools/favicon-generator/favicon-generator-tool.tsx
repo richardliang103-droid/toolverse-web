@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createZip, downloadBlob } from "@/lib/download-zip";
 import { FAVICON_SIZES, faviconHtmlSnippet, faviconInitials, faviconManifestSnippet } from "@/lib/favicon";
@@ -81,20 +83,20 @@ export function FaviconGeneratorTool() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = sanitizeStoredState(JSON.parse(saved));
         // 還原偏好需要一次性的 client hydration；圖片模式不還原（圖不留存）。
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setMode("text"); setText(data.text); setBg(data.bg); setFg(data.fg); setShape(data.shape);
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { draftStorage.removeItem(STORAGE_KEY); }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode: "text", text, bg, fg, shape }));
+    if (hydrated) draftStorage.setItem(STORAGE_KEY, JSON.stringify({ mode: "text", text, bg, fg, shape }));
   }, [hydrated, text, bg, fg, shape]);
 
   // 重繪主預覽畫布。

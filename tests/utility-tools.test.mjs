@@ -106,3 +106,10 @@ test("qr: contrast warnings and filename slug", () => {
   assert.equal(qrFilename("https://example.com/path?q=1"), "qrcode-example-com-path-q-1");
   assert.equal(qrFilename("   "), "qrcode-toolverse");
 });
+
+test("倒數：不提前歸零或提早跳過一秒", () => {
+  assert.equal(formatClock(1), "00:01");
+  assert.equal(formatClock(1001), "00:02");
+  assert.equal(formatClock(60001), "01:01");
+  assert.equal(formatClock(-100), "00:00");
+});

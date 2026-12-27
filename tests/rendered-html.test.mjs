@@ -33,6 +33,7 @@ test("serves a deployment version endpoint for production verification", async (
 
 test("server-renders all tool routes", async () => {
   const routes = [
+    ["/tools/live-quiz", /連線準備中/],
     ["/tools/lottery", /開始抽選/],
     ["/tools/background-remover", /把圖片拖到這裡/],
     ["/tools/ai-flowchart", /描述你的流程/],

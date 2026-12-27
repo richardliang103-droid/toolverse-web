@@ -62,7 +62,7 @@ export function AudioTrimmerTool() {
     if (!context) return;
     context.clearRect(0, 0, width, height);
     const data = buffer.getChannelData(0);
-    const samplesPerPixel = Math.max(1, Math.floor(data.length / width));
+    const samplesPerPixel = data.length / width;
     const mid = height / 2;
     const startX = buffer.duration > 0 ? Math.floor((selStart / buffer.duration) * width) : 0;
     const endX = buffer.duration > 0 ? Math.ceil((selEnd / buffer.duration) * width) : width;
@@ -73,8 +73,9 @@ export function AudioTrimmerTool() {
     for (let x = 0; x < width; x += 1) {
       let min = 1;
       let max = -1;
-      const from = x * samplesPerPixel;
-      for (let s = from; s < from + samplesPerPixel && s < data.length; s += 1) {
+      const from = Math.floor(x * samplesPerPixel);
+      const to = Math.min(data.length, Math.ceil((x + 1) * samplesPerPixel));
+      for (let s = from; s < to; s += 1) {
         const value = data[s];
         if (value < min) min = value;
         if (value > max) max = value;
@@ -142,7 +143,7 @@ export function AudioTrimmerTool() {
       bufferRef.current = buffer;
       setFileName(file.name);
       setDuration(buffer.duration);
-      const initialEnd = Number(buffer.duration.toFixed(1));
+      const initialEnd = buffer.duration;
       setStart(0);
       setEnd(initialEnd);
       requestAnimationFrame(() => drawWaveform(buffer, 0, initialEnd));
@@ -169,8 +170,8 @@ export function AudioTrimmerTool() {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(context.destination);
-    source.onended = () => { stopPreview(); };
-    source.start(0, start, Math.max(0.1, end - start));
+    source.onended = () => { if (playbackRef.current?.source === source) stopPreview(); };
+    source.start(0, start, end - start);
     playbackRef.current = { context, source };
     setPlaying(true);
   }
@@ -305,18 +306,18 @@ export function AudioTrimmerTool() {
           <p className="audio-file-line"><strong>{fileName}</strong><span className="panel-meta">總長 {formatSeconds(duration)}</span></p>
           <div className="audio-range-fields">
             <label className="field-label" htmlFor="audio-start">開始（秒）
-              <input id="audio-start" className="number-input audio-number" type="number" min={0} max={Math.max(0, duration - 0.1)} step={0.1} value={start} onChange={(event) => applyRange(Number(event.target.value), end)} />
+              <input id="audio-start" className="number-input audio-number" type="number" min={0} max={Math.max(0, duration - 0.1)} step="any" value={Number(start.toFixed(6))} onChange={(event) => applyRange(Number(event.target.value), end)} />
             </label>
             <label className="field-label" htmlFor="audio-end">結束（秒）
-              <input id="audio-end" className="number-input audio-number" type="number" min={0.1} max={duration} step={0.1} value={end} onChange={(event) => applyRange(start, Number(event.target.value))} />
+              <input id="audio-end" className="number-input audio-number" type="number" min={Math.min(0.1, duration)} max={duration} step="any" value={Number(end.toFixed(6))} onChange={(event) => applyRange(start, Number(event.target.value))} />
             </label>
             <span className="audio-selection-length">選取 {formatSeconds(end - start)}</span>
           </div>
           <label className="field-label" htmlFor="audio-start-slider">開始位置
-            <input id="audio-start-slider" type="range" min={0} max={duration} step={0.1} value={start} onChange={(event) => applyRange(Number(event.target.value), end)} />
+            <input id="audio-start-slider" type="range" min={0} max={Math.max(0, duration - 0.1)} step="any" value={start} onChange={(event) => applyRange(Number(event.target.value), end)} />
           </label>
           <label className="field-label" htmlFor="audio-end-slider">結束位置
-            <input id="audio-end-slider" type="range" min={0} max={duration} step={0.1} value={end} onChange={(event) => applyRange(start, Number(event.target.value))} />
+            <input id="audio-end-slider" type="range" min={Math.min(0.1, duration)} max={duration} step="any" value={end} onChange={(event) => applyRange(start, Number(event.target.value))} />
           </label>
           <div className="result-actions">
             <button className="button button-small button-secondary" type="button" onClick={previewSelection}>{playing ? "■ 停止" : "▶ 試聽選取段"}</button>

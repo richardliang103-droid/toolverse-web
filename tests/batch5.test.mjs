@@ -128,3 +128,38 @@ test("wav：秒數格式與範圍防呆", () => {
   assert.deepEqual(clampTrimRange(0, 5, 0.07), { start: 0, end: 0.07 });
   assert.deepEqual(clampTrimRange(0.01, 0.02, 0.03), { start: 0, end: 0.03 });
 });
+
+test("csv：引號內的換行和標點不影響分隔符，支援短列與 CR", () => {
+  const source = '"姓名,職稱";備註\r"小明,主任";"多行\n地址,備註"\r小華';
+  assert.equal(detectDelimiter(source), ";");
+  assert.deepEqual(parseDelimited(source, ";"), [["姓名,職稱","備註"],["小明,主任","多行\n地址,備註"],["小華",""]]);
+  assert.equal(detectDelimiter("SEP=;\ra,b;c"), ";");
+  assert.equal(detectDelimiter("姓名\t單位\n王\t甲\n陳"), "\t");
+  assert.deepEqual(parseDelimited('英吋,數量\n12",2\n6",1'), [["英吋","數量"],['12"',"2"],['6"',"1"]]);
+  assert.deepEqual(parseDelimited("sep=|\n資料"), [["sep=|"],["資料"]]);
+});
+
+test("csv：空字串單欄可往返，空白行仍略過", () => {
+  const rows = [["文字"], [""], ['他說 "好"'], [""]];
+  assert.deepEqual(parseDelimited(toDelimitedText(rows)), rows);
+});
+
+test("csv：重複欄名與自動補上的欄名不可吃掉其他資料", () => {
+  const json = toJsonText([["姓名", " 姓名 ", "姓名 (2)", "", "欄位4"], ["甲", "乙", "丙", "丁", "戊"]], true);
+  assert.deepEqual(JSON.parse(json), [{ 姓名: "甲", "姓名 (3)": "乙", "姓名 (2)": "丙", "欄位4 (2)": "丁", 欄位4: "戊" }]);
+});
+
+test("csv：大量短列不展開為函式參數，過度補齊在配置前就停止", () => {
+  assert.equal(parseDelimited("a,b\n".repeat(150000)).length, 150000);
+  assert.throws(() => parseDelimited("a\nb\nc,d,e", ",", 8), /上限/);
+});
+
+test("音訊：時間進位、極短音檔和尾端都不超出真實長度", () => {
+  assert.equal(formatSeconds(59.99), "01:00.0");
+  assert.equal(formatSeconds(119.96), "02:00.0");
+  for (const duration of [0.00002, 0.0979, 0.10001, 1.06, 59.99]) {
+    const { start, end } = clampTrimRange(100, 101, duration);
+    assert.ok(start >= 0 && start < end && end <= duration);
+    assert.equal(clampTrimRange(0, duration, duration).end, duration);
+  }
+});

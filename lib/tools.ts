@@ -64,11 +64,11 @@ function inputFormatTerms(slug: string): string {
 
 /** 首頁與 ⌘K 搜尋：比對名稱、描述、slug、分類與可接受格式，不分大小寫。 */
 export function filterTools(query: string, category: CategoryId | "all"): Tool[] {
-  const keyword = query.trim().toLowerCase();
+  const terms = query.normalize("NFKC").trim().toLowerCase().split(/\s+/).filter(Boolean);
   return tools.filter((tool) => {
     if (category !== "all" && tool.category !== category) return false;
-    if (keyword === "") return true;
-    const haystack = `${tool.name} ${tool.description} ${tool.slug} ${categoryLabel(tool.category)} ${inputFormatTerms(tool.slug)}`.toLowerCase();
-    return haystack.includes(keyword);
+    if (!terms.length) return true;
+    const haystack = `${tool.name} ${tool.description} ${tool.slug} ${categoryLabel(tool.category)} ${inputFormatTerms(tool.slug)}`.normalize("NFKC").toLowerCase();
+    return terms.every((term) => haystack.includes(term));
   });
 }

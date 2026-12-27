@@ -25,7 +25,15 @@ export function splitFileName(name: string): { stem: string; extension: string |
  */
 export function safeFileName(name: string): string {
   const cleaned = name.replace(UNSAFE_CHARACTERS, "").replace(/\s+/g, " ").trim();
-  return cleaned === "" || cleaned === "." || cleaned === ".." ? "未命名檔案" : cleaned.slice(0, 180);
+  if (!cleaned || cleaned === "." || cleaned === "..") return "未命名檔案";
+  const dot = cleaned.lastIndexOf(".");
+  const suffix = dot > 0 && cleaned.length - dot <= 24 ? cleaned.slice(dot) : "";
+  return fitName(cleaned.slice(0, cleaned.length - suffix.length), suffix);
+}
+
+function fitName(stem: string, suffix: string): string {
+  const prefix = stem.slice(0, 180 - suffix.length).replace(/[\uD800-\uDBFF]$/, "");
+  return prefix + suffix;
 }
 
 /**
@@ -39,17 +47,17 @@ export function uniqueFileName(taken: Iterable<string>, desired: string): string
   const safe = safeFileName(desired);
   if (!used.has(safe.toLowerCase())) return safe;
 
-  const { stem, extension } = splitFileName(safe);
+  const split = splitFileName(safe);
+  const stem = (split.extension?.length ?? 0) > 24 ? safe : split.stem;
+  const extension = safe.slice(stem.length);
   const numbered = NUMBERED_SUFFIX.exec(stem);
   const base = numbered ? numbered[1] : stem;
   let counter = numbered ? Number(numbered[2]) + 1 : 2;
-
-  // 上限只是防呆：正常情況下第一輪就找得到空位。
-  for (; counter < 10_000; counter += 1) {
-    const candidate = `${base} (${counter})${extension ?? ""}`;
+  if (!Number.isSafeInteger(counter) || counter > Number.MAX_SAFE_INTEGER - used.size) counter = 2;
+  for (;; counter++) {
+    const candidate = fitName(base, ` (${counter})${extension}`);
     if (!used.has(candidate.toLowerCase())) return candidate;
   }
-  return `${base} (${Date.now()})${extension ?? ""}`;
 }
 
 /**

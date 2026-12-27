@@ -59,6 +59,22 @@ function toWorkspaceError(error: unknown): unknown {
 export class WorkspaceRepository {
   readonly backendKind: WorkspaceBlobBackend["kind"];
 
+  // Keep read/modify/write operations together. Separate tabs use the same
+  // lock name. Without Web Locks the shared repository still queues this tab.
+  #writes: Promise<void> = Promise.resolve();
+
+  #mutate<T>(work: () => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      if (typeof window !== "undefined" && window.navigator.locks?.request) {
+        return await window.navigator.locks.request("toolverse:workspace:write", work);
+      }
+      return work();
+    };
+    const result = this.#writes.then(run);
+    this.#writes = result.then(() => {}, () => {});
+    return result;
+  }
+
   #metadata: WorkspaceMetadataStore;
   #blobs: WorkspaceBlobBackend;
   #readBackends: Map<WorkspaceBlobBackend["kind"], WorkspaceBlobBackend>;
@@ -97,6 +113,10 @@ export class WorkspaceRepository {
    * 時則把剛寫進去的 Blob 收回來，不留孤兒佔用空間。
    */
   async save(input: WorkspaceSaveInput): Promise<WorkspaceItem> {
+    return this.#mutate(() => this.#save(input));
+  }
+
+  async #save(input: WorkspaceSaveInput): Promise<WorkspaceItem> {
     const nowMs = this.#now();
     const existing = await this.#metadata.list();
     const name = uniqueFileName(existing.map((item) => item.name), input.name);
@@ -168,19 +188,27 @@ export class WorkspaceRepository {
   /**
    * 刪除項目。
    *
-   * 先刪 Blob 再刪 metadata，而且 Blob 刪失敗也要繼續走完：使用者按下刪除，
+   * 先移除 metadata，失敗時保留可讀的 Blob：使用者按下刪除，
    * 要的是「清單上不見」。萬一真的留下孤兒 Blob，`clear()` 會整個清掉。
    */
   async remove(id: string): Promise<boolean> {
+    return this.#mutate(() => this.#remove(id));
+  }
+
+  async #remove(id: string): Promise<boolean> {
     const item = await this.#metadata.get(id);
     if (!item) return false;
-    await this.#backendFor(item).remove(item.storageKey).catch(() => {});
     await this.#metadata.remove(id);
+    await this.#backendFor(item).remove(item.storageKey).catch(() => {});
     return true;
   }
 
   /** 切換保留狀態。取消保留時要重新給一個到期時間，否則它會永遠留著。 */
   async setPinned(id: string, pinned: boolean): Promise<WorkspaceItem | null> {
+    return this.#mutate(() => this.#setPinned(id, pinned));
+  }
+
+  async #setPinned(id: string, pinned: boolean): Promise<WorkspaceItem | null> {
     const item = await this.#metadata.get(id);
     if (!item) return null;
     const nowMs = this.#now();
@@ -196,8 +224,12 @@ export class WorkspaceRepository {
 
   /** 清空整個工作區，包含任何殘留的孤兒 Blob。所有後端都要清，不只目前在用的那個。 */
   async clear(): Promise<void> {
-    for (const backend of this.#readBackends.values()) await backend.clear().catch(() => {});
+    return this.#mutate(() => this.#clear());
+  }
+
+  async #clear(): Promise<void> {
     await this.#metadata.clear();
+    for (const backend of this.#readBackends.values()) await backend.clear().catch(() => {});
   }
 
   /**
@@ -206,9 +238,20 @@ export class WorkspaceRepository {
    * pinned 的項目永遠不在名單裡——見 `selectExpired()`。
    */
   async cleanup(): Promise<number> {
+    return this.#mutate(() => this.#cleanup());
+  }
+
+  async #cleanup(): Promise<number> {
     const expired = selectExpired(await this.#metadata.list(), this.#now());
-    for (const item of expired) await this.remove(item.id);
-    return expired.length;
+    let removed = 0;
+    for (const item of expired) {
+      const latest = await this.#metadata.get(item.id);
+      if (!latest || !selectExpired([latest], this.#now()).length) continue;
+      await this.#metadata.remove(latest.id);
+      await this.#backendFor(latest).remove(latest.storageKey).catch(() => {});
+      removed++;
+    }
+    return removed;
   }
 
   /** 內容相同的其他項目，供介面提示重複。 */

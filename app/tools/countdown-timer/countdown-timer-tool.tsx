@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useRef, useState, type WheelEvent } from "react";
 import { MAX_TIMER_MS, clampTimerMs, computeLaps, formatClock, formatStopwatch, isWarningZone } from "@/lib/timer";
 
@@ -93,20 +95,20 @@ export function CountdownTimerTool() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = JSON.parse(saved) as Record<string, unknown>;
         // 還原上次使用的時長需要一次性的 client hydration。
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setTotalMs(sanitizeDuration(data.totalMs)); setRemainingMs(sanitizeDuration(data.totalMs)); setSoundOn(data.soundOn !== false); setSegments(sanitizeSegments(data.segments)); setMode(data.mode === "stopwatch" || data.mode === "clock" ? data.mode : "countdown");
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { draftStorage.removeItem(STORAGE_KEY); }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify({ totalMs, soundOn, segments, mode }));
+    if (hydrated) draftStorage.setItem(STORAGE_KEY, JSON.stringify({ totalMs, soundOn, segments, mode }));
   }, [hydrated, totalMs, soundOn, segments, mode]);
 
   // 以結束時間戳計算剩餘，interval 只負責重繪 — 背景分頁或節流也不會不準。
@@ -201,7 +203,7 @@ export function CountdownTimerTool() {
   }, [mode, phase, remainingMs]);
 
   function applyDuration(ms: number) {
-    const clamped = sanitizeDuration(ms);
+    const clamped = Math.min(99 * 60_000, Math.max(60_000, clampTimerMs(ms)));
     setTotalMs(clamped);
     setRemainingMs(clamped);
     setPhase("idle");
@@ -241,7 +243,11 @@ export function CountdownTimerTool() {
   /** 分鐘輸入框的 blur／Enter 提交：把草稿字串解析成分鐘數，無效輸入就還原顯示。 */
   function commitMinutesDraft() {
     const parsed = Math.round(Number(minutesDraft));
-    if (Number.isFinite(parsed) && parsed > 0) applyDuration(parsed * 60_000);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const minutes = Math.min(99, parsed);
+      setMinutesDraft(String(minutes));
+      applyDuration(minutes * 60_000);
+    }
     else setMinutesDraft(String(Math.round(totalMs / 60_000)));
   }
 
@@ -259,6 +265,7 @@ export function CountdownTimerTool() {
 
   function stopwatchPause() {
     stopwatchBaseRef.current = stopwatchBaseRef.current + Date.now() - stopwatchStartedRef.current;
+    setStopwatchMs(stopwatchBaseRef.current);
     setStopwatchRunning(false);
   }
 
@@ -271,7 +278,8 @@ export function CountdownTimerTool() {
 
   /** 記一圈：存當下的累計時間，單圈耗時與最快／最慢由 computeLaps 從這份累計清單算出。 */
   function recordLap() {
-    setLaps((previous) => [...previous, stopwatchMs]);
+    const elapsed = stopwatchBaseRef.current + Date.now() - stopwatchStartedRef.current;
+    setLaps((previous) => [...previous, elapsed]);
   }
 
   async function toggleFullscreen() {
