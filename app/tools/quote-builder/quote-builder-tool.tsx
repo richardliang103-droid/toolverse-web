@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useRef, useState } from "react";
 import {
   MAX_ITEMS,
@@ -51,10 +53,10 @@ export function QuoteBuilderTool() {
   useEffect(() => {
     let restored: Quote | null = null;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       if (saved) restored = sanitizeQuote(JSON.parse(saved));
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      draftStorage.removeItem(STORAGE_KEY);
     }
     // 還原此裝置的草稿需要一次性的 client hydration；hydrated 必須在 quote 之後
     // 才翻成 true，下面那個存檔 effect 才不會在還原完成前把草稿蓋掉。
@@ -66,7 +68,7 @@ export function QuoteBuilderTool() {
   useEffect(() => {
     if (!hydrated || !quote) return;
     try {
-      localStorage.setItem(STORAGE_KEY, serializeQuote(quote));
+      draftStorage.setItem(STORAGE_KEY, serializeQuote(quote));
     } catch {
       // 儲存空間滿了或被瀏覽器擋下時，繼續讓使用者編輯，不打斷流程。
     }
