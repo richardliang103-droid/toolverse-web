@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { test, expect } from "@playwright/test";
 
 test("窄螢幕的搜尋面板會捲動到所選項目，中文選字不會跳頁", async ({ page }) => {
@@ -27,7 +28,7 @@ test("題庫尚未填完時重新整理仍保留進度，但不能開局", async
   await page.reload();
   await expect(question).toHaveValue("還在編輯的題目");
   await page.getByRole("button", { name: "單人試玩" }).click();
-  await expect(page.getByRole("alert")).toContainText("請填妥");
+  await expect(page.getByRole("alert").filter({ hasText: "請填妥" })).toBeVisible();
 });
 
 test("禁用本機儲存仍可編輯，顯示未儲存提示", async ({ page }) => {
@@ -63,7 +64,7 @@ test("表格可跨頁編輯原始列，JSON 保留同名欄與最後一列", asy
   expect(data[300]).toEqual({ 姓名: "A300", "姓名 (2)": "尾列" });
 });
 
-test("活動連結不進導覽快取，離線不顯示工具箱入口", async ({ page, context }) => {
+test("活動連結不進導覽快取，離線不顯示工具箱入口", async ({ page, context, browserName, request }) => {
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
@@ -73,8 +74,46 @@ test("活動連結不進導覽快取，離線不顯示工具箱入口", async ({
   await expect(page.getByRole("button", { name: "加入房間" })).toBeVisible();
   await expect(page.getByRole("link")).toHaveCount(0);
   expect(await page.evaluate(async () => !!(await caches.match(location.href)))).toBe(false);
-  await context.setOffline(true);
-  await page.goto("/tools/live-quiz?join=offline", { waitUntil: "domcontentloaded" });
+  if (browserName === "webkit") {
+    // WebKit's offline emulation can abort navigation before worker dispatch.
+    // Serve the built worker unchanged and drop the upstream connection instead.
+    const sw = await request.get("/sw.js");
+    expect(sw.ok()).toBe(true);
+    const script = await sw.text();
+    const server = createServer((req, res) => {
+      if (req.url === "/sw.js") {
+        res.writeHead(200, { "Content-Type": "application/javascript" });
+        res.end(script);
+      } else if (req.url === "/" || req.url === "/offline") {
+        res.writeHead(200, { "Content-Type": "text/html" });
+        res.end("<!doctype html><title>Worker host</title>");
+      } else {
+        req.socket.destroy();
+      }
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string") throw Error("Missing test port");
+      const origin = "http://127.0.0.1:" + address.port;
+      await page.goto(origin + "/");
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.register("/sw.js");
+        await navigator.serviceWorker.ready;
+      });
+      await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+      await page.goto(origin + "/tools/live-quiz?join=offline", { waitUntil: "domcontentloaded" });
+    } finally {
+      server.close();
+      server.closeAllConnections();
+    }
+  } else {
+    await context.setOffline(true);
+    await page.goto("/tools/live-quiz?join=offline", { waitUntil: "domcontentloaded" });
+  }
   await expect(page.getByRole("heading", { name: "目前無法連線" })).toBeVisible();
   await expect(page.getByRole("link")).toHaveCount(0);
 });
