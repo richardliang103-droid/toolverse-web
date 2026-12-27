@@ -411,7 +411,7 @@ export function CalendarTool() {
               </div>
               <div className="cal-hero-meta" suppressHydrationWarning>
                 <span className="cal-hero-weekday">{WEEKDAY_FULL[selectedWeekday]}</span>
-                <span className="cal-hero-rel">{relativeText}</span>
+                {selectedIso !== todayIso && <span className="cal-hero-rel">{relativeText}</span>}
                 {selectedHoliday && <span className="cal-hero-holiday-pill">{selectedHoliday.name}</span>}
               </div>
             </div>
@@ -557,15 +557,6 @@ export function CalendarTool() {
                   </button>
                 </div>
               ))}
-
-              {!selectedHoliday && selectedMemos.length === 0 && (
-                <div className="cal-pill-item is-empty">
-                  <span className="cal-pill-bar" aria-hidden="true" />
-                  <span className="cal-pill-name" suppressHydrationWarning>
-                    {selectedMonth} 月 {selectedDay} 日沒有國定假日或備忘
-                  </span>
-                </div>
-              )}
             </div>
 
             <button
@@ -627,9 +618,9 @@ export function CalendarTool() {
             </form>
           )}
 
-          {/* 本月國定假日快覽 + 官方資料來源 */}
-          <div className="cal-foot">
-            {monthHolidays.length > 0 && (
+          {/* 本月國定假日快覽 */}
+          {monthHolidays.length > 0 && (
+            <div className="cal-foot">
               <div className="cal-holiday-strip" aria-label="本月國定假日">
                 <span className="cal-holiday-strip-label">本月假日</span>
                 <div className="cal-holiday-chips">
@@ -650,16 +641,8 @@ export function CalendarTool() {
                   })}
                 </div>
               </div>
-            )}
-
-            <p className="cal-footnote">
-              週末與國定假日資料來自行政院人事行政總處
-              <a href="https://data.gov.tw/dataset/14718" target="_blank" rel="noopener noreferrer">
-                政府行政機關辦公日曆表
-              </a>
-              （含農曆節日與補假，目前涵蓋 2026～2027 年）。個人備忘與配色設定僅儲存在此瀏覽器本機。
-            </p>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </section>

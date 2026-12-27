@@ -1544,7 +1544,6 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 }
 .cal-pill-bar { flex: 0 0 auto; width: 4px; height: 26px; border-radius: 2px; background: var(--cal-sun); }
 .cal-pill-bar-memo { background: var(--cal-memo); }
-.cal-pill-item.is-empty .cal-pill-bar { background: var(--cal-ink-3); }
 .cal-pill-badge {
   flex: 0 0 auto;
   padding: 2px 8px;
@@ -1556,7 +1555,6 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 }
 .cal-pill-time { flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: var(--cal-ink-2); font-variant-numeric: tabular-nums; }
 .cal-pill-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 650; color: var(--cal-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-pill-item.is-empty .cal-pill-name { color: var(--cal-ink-2); font-weight: 500; }
 .cal-pill-meta, .cal-pill-place { flex: 0 2 auto; min-width: 0; max-width: 30%; font-size: 12.5px; color: var(--cal-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-pill-del {
   flex: 0 0 auto;
@@ -1631,9 +1629,29 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 .cal-holiday-chip strong { font-variant-numeric: tabular-nums; }
 .cal-holiday-chip:hover { transform: translateY(-1px); }
 .cal-holiday-chip.is-active { box-shadow: inset 0 0 0 1.5px var(--cal-sun); }
-.cal-footnote { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--cal-ink-2); }
-.cal-footnote a { color: var(--cal-ink); text-decoration: underline; text-underline-offset: 3px; }
-.cal-stage[data-cal-skin="aurora"] .cal-footnote a { color: #9be8f2; }
+.cal-footnote { margin-block: 0; padding-bottom: 36px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.cal-footnote a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.tool-page:has(> .cal-footnote) .tool-info { margin-bottom: 24px; }
+
+/* 寬螢幕把選取日期與備忘放在月曆旁，保留週曆原本的緊湊排列。 */
+@media (min-width: 1000px) {
+  .cal-stage:has(.cal-grid-month) { padding-block: 26px; }
+  .cal-card:has(.cal-grid-month) {
+    display: grid;
+    width: min(1060px, 100%);
+    grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto auto auto auto auto 1fr;
+    column-gap: 32px;
+    padding: 26px;
+    align-items: start;
+  }
+  .cal-card:has(.cal-grid-month) > .cal-topbar { grid-column: 1 / -1; margin-bottom: 18px; }
+  .cal-card:has(.cal-grid-month) > .cal-tray-wrap { grid-column: 2; grid-row: 2 / 7; }
+  .cal-card:has(.cal-grid-month) > .cal-hero { margin-top: 0; }
+  .cal-card:has(.cal-grid-month) > .cal-utility-bar { margin-bottom: 0; }
+  .cal-card:has(.cal-grid-month) .cal-field-row { flex-wrap: wrap; }
+  .cal-card:has(.cal-grid-month) .cal-field:last-child { flex-basis: 100%; }
+}
 
 @media (max-width: 640px) {
   .cal-stage { padding: 14px 10px; border-radius: 24px; }
