@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePersonalTools } from "@/components/personal/use-personal-tools";
 import { ToolCard } from "@/components/tool-card";
-import { CATEGORIES, filterTools, type CategoryId } from "@/lib/tools";
+import { CATEGORIES, tools, filterTools, type CategoryId } from "@/lib/tools";
 
 function isTypingTarget(element: EventTarget | null) {
   if (!(element instanceof HTMLElement)) return false;
@@ -72,7 +72,19 @@ export function ToolDirectory() {
         </div>
       </div>
       <section className="compact-tool-grid page-shell" id="tools" aria-label="工具列表">
-        <p className="sr-only" role="status" aria-live="polite">找到 {visible.length} 個工具</p>
+        <div className="directory-summary">
+          <p role="status" aria-live="polite" aria-atomic="true">
+            {CATEGORIES.find((item) => item.id === category)?.label ?? "所有工具"}
+            <strong key={visible.length}>{visible.length}</strong> / {tools.length}
+          </p>
+          {(query || category !== "all") && (
+            <button type="button" className="directory-clear" onClick={() => {
+              setQuery("");
+              setCategory("all");
+              searchRef.current?.focus();
+            }}>清除條件</button>
+          )}
+        </div>
         {visible.map((tool, index) => (
           <ToolCard
             className={`compact-tool compact-tool-${tool.accent}`}
@@ -92,7 +104,7 @@ export function ToolDirectory() {
           </ToolCard>
         ))}
         {visible.length === 0 && (
-          <p className="directory-empty">找不到符合「{query}」的工具。<button className="directory-clear" type="button" onClick={() => { setQuery(""); setCategory("all"); }}>清除條件</button></p>
+          <p className="directory-empty">找不到符合「{query}」的工具。請換個關鍵字或清除條件。</p>
         )}
       </section>
     </>

@@ -17,9 +17,9 @@ export function Entrance({ children }: { children: ReactNode }) {
       if (targets.length === 0) return;
       const timeline = gsap.timeline({ defaults: { ease: "power3.out", duration: 0.7 } });
       timeline.from(targets, { y: 26, stagger: { each: 0.045, from: "start" }, clearProps: "transform" });
-      const cards = gsap.utils.toArray<HTMLElement>(".compact-tool");
+      const cards = gsap.utils.toArray<HTMLElement>(".compact-tool-frame");
       if (cards.length > 0) {
-        timeline.from(cards, { y: 30, duration: 0.6, stagger: { each: 0.03 }, clearProps: "transform" }, "-=0.5");
+        timeline.from(cards, { y: 16, duration: 0.4, stagger: { amount: 0.36 }, clearProps: "transform" }, "-=0.5");
       }
     }, scopeRef);
     return () => ctx.revert();
