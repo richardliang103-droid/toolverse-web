@@ -1,3 +1,4 @@
+import { ToolTitle } from "@/components/tool-title";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
@@ -10,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function SubtitleEditorPage() {
-  return <main className="tool-page"><SiteHeader /><section className="compact-tool-heading page-shell"><Link className="back-link" href="/">← 所有工具</Link><div><h1>字幕編輯器</h1><span className="privacy-badge">✓ 字幕只在此裝置處理</span></div></section><SubtitleEditorTool /><ToolInfo slug="subtitle-editor" /></main>;
+  return <main className="tool-page"><SiteHeader /><section className="compact-tool-heading page-shell"><Link className="back-link" href="/">← 所有工具</Link><div><ToolTitle slug="subtitle-editor">字幕編輯器</ToolTitle><span className="privacy-badge">✓ 字幕只在此裝置處理</span></div></section><SubtitleEditorTool /><ToolInfo slug="subtitle-editor" /></main>;
 }
