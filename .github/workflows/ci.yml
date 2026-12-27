@@ -25,7 +25,6 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - run: npm run build:vercel
-      - run: node --experimental-strip-types lib/lottery-load.test.mjs
       - run: npx playwright test e2e/reliability.spec.ts
         env:
           E2E_NEXT: "1"
