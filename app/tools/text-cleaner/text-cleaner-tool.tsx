@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useMemo, useState } from "react";
 import { CountUp } from "@/components/count-up";
 import { DEFAULT_CLEANER_OPTIONS, cleanText, textStats } from "@/lib/text-cleaner";
@@ -42,19 +44,19 @@ export function TextCleanerTool() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       if (saved) {
         // 還原此裝置的偏好需要一次性的 client hydration。
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setOptions(sanitizeOptions(JSON.parse(saved)));
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { draftStorage.removeItem(STORAGE_KEY); }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+    if (hydrated) draftStorage.setItem(STORAGE_KEY, JSON.stringify(options));
   }, [hydrated, options]);
 
   const handoffStatus = useTextHandoff("text-cleaner", (incoming) => setInput(incoming));
