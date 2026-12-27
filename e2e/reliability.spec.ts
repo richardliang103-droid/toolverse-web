@@ -117,3 +117,47 @@ test("活動連結不進導覽快取，離線不顯示工具箱入口", async ({
   await expect(page.getByRole("heading", { name: "目前無法連線" })).toBeVisible();
   await expect(page.getByRole("link")).toHaveCount(0);
 });
+
+test("尾牙控制台與舞台同步，關閉再開及匯入備份可復原活動", async ({ page, context }) => {
+  await page.goto("/tools/event-lottery");
+  const settings = page.getByRole("tab", { name: "活動設定" });
+  await settings.click();
+  const input = page.locator("#event-title");
+  const openStage = async () => {
+    const opened = context.waitForEvent("page");
+    await page.getByRole("link", { name: /開啟舞台展示/ }).click();
+    const stage = await opened;
+    await expect(stage.locator("h1")).toBeVisible();
+    return stage;
+  };
+  const setTitle = async (title: string) => {
+    await input.fill(title);
+    await input.press("Enter");
+  };
+  const original = "彩排 A";
+  const stage = await openStage();
+  await setTitle(original);
+  await expect(stage.locator("h1")).toHaveText(original);
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", {name: "📦 匯出備份", exact: true}).click();
+  const download = await saved;
+  const stream = await download.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const buffer = Buffer.concat(chunks);
+  expect(JSON.parse(buffer.toString("utf8")).state.eventTitle).toBe(original);
+
+  await stage.close();
+  await page.reload();
+  await settings.click();
+  await expect(input).toHaveValue(original);
+  const reopened = await openStage();
+  await expect(reopened.locator("h1")).toHaveText(original);
+  await setTitle("彩排 B");
+  await expect(reopened.locator("h1")).toHaveText("彩排 B");
+  await page.getByLabel("匯入活動備份 JSON", {exact:true}).setInputFiles({
+    name: "rehearsal.json", mimeType: "application/json", buffer,
+  });
+  await expect(reopened.locator("h1")).toHaveText(original);
+  await expect(input).toHaveValue(original);
+});
