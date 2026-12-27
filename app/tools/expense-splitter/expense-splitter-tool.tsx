@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { SendToTools } from "@/components/send-to-tools";
 import { TEXT_TOOL_SLUGS } from "@/lib/handoff";
@@ -42,7 +44,7 @@ export function ExpenseSplitterTool() {
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = draftStorage.getItem(STORAGE_KEY);
       if (stored) {
         const draft = sanitizeExpenseSplitDraft(JSON.parse(stored));
         // localStorage 草稿只能在 client hydration 後讀回；寫入 effect 已以 hydrated 避免覆蓋既有草稿。
@@ -51,14 +53,14 @@ export function ExpenseSplitterTool() {
         setExpenses(draft.expenses);
       }
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      draftStorage.removeItem(STORAGE_KEY);
     }
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ participants, expenses }));
+    draftStorage.setItem(STORAGE_KEY, JSON.stringify({ participants, expenses }));
   }, [hydrated, participants, expenses]);
 
   const result = useMemo(() => calculateExpenseSplit(participants, expenses), [participants, expenses]);
