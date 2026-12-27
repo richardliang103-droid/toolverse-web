@@ -25,7 +25,9 @@ export function ToolDirectory() {
     const handleKeyDown = (event: KeyboardEvent) => {
       // 命令面板開著時，這些鍵歸它管：Esc 應該只關閉面板，
       // 不該順手把首頁的搜尋條件也清掉。
-      if (document.querySelector("dialog[open]")) return;
+      if (event.isComposing || event.keyCode === 229 || event.defaultPrevented ||
+          event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return;
+      if (event.target !== searchRef.current && isTypingTarget(event.target)) return;
       if (event.key === "/" && !isTypingTarget(event.target)) {
         event.preventDefault();
         searchRef.current?.focus();
