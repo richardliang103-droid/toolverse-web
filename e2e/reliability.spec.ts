@@ -166,6 +166,14 @@ test("月曆預設純白配色，可切換星夜配色、週月檢視並保存�
   await page.goto("/tools/calendar");
   const stage = page.locator(".cal-stage");
   await expect(stage).toHaveAttribute("data-cal-skin", "white");
+  await expect(stage).not.toContainText("就是今天");
+  await expect(stage).not.toContainText("沒有國定假日或備忘");
+  await expect(page.locator("main > .cal-footnote:last-child a")).toHaveAttribute("href", "https://data.gov.tw/dataset/14718");
+  if ((page.viewportSize()?.width ?? 0) >= 1000) {
+    const hero = await page.locator(".cal-hero").boundingBox();
+    const tray = await page.locator(".cal-tray-wrap").boundingBox();
+    expect(hero!.x + hero!.width).toBeLessThan(tray!.x);
+  }
   await expect(page.getByRole("gridcell")).toHaveCount(42);
 
   await page.getByRole("button", { name: "週曆", exact: true }).click();
