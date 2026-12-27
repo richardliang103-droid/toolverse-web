@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildMonthGrid, shiftMonth } from "../lib/calendar/month-grid.ts";
+import { buildMonthGrid, buildWeekGrid, relativeDayLabel, shiftDays, shiftMonth } from "../lib/calendar/month-grid.ts";
 import { HOLIDAYS_TW, holidayFor } from "../lib/calendar/holidays-tw.ts";
 
 test("buildMonthGrid：固定 42 格，週日開頭、週六結尾", () => {
@@ -63,6 +63,27 @@ test("shiftMonth：加減月份正確跨年", () => {
   assert.deepEqual(shiftMonth(2026, 12, 1), { year: 2027, month: 1 });
   assert.deepEqual(shiftMonth(2026, 7, 1), { year: 2026, month: 8 });
   assert.deepEqual(shiftMonth(2026, 7, -7), { year: 2025, month: 12 });
+});
+
+test("buildWeekGrid：固定 7 格（週日至週六）且正確跨月跨年", () => {
+  const week = buildWeekGrid("2026-12-31", new Date(2026, 11, 27));
+  assert.equal(week.length, 7);
+  assert.equal(week[0].weekday, 0);
+  assert.equal(week[0].date, "2026-12-27");
+  assert.equal(week[0].isToday, true);
+  assert.equal(week[6].weekday, 6);
+  assert.equal(week[6].date, "2027-01-02");
+  assert.equal(week[6].inCurrentMonth, false);
+});
+
+test("shiftDays 與 relativeDayLabel：正確跨月跨年並回傳中文相對天數", () => {
+  assert.equal(shiftDays("2026-12-27", 7).date, "2027-01-03");
+  assert.equal(shiftDays("2026-01-01", -1).date, "2025-12-31");
+  assert.equal(relativeDayLabel("2026-12-27", "2026-12-27"), "就是今天");
+  assert.equal(relativeDayLabel("2026-12-28", "2026-12-27"), "明天");
+  assert.equal(relativeDayLabel("2026-12-26", "2026-12-27"), "昨天");
+  assert.equal(relativeDayLabel("2027-01-01", "2026-12-27"), "還有 5 天");
+  assert.equal(relativeDayLabel("2026-12-25", "2026-12-27"), "2 天前");
 });
 
 test("holidayFor：查得到官方公告的國定假日（含農曆節日與補假），查不到就回 null 不硬猜", () => {
