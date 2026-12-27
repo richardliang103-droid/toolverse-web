@@ -150,9 +150,17 @@ test("commitAcceptedCommand：可把活動 stateRevision 寫入 command log", ()
 });
 
 test("acquireRemoteHostLock：不支援 Web Locks 的環境安全停用遠端 host", async () => {
-  const lock = await acquireRemoteHostLock("session-1");
-  assert.equal(lock.acquired, false);
-  lock.release();
+  // Node 24 also ships navigator.locks. Model a browser without Web Locks explicitly.
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
+  try {
+    const lock = await acquireRemoteHostLock("session-1");
+    assert.equal(lock.acquired, false);
+    lock.release();
+  } finally {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else delete globalThis.navigator;
+  }
 });
 
 test("buildHostStatus：idle 狀態摘要不含任何參加者或得獎者個資，只有非敏感欄位", () => {
