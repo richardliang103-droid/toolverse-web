@@ -1,4 +1,5 @@
 "use client";
+import { DraftWarning, draftStorage } from "@/components/draft-storage";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
@@ -47,6 +48,19 @@ const sample: Question[] = [
 const chars = "ABCD";
 const base = "/tools/live-quiz";
 const saved = "toolverse:quiz:draft:1";
+// Drafts can contain empty or duplicate answers mid-edit. Use strict
+// validation only for import, practice and starting an actual game.
+function isDraft(value: unknown): value is { title: string; deck: Question[]; speed: boolean; at?: number } {
+  if (!value || typeof value !== "object") return false;
+  const { title, speed, deck } = value as Record<string, unknown>;
+  return typeof title === "string" && typeof speed === "boolean" &&
+    Array.isArray(deck) && deck.length > 0 && deck.length <= 100 &&
+    deck.every((q) => q && typeof q.text === "string" && Array.isArray(q.options) &&
+      q.options.length >= 2 && q.options.length <= 4 &&
+      q.options.every((o: unknown) => typeof o === "string") &&
+      Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length &&
+      Number.isFinite(q.seconds));
+}
 function check(deck: Question[]) {
   if (deck.length < 1 || deck.length > 100) throw Error("請設定 1 至 100 題");
   deck.forEach(({ text, options, correct, seconds }, i) => {
@@ -304,9 +318,10 @@ export default function Quiz() {
       setPin(code);
       if (mode === "home") {
         try {
-          const draft = JSON.parse(localStorage.getItem(saved) || "null");
-          if (draft) {
-            check(draft.deck);
+          const draft = JSON.parse(draftStorage.getItem(saved) || "null");
+          if (isDraft(draft)) {
+            const index = draft.at ?? 0;
+            if (Number.isInteger(index) && index >= 0 && index < draft.deck.length) setAt(index);
             setDeck(draft.deck);
             setTitle(draft.title);
             setSpeed(draft.speed);
@@ -335,10 +350,8 @@ export default function Quiz() {
   }, []);
   useEffect(() => {
     if (!ready || room || entry !== "home") return;
-    try {
-      localStorage.setItem(saved, JSON.stringify({ title, deck, speed }));
-    } catch {}
-  }, [title, deck, speed, ready, room, entry]);
+    draftStorage.setItem(saved, JSON.stringify({ title, deck, speed, at }));
+  }, [title, deck, speed, at, ready, room, entry]);
   const code = room?.code,
     phase = room?.phase,
     host = room?.host;
@@ -543,6 +556,7 @@ export default function Quiz() {
           {feedback}
           {entry === "home" && (
             <>
+              <DraftWarning />
               <div className="lq-line">
                 <h2>主持人題庫</h2>
                 <small>{deck.length} QUESTIONS</small>
@@ -685,7 +699,7 @@ export default function Quiz() {
                   建立房間 →
                 </button>
               </div>
-              <p>題庫草稿保留在此瀏覽器。匯入會取代目前題庫，請先下載備份。單人試玩不需雲端連線。</p>
+              <p>未填完的題目也會在此瀏覽器暫存。匯入會取代目前題庫，請先下載備份。單人試玩不需雲端連線。</p>
             </>
           )}
         </div>
