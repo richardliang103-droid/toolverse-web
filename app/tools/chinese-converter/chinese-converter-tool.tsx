@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { textStats } from "@/lib/text-cleaner";
 import { TEXT_TOOL_SLUGS } from "@/lib/handoff";
@@ -41,20 +43,20 @@ export function ChineseConverterTool() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = sanitizeStoredState(JSON.parse(saved));
         // 還原此裝置的偏好需要一次性的 client hydration。
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setDirection(data.direction); setTaiwanPhrases(data.taiwanPhrases);
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { draftStorage.removeItem(STORAGE_KEY); }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify({ direction, taiwanPhrases }));
+    if (hydrated) draftStorage.setItem(STORAGE_KEY, JSON.stringify({ direction, taiwanPhrases }));
   }, [hydrated, direction, taiwanPhrases]);
 
   useEffect(() => {
