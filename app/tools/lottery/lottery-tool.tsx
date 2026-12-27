@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import gsap from "gsap";
@@ -74,25 +76,28 @@ export function LotteryTool() {
   const [copied, setCopied] = useState(false);
   const [theme, setTheme] = useState<WheelTheme>("wa");
 
+  const [hydrated, setHydrated] = useState(false);
   const wheelRef = useRef<LotteryWheelHandle>(null);
   const winnerListRef = useRef<HTMLDivElement>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY) ?? draftStorage.getItem(LEGACY_STORAGE_KEY);
       if (!saved) return;
       const data = sanitizeStoredState(JSON.parse(saved));
-      localStorage.removeItem(LEGACY_STORAGE_KEY);
       // Restoring device-local preferences requires a one-time client hydration.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setRaw(data.raw); setCount(data.count); setDedupe(data.dedupe); setExclude(data.exclude); setPreviousWinnerIds(data.previousWinnerIds); setHistory(data.history); setTheme(data.theme);
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { draftStorage.removeItem(STORAGE_KEY); } finally { setHydrated(true); }
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ raw, count, dedupe, exclude, previousWinnerIds, history, theme }));
-  }, [raw, count, dedupe, exclude, previousWinnerIds, history, theme]);
+    if (!hydrated) return;
+    if (draftStorage.setItem(STORAGE_KEY, JSON.stringify({ raw, count, dedupe, exclude, previousWinnerIds, history, theme }))) {
+      draftStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+  }, [hydrated, raw, count, dedupe, exclude, previousWinnerIds, history, theme]);
 
   useEffect(() => () => { if (flashTimerRef.current) clearTimeout(flashTimerRef.current); }, []);
 
