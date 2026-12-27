@@ -375,3 +375,42 @@ test("isQuotaError：認得三種表現方式", () => {
   assert.equal(isQuotaError(new Error("The quota has been exceeded.")), true);
   assert.equal(isQuotaError(new Error("something else")), false);
 });
+
+test("長檔名與同名副本保留副檔名，避免截斷表情字元", () => {
+  const name = "a".repeat(175) + "🌱工作表.XLSX";
+  const first = safeFileName(name);
+  const second = uniqueFileName([first], name);
+  for (const value of [first, second]) {
+    assert.ok(value.length <= 180);
+    assert.ok(value.endsWith(".XLSX"));
+    assert.equal(value, value.toWellFormed());
+  }
+  assert.notEqual(first, second);
+});
+
+test("Workspace：同時儲存同名檔案會取得不同檔名", async () => {
+  const { repository } = makeRepository();
+  const batch = await Promise.all(["a","b","c"].map((text) => repository.save({ name: "圖.png", blob: blobOf(text) })));
+  assert.deepEqual(batch.map((item) => item.name), ["圖.png", "圖 (2).png", "圖 (3).png"]);
+  assert.deepEqual(await Promise.all(batch.map(async (item) => (await repository.read(item.id)).text())), ["a","b","c"]);
+});
+
+test("Workspace：同時點保留與清理時不會根據舊清單刪檔", async () => {
+  const { repository } = makeRepository({ ttlMs: 0 });
+  const item = await repository.save({ name: "重要", blob: blobOf("keep") });
+  const [, removed] = await Promise.all([repository.setPinned(item.id, true), repository.cleanup()]);
+  assert.equal(removed, 0);
+  assert.equal((await repository.get(item.id)).pinned, true);
+  assert.equal(await (await repository.read(item.id)).text(), "keep");
+});
+
+test("Workspace：清單刪除失敗保留內容，下一筆仍能成功", async () => {
+  const { repository, metadata } = makeRepository();
+  const item = await repository.save({ name: "筆記", blob: blobOf("note") });
+  const remove = metadata.remove;
+  metadata.remove = async () => { throw new Error("busy"); };
+  await assert.rejects(repository.remove(item.id), /busy/);
+  assert.equal(await (await repository.read(item.id)).text(), "note");
+  metadata.remove = remove;
+  assert.equal(await repository.remove(item.id), true);
+});
