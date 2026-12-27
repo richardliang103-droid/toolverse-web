@@ -161,3 +161,34 @@ test("尾牙控制台與舞台同步，關閉再開及匯入備份可復原活�
   await expect(reopened.locator("h1")).toHaveText(original);
   await expect(input).toHaveValue(original);
 });
+
+test("月曆預設純白配色，可切換星夜配色、週月檢視並保存本機備忘", async ({ page }) => {
+  await page.goto("/tools/calendar");
+  const stage = page.locator(".cal-stage");
+  await expect(stage).toHaveAttribute("data-cal-skin", "white");
+  await expect(page.getByRole("gridcell")).toHaveCount(42);
+
+  await page.getByRole("button", { name: "週曆", exact: true }).click();
+  await expect(page.getByRole("gridcell")).toHaveCount(7);
+  await page.getByRole("button", { name: "月曆", exact: true }).click();
+  await expect(page.getByRole("gridcell")).toHaveCount(42);
+
+  await page.getByRole("button", { name: "星夜" }).click();
+  await expect(stage).toHaveAttribute("data-cal-skin", "aurora");
+
+  await page.getByRole("button", { name: "新增當日備忘" }).click();
+  await page.getByLabel("事項").fill("牙醫回診");
+  await page.getByLabel("地點（選填）").fill("信義診所");
+  await page.getByRole("button", { name: "加入備忘" }).click();
+  await expect(page.getByText("牙醫回診")).toBeVisible();
+
+  await page.reload();
+  await expect(stage).toHaveAttribute("data-cal-skin", "aurora");
+  await expect(page.getByText("牙醫回診")).toBeVisible();
+
+  await page.getByRole("button", { name: "刪除備忘 牙醫回診" }).click();
+  await expect(page.getByText("牙醫回診")).toHaveCount(0);
+  await page.getByRole("button", { name: "純白" }).click();
+  await expect(stage).toHaveAttribute("data-cal-skin", "white");
+});
+
