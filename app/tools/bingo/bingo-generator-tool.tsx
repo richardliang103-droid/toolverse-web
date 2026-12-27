@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BINGO_COLUMN_LETTERS,
@@ -80,7 +82,7 @@ export function BingoGeneratorTool() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = sanitizeStoredBingo(JSON.parse(saved));
         // 還原此裝置的題庫、卡片與叫號進度需要一次性的 client hydration。
@@ -93,14 +95,14 @@ export function BingoGeneratorTool() {
         setDrawnKeys(data.drawn);
       }
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      draftStorage.removeItem(STORAGE_KEY);
     }
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode, preset, wordsRaw, count, cards, drawn: drawnKeys }));
+    draftStorage.setItem(STORAGE_KEY, JSON.stringify({ mode, preset, wordsRaw, count, cards, drawn: drawnKeys }));
   }, [hydrated, mode, preset, wordsRaw, count, cards, drawnKeys]);
 
   useEffect(() => {
