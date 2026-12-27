@@ -1,5 +1,7 @@
 "use client";
 
+import { draftStorage } from "@/components/draft-storage";
+
 import { useEffect, useRef, useState } from "react";
 import { GANTT_COLORS, collectDependents, createSampleProject, criticalPathIds, addDays, diffDays, fromCsv, isValidIsoDate, newId, normalizeProject, toCsv, toMermaid, todayIso, wouldCreateCycle } from "@/lib/gantt";
 import type { GanttColor, GanttProject, GanttTask, GanttView } from "@/lib/gantt";
@@ -48,16 +50,16 @@ export function GanttTool() {
   useEffect(() => {
     let restored: GanttProject | null = null;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = draftStorage.getItem(STORAGE_KEY);
       if (saved) restored = normalizeProject(JSON.parse(saved))?.project ?? null;
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { draftStorage.removeItem(STORAGE_KEY); }
     // 還原此裝置的專案需要一次性的 client hydration。
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setProject(restored ?? createSampleProject());
   }, []);
 
   useEffect(() => {
-    if (project) localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+    if (project) draftStorage.setItem(STORAGE_KEY, JSON.stringify(project));
   }, [project]);
 
   const view = project?.view;
