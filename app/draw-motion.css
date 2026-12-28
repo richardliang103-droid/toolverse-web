@@ -121,3 +121,15 @@
   65% { transform: translate(-9px,-12px) rotate(-28deg); }
   100% { transform: translate(-5px,-2px) rotate(-14deg); }
 }
+
+.groups-workspace .panel-tinted { scroll-margin-top: 84px; }
+.groups-split { width: 100%; margin-bottom: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .group-card:not(.group-card-locked) .group-member-row {
+    animation: group-arrival .38s cubic-bezier(.2,.85,.35,1.2) backwards;
+  }
+  @keyframes group-arrival {
+    from { opacity: 0; transform: translate(-14px, 6px) scale(.96); }
+    to { opacity: 1; transform: none; }
+  }
+}
