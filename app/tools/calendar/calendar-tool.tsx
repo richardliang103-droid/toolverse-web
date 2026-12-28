@@ -20,7 +20,7 @@ import {
   shiftDays,
   shiftMonth,
 } from "@/lib/calendar/month-grid";
-import { HOLIDAYS_TW, holidayFor } from "@/lib/calendar/holidays-tw";
+import { HOLIDAYS_TW, holidayFor, workdaysBetween } from "@/lib/calendar/holidays-tw";
 
 type CalendarSkin = "white" | "aurora";
 type CalendarView = "month" | "week";
@@ -180,6 +180,7 @@ export function CalendarTool() {
   const monthHolidays = HOLIDAYS_TW.filter((h) => h.date.startsWith(monthPrefix));
   const selectedHoliday = holidayFor(selectedIso);
   const selectedMemos = memos[selectedIso] ?? [];
+  const workdays = workdaysBetween(todayIso, selectedIso);
   const relativeText = relativeDayLabel(selectedIso, todayIso);
   const todayLabel = `${today.getFullYear()} 年 ${today.getMonth() + 1} 月 ${today.getDate()} 日（週${WEEKDAY_SHORT[today.getDay()]}）`;
   const isOnToday = year === today.getFullYear() && month === today.getMonth() + 1 && selectedIso === todayIso;
@@ -411,7 +412,12 @@ export function CalendarTool() {
               </div>
               <div className="cal-hero-meta" suppressHydrationWarning>
                 <span className="cal-hero-weekday">{WEEKDAY_FULL[selectedWeekday]}</span>
-                {selectedIso !== todayIso && <span className="cal-hero-rel">{relativeText}</span>}
+                {selectedIso !== todayIso && <>
+                  <span className="cal-hero-rel">{relativeText}</span>
+                  <span className="cal-hero-rel" title="不計起日，計入迄日，排除週末、國定假日與補假">
+                    {workdays === null ? "工作日資料限 2026～2027 年" : `${workdays} 個工作日`}
+                  </span>
+                </>}
                 {selectedHoliday && <span className="cal-hero-holiday-pill">{selectedHoliday.name}</span>}
               </div>
             </div>
@@ -438,7 +444,7 @@ export function CalendarTool() {
                 onClick={jumpToday}
                 disabled={isOnToday}
               >
-                回到本月
+                回到今日
               </button>
             </div>
           </div>
