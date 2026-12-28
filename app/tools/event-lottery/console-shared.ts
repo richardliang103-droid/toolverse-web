@@ -65,7 +65,7 @@ type DecodedUploadImage = {
   close: () => void;
 };
 
-/** 依參考專案的 800px 寬度／JPEG 方式縮圖，再加上 Toolverse 的容量上限保護。 */
+/** 解碼上傳圖片，保留透明通道供縮圖使用。 */
 async function decodeUploadImage(file: File): Promise<DecodedUploadImage> {
   if (typeof createImageBitmap === "function") {
     try {
@@ -106,23 +106,39 @@ export async function resizeImageToDataUrl(file: File, maxWidth = 800, quality =
   if (file.size > 15 * 1024 * 1024) throw new Error("圖片檔案過大，上限 15MB");
   const image = await decodeUploadImage(file);
   try {
-    const scale = Math.min(1, maxWidth / image.width);
-    const width = Math.max(1, Math.round(image.width * scale));
-    const height = Math.max(1, Math.round(image.height * scale));
+    // 同時限制長邊，避免直式大圖在檢查透明度時配置過大的像素陣列。
+    const scale = Math.min(1, maxWidth / Math.max(image.width, image.height));
     const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
     const context = canvas.getContext("2d");
     if (!context) throw new Error("這個瀏覽器不支援圖片處理");
-    image.draw(context, width, height);
-    let currentQuality = quality;
-    let dataUrl = canvas.toDataURL("image/jpeg", currentQuality);
-    while (dataUrl.length > MAX_IMAGE_DATA_URL_LENGTH && currentQuality > 0.3) {
-      currentQuality -= 0.15;
-      dataUrl = canvas.toDataURL("image/jpeg", currentQuality);
+    image.draw(context, canvas.width, canvas.height);
+
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let format = "image/jpeg";
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] < 255) {
+        format = "image/webp";
+        break;
+      }
     }
-    if (dataUrl.length > MAX_IMAGE_DATA_URL_LENGTH) throw new Error("圖片處理後仍太大，請換一張較小的圖片");
-    return dataUrl;
+
+    // 不支援 WebP 編碼時，Canvas 回傳 PNG。PNG 不受品質參數影響，改縮尺寸。
+    for (;;) {
+      let currentQuality = quality;
+      let dataUrl = canvas.toDataURL(format, currentQuality);
+      while (dataUrl.length > MAX_IMAGE_DATA_URL_LENGTH && currentQuality > 0.3 && !dataUrl.startsWith("data:image/png")) {
+        currentQuality = Math.max(0.3, currentQuality - 0.15);
+        dataUrl = canvas.toDataURL(format, currentQuality);
+      }
+      if (dataUrl === "data:,") throw new Error("圖片編碼失敗");
+      if (dataUrl.length <= MAX_IMAGE_DATA_URL_LENGTH) return dataUrl;
+      if (Math.max(canvas.width, canvas.height) <= 256) throw new Error("圖片處理後仍太大，請換一張較小的圖片");
+      canvas.width = Math.max(1, Math.floor(canvas.width * 0.8));
+      canvas.height = Math.max(1, Math.floor(canvas.height * 0.8));
+      image.draw(context, canvas.width, canvas.height);
+    }
   } finally {
     image.close();
   }
