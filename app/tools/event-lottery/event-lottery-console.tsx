@@ -1,5 +1,7 @@
 "use client";
 
+import { ImportDialog, useImportDialog } from "./import-dialog";
+
 import { PresentationControls } from "./presentation-controls";
 
 import type { MouseEvent } from "react";
@@ -417,10 +419,12 @@ export function EventLotteryConsole() {
     });
   }
 
+  const importDialog = useImportDialog();
+
   function applyParticipantCsv(text: string, rosterId = effectiveCsvRosterId) {
-    if (!rosterId) { showNotice("請先選擇要匯入到哪個名單群組", "error"); return; }
+    if (!rosterId) { importDialog.setError("請先選擇要匯入到哪個名單群組"); return; }
     const { rows, warnings } = parseParticipantsCsv(text);
-    if (rows.length === 0) { showNotice("這份 CSV 沒有可用的資料列", "error"); return; }
+    if (rows.length === 0) { importDialog.setError("這份 CSV 沒有可用的資料列"); return; }
     const duplicateRows = rows.filter((row) => Boolean(row.employeeId && state.participants.some((participant) => participant.employeeId === row.employeeId)));
     if (duplicateRows.length > 0) {
       const sameRosterCount = duplicateRows.filter((row) => state.participants.some((participant) => participant.employeeId === row.employeeId && participant.rosterId === rosterId)).length;
@@ -430,7 +434,7 @@ export function EventLotteryConsole() {
         otherRosterCount > 0 ? `${otherRosterCount} 筆跨名單重複在確認後會新增` : "",
       ].filter(Boolean).join("；");
       if (!window.confirm(`發現 ${duplicateRows.length} 筆已存在的員工編號。\n${details}\n\n確定要繼續匯入嗎？`)) {
-        showNotice("已取消 CSV 匯入");
+        importDialog.setError("已取消 CSV 匯入");
         return;
       }
     }
@@ -439,6 +443,7 @@ export function EventLotteryConsole() {
       allowCrossRosterDuplicates: duplicateRows.length > 0,
     });
     commit({ ...state, participants: result.participants });
+    importDialog.ref.current?.close();
     const messages = [`已匯入 ${result.added} 位${result.updated > 0 ? `，更新 ${result.updated} 位` : ""}`];
     if (warnings.length > 0) messages.push(...warnings);
     if (result.skipped.length > 0) messages.push(`略過 ${result.skipped.length} 位重複員工編號：${result.skipped.slice(0, 5).join("、")}${result.skipped.length > 5 ? "…" : ""}`);
@@ -452,7 +457,7 @@ export function EventLotteryConsole() {
       setParticipantCsvDetectedEncoding(decoded.encoding);
       applyParticipantCsv(decoded.text, rosterId);
     } catch {
-      showNotice("讀取名單檔案失敗，請確認是 CSV 或 .xlsx 檔", "error");
+      importDialog.setError("讀取名單檔案失敗，請確認是 CSV 或 .xlsx 檔");
     }
   }
 
@@ -780,7 +785,38 @@ export function EventLotteryConsole() {
           {renderRosterCards()}
 
           <div className="event-lottery-subsection">
-            <h3>手動新增參加者</h3>
+            <div className="event-import-heading">
+              <h3>手動新增參加者</h3>
+              <ImportDialog dialog={importDialog} subject="參加者">
+                <p className="lottery-panel-note">欄位：部門,姓名,員工編號（可含標題列，也支援自訂欄位順序）。可上傳 CSV 或 .xlsx 範本檔；CSV 會自動辨識 UTF-8／Big5／Windows-1252 編碼。重複員工編號會先確認；同一名單會更新，跨名單則依確認結果新增。{participantCsvDetectedEncoding && <span>本次讀取：{encodingLabel(participantCsvDetectedEncoding)}</span>}</p>
+                <div className="event-lottery-inline-form">
+                  <select className="key-input" value={effectiveCsvRosterId} onChange={(event) => setCsvRosterId(event.target.value)} aria-label="CSV 匯入到哪個名單群組">
+                    {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
+                  </select>
+                  <select className="key-input" value={participantCsvEncoding} onChange={(event) => setParticipantCsvEncoding(event.target.value as TextEncodingPreference)} aria-label="CSV 編碼">
+                    <option value="auto">自動偵測</option>
+                    <option value="utf-8">UTF-8</option>
+                    <option value="big5">Big5／ANSI 繁中</option>
+                    <option value="windows-1252">Windows-1252／ANSI 西文</option>
+                  </select>
+                  <HelpTooltip text="從本機選擇 .csv 或 .xlsx 參加者名單檔（尚未匯入，需再按「上傳」才會寫入）。" label="說明：選擇參加者檔案">
+                    <button className="button button-small button-secondary" type="button" onClick={() => csvFileInputRef.current?.click()} disabled={state.rosters.length === 0}>選擇 CSV／Excel 檔案</button>
+                  </HelpTooltip>
+                  <input ref={csvFileInputRef} className="file-input" type="file" accept="text/csv,.csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="選擇參加者 CSV 或 Excel 檔案" onChange={(event) => setParticipantCsvFile(event.target.files?.[0] ?? null)} />
+                  <span className="panel-meta" title={participantCsvFile?.name}>{participantCsvFile?.name ?? "尚未選擇檔案"}</span>
+                  <HelpTooltip text="將選取的 CSV／Excel 匯入上方指定群組；重複員工編號會先詢問是否更新或跨組新增。" label="說明：上傳參加者名單">
+                    <button className="button button-small button-blue" type="button" onClick={() => void importDialog.run(uploadParticipantCsv)} disabled={!participantCsvFile || state.rosters.length === 0}>上傳</button>
+                  </HelpTooltip>
+                  <HelpTooltip text="下載含範例欄位的 .xlsx 範本檔（部門、姓名、員工編號），填寫後可直接選檔匯入。" label="說明：下載人員名單範例 (CSV 區塊)">
+                    <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
+                  </HelpTooltip>
+                </div>
+                <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n部門,姓名,員工編號\n業務部,小明,E001"} value={csvText} onChange={(event) => setCsvText(event.target.value)} />
+                <HelpTooltip text="解析上方文字框的 CSV 內容並匯入指定名單群組；若員工編號重複會先詢問是否更新或跨組新增。" label="說明：匯入貼上的參加者內容">
+                  <button className="button button-small button-secondary" type="button" onClick={() => applyParticipantCsv(csvText)} disabled={!csvText.trim() || state.rosters.length === 0}>匯入貼上的內容</button>
+                </HelpTooltip>
+              </ImportDialog>
+            </div>
             <div className="event-lottery-inline-form">
               <input className="key-input" type="text" placeholder="部門（可空白）" value={manualDepartment} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualDepartment(event.target.value)} />
               <input className="key-input" type="text" placeholder="姓名 *" value={manualName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualName(event.target.value)} />
@@ -792,37 +828,6 @@ export function EventLotteryConsole() {
                 <button className="button button-small button-blue" type="button" onClick={handleAddParticipant} disabled={state.rosters.length === 0}>＋ 新增</button>
               </HelpTooltip>
             </div>
-          </div>
-
-          <div className="event-lottery-subsection">
-            <h3>CSV／Excel 匯入</h3>
-            <p className="lottery-panel-note">欄位：部門,姓名,員工編號（可含標題列，也支援自訂欄位順序）。可上傳 CSV 或 .xlsx 範本檔；CSV 會自動辨識 UTF-8／Big5／Windows-1252 編碼。重複員工編號會先確認；同一名單會更新，跨名單則依確認結果新增。{participantCsvDetectedEncoding && <span>本次讀取：{encodingLabel(participantCsvDetectedEncoding)}</span>}</p>
-            <div className="event-lottery-inline-form">
-              <select className="key-input" value={effectiveCsvRosterId} onChange={(event) => setCsvRosterId(event.target.value)} aria-label="CSV 匯入到哪個名單群組">
-                {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
-              </select>
-              <select className="key-input" value={participantCsvEncoding} onChange={(event) => setParticipantCsvEncoding(event.target.value as TextEncodingPreference)} aria-label="CSV 編碼">
-                <option value="auto">自動偵測</option>
-                <option value="utf-8">UTF-8</option>
-                <option value="big5">Big5／ANSI 繁中</option>
-                <option value="windows-1252">Windows-1252／ANSI 西文</option>
-              </select>
-              <HelpTooltip text="從本機選擇 .csv 或 .xlsx 參加者名單檔（尚未匯入，需再按「上傳」才會寫入）。" label="說明：選擇參加者檔案">
-                <button className="button button-small button-secondary" type="button" onClick={() => csvFileInputRef.current?.click()} disabled={state.rosters.length === 0}>選擇 CSV／Excel 檔案</button>
-              </HelpTooltip>
-              <input ref={csvFileInputRef} className="file-input" type="file" accept="text/csv,.csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="選擇參加者 CSV 或 Excel 檔案" onChange={(event) => setParticipantCsvFile(event.target.files?.[0] ?? null)} />
-              <span className="panel-meta" title={participantCsvFile?.name}>{participantCsvFile?.name ?? "尚未選擇檔案"}</span>
-              <HelpTooltip text="將選取的 CSV／Excel 匯入上方指定群組；重複員工編號會先詢問是否更新或跨組新增。" label="說明：上傳參加者名單">
-                <button className="button button-small button-blue" type="button" onClick={() => void uploadParticipantCsv()} disabled={!participantCsvFile || state.rosters.length === 0}>上傳</button>
-              </HelpTooltip>
-              <HelpTooltip text="下載含範例欄位的 .xlsx 範本檔（部門、姓名、員工編號），填寫後可直接選檔匯入。" label="說明：下載人員名單範例 (CSV 區塊)">
-                <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
-              </HelpTooltip>
-            </div>
-            <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n部門,姓名,員工編號\n業務部,小明,E001"} value={csvText} onChange={(event) => setCsvText(event.target.value)} />
-            <HelpTooltip text="解析上方文字框的 CSV 內容並匯入指定名單群組；若員工編號重複會先詢問是否更新或跨組新增。" label="說明：匯入貼上的參加者內容">
-              <button className="button button-small button-secondary" type="button" onClick={() => applyParticipantCsv(csvText)} disabled={!csvText.trim() || state.rosters.length === 0}>匯入貼上的內容</button>
-            </HelpTooltip>
           </div>
 
           <div className="event-lottery-subsection">
