@@ -55,7 +55,7 @@ test("server-renders all tool routes", async () => {
     ["/tools/csv-editor", /CSV／TSV 表格/],
     ["/tools/image-converter", /輸出格式/],
     ["/tools/audio-trimmer", /把音訊檔拖到這裡|合併音檔/],
-    ["/tools/calendar", /回到本月/],
+    ["/tools/calendar", /回到今日/],
     ["/tools/event-lottery", /活動抽獎控制台/],
     ["/tools/subtitle-editor", /開啟字幕檔/],
     ["/tools/quote-builder", /外加 5% 營業稅/],

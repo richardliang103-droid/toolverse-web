@@ -81,3 +81,18 @@ const BY_DATE = new Map(HOLIDAYS_TW.map((holiday) => [holiday.date, holiday]));
 export function holidayFor(dateIso: string): Holiday | null {
   return BY_DATE.get(dateIso) ?? null;
 }
+
+/** 兩日期之間的工作日，不計較早日，計入較晚日。 */
+export function workdaysBetween(a: string, b: string): number | null {
+  const [start, end] = a <= b ? [a, b] : [b, a];
+  if (start < "2026-01-01" || end > "2027-12-31") return null;
+  let count = 0;
+  const cursor = new Date(start);
+  const limit = Date.parse(end);
+  while (cursor.getTime() < limit) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const day = cursor.getUTCDay();
+    if (day !== 0 && day !== 6 && !holidayFor(cursor.toISOString().slice(0, 10))) count++;
+  }
+  return count;
+}

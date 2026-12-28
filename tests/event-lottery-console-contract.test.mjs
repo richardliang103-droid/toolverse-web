@@ -110,7 +110,7 @@ test("stage and standalone studio ship the same sound engine for every theme", a
   const engine = await source("app/tools/event-lottery/stage/stage-sound.js");
   assert.deepEqual(Object.keys(SOUND_THEMES).sort(), Object.keys(STAGE_THEMES).sort());
   assert.ok(studio.includes(engine.trim().replaceAll("export ", "")));
-  const studioThemes = [...studio.matchAll(/\{ id: "(\w+)", num: (\d+), group:/g)].map(m => [m[1], Number(m[2])]);
+  const studioThemes = [...studio.matchAll(/\{ id: "(\w+)", num: (\d+), name:/g)].map(m => [m[1], Number(m[2])]);
   assert.deepEqual(studioThemes.map(([id]) => id).sort(), Object.keys(SOUND_THEMES).sort());
   assert.deepEqual(studioThemes, Object.keys(STAGE_THEMES).map((id, i) => [id, i + 1]));
   const sound = createStageSound();

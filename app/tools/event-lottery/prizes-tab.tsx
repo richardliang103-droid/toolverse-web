@@ -1,5 +1,7 @@
 "use client";
 
+import { ImportDialog, useImportDialog } from "./import-dialog";
+
 import { HelpTooltip } from "./help-tooltip";
 import { PresentationControls } from "./presentation-controls";
 
@@ -159,15 +161,18 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
     }
   }
 
+  const importDialog = useImportDialog();
+
   function applyPrizeCsv(text: string) {
     const startOrder = state.prizes.length > 0 ? Math.max(...state.prizes.map((prize) => prize.order)) + 1 : 0;
     const { prizes, warnings } = parsePrizesCsv(text, state.rosters, startOrder);
-    if (prizes.length === 0) { showNotice("這份 CSV 沒有可用的獎項資料", "error"); return; }
-    if (effectivePrizeCsvRosterIds.length === 0) { showNotice("請至少選擇一個 CSV 匯入對象名單", "error"); return; }
+    if (prizes.length === 0) { importDialog.setError("這份 CSV 沒有可用的獎項資料"); return; }
+    if (effectivePrizeCsvRosterIds.length === 0) { importDialog.setError("請至少選擇一個 CSV 匯入對象名單"); return; }
     // 原版 CSV 匯入的對象名單是整批設定，不是依每一列猜測；保留 parser
     // 對「適用名單」欄位的支援，但由這組明確勾選的目標名單作最後決定。
     const imported = prizes.map((prize) => ({ ...prize, eligibleRosterIds: effectivePrizeCsvRosterIds }));
     commit({ ...state, prizes: [...state.prizes, ...imported] });
+    importDialog.ref.current?.close();
     const messages = [`已匯入 ${imported.length} 個獎項`, ...warnings];
     showNotice(messages.join("；"), warnings.length > 0 ? "error" : "info");
     setPrizeCsvText("");
@@ -179,7 +184,7 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
       setPrizeCsvDetectedEncoding(decoded.encoding);
       applyPrizeCsv(decoded.text);
     } catch {
-      showNotice("讀取獎項檔案失敗，請確認是 CSV 或 .xlsx 檔", "error");
+      importDialog.setError("讀取獎項檔案失敗，請確認是 CSV 或 .xlsx 檔");
     }
   }
 
@@ -197,7 +202,44 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
       <div className="panel-header"><h2>獎項設定與清單</h2><span className="panel-meta">{state.prizes.length} / {MAX_PRIZES} 項</span></div>
 
       <div className="event-lottery-subsection">
-        <h3>手動新增獎項</h3>
+        <div className="event-import-heading">
+          <h3>手動新增獎項</h3>
+          <ImportDialog dialog={importDialog} subject="獎項">
+            <p className="lottery-panel-note">欄位：抽獎順序,獎項,數量。可上傳 CSV 或 .xlsx 範本檔；CSV 會自動辨識 UTF-8／Big5／Windows-1252 編碼。匯入的獎項會套用下方勾選的對象名單。{prizeCsvDetectedEncoding && <span>本次讀取：{encodingLabel(prizeCsvDetectedEncoding)}</span>}</p>
+            <div className="event-lottery-inline-form">
+              <select className="key-input" value={prizeCsvEncoding} onChange={(event) => setPrizeCsvEncoding(event.target.value as TextEncodingPreference)} aria-label="獎項 CSV 編碼">
+                <option value="auto">自動偵測</option>
+                <option value="utf-8">UTF-8</option>
+                <option value="big5">Big5／ANSI 繁中</option>
+                <option value="windows-1252">Windows-1252／ANSI 西文</option>
+              </select>
+              <HelpTooltip text="從本機選擇 .csv 或 .xlsx 獎項清單檔（尚未匯入，需再按「上傳獎項清單」才會加入）。" label="說明：選擇獎項 CSV／Excel">
+                <button className="button button-small button-secondary" type="button" onClick={() => prizeCsvFileInputRef.current?.click()}>選擇獎項 CSV／Excel</button>
+              </HelpTooltip>
+              <input ref={prizeCsvFileInputRef} className="file-input" type="file" accept="text/csv,.csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="選擇獎項 CSV 或 Excel 檔案" onChange={(event) => setPrizeCsvFile(event.target.files?.[0] ?? null)} />
+              <span className="panel-meta" title={prizeCsvFile?.name}>{prizeCsvFile?.name ?? "尚未選擇檔案"}</span>
+              <HelpTooltip text="批次匯入 CSV／Excel 獎項（欄位：抽獎順序,獎項,數量），並套用下方勾選的對象名單。" label="說明：上傳獎項清單">
+                <button id="prize-csv-upload-button" className="button button-small button-blue" type="button" onClick={() => void importDialog.run(uploadPrizeCsv)} disabled={!prizeCsvFile}>上傳獎項清單</button>
+              </HelpTooltip>
+              <HelpTooltip text="下載含範例欄位的 .xlsx 範本檔（抽獎順序、獎項、數量），填寫後可直接於此匯入。" label="說明：下載獎品項目清單範例">
+                <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PRIZE_TEMPLATE_ROWS, "獎品項目清單範例.xlsx", { sheetName: "獎項清單", columns: PRIZE_TEMPLATE_COLUMNS })}>📥 下載獎品項目清單範例 (Excel)</button>
+              </HelpTooltip>
+            </div>
+            <fieldset className="event-lottery-roster-checks">
+              <legend>CSV 匯入對象名單</legend>
+              {state.rosters.map((roster) => (
+                <label className="check-row" key={roster.id}>
+                  <input type="checkbox" checked={effectivePrizeCsvRosterIds.includes(roster.id)} onChange={(event) => togglePrizeCsvRosterSelection(roster.id, event.target.checked)} />
+                  {roster.name}
+                </label>
+              ))}
+            </fieldset>
+            <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n名稱,總數量\n三獎,5"} value={prizeCsvText} onChange={(event) => setPrizeCsvText(event.target.value)} />
+            <HelpTooltip text="解析上方文字框的 CSV 內容並批次新增獎項，會套用上方勾選的「CSV 匯入對象名單」。" label="說明：匯入貼上的獎項內容">
+              <button className="button button-small button-secondary" type="button" onClick={() => applyPrizeCsv(prizeCsvText)} disabled={!prizeCsvText.trim()}>匯入貼上的內容</button>
+            </HelpTooltip>
+          </ImportDialog>
+        </div>
         <PresentationControls state={state} prefix="new-" scope="新獎項演出" overrides={presentation} change={setPresentation} count={prizeCount} />
         <div className="event-lottery-inline-form">
           <input className="key-input" type="text" placeholder="獎項名稱" value={prizeName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setPrizeName(event.target.value)} />
@@ -234,57 +276,9 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
         </fieldset>
       </div>
 
-      <div className="event-lottery-subsection">
-        <h3>批次匯入:</h3>
-        <p className="lottery-panel-note">欄位：抽獎順序,獎項,數量。可上傳 CSV 或 .xlsx 範本檔；CSV 會自動辨識 UTF-8／Big5／Windows-1252 編碼。匯入的獎項會套用下方勾選的對象名單。{prizeCsvDetectedEncoding && <span>本次讀取：{encodingLabel(prizeCsvDetectedEncoding)}</span>}</p>
-        <div className="event-lottery-inline-form">
-          <select className="key-input" value={prizeCsvEncoding} onChange={(event) => setPrizeCsvEncoding(event.target.value as TextEncodingPreference)} aria-label="獎項 CSV 編碼">
-            <option value="auto">自動偵測</option>
-            <option value="utf-8">UTF-8</option>
-            <option value="big5">Big5／ANSI 繁中</option>
-            <option value="windows-1252">Windows-1252／ANSI 西文</option>
-          </select>
-          <HelpTooltip text="從本機選擇 .csv 或 .xlsx 獎項清單檔（尚未匯入，需再按「上傳獎項清單」才會加入）。" label="說明：選擇獎項 CSV／Excel">
-            <button className="button button-small button-secondary" type="button" onClick={() => prizeCsvFileInputRef.current?.click()}>選擇獎項 CSV／Excel</button>
-          </HelpTooltip>
-          <input ref={prizeCsvFileInputRef} className="file-input" type="file" accept="text/csv,.csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="選擇獎項 CSV 或 Excel 檔案" onChange={(event) => setPrizeCsvFile(event.target.files?.[0] ?? null)} />
-          <span className="panel-meta" title={prizeCsvFile?.name}>{prizeCsvFile?.name ?? "尚未選擇檔案"}</span>
-          <span className="event-lottery-upload-label">上傳獎項清單CSV／Excel:</span>
-          <HelpTooltip text="批次匯入 CSV／Excel 獎項（欄位：抽獎順序,獎項,數量），並套用下方勾選的對象名單。" label="說明：上傳獎項清單">
-            <button id="prize-csv-upload-button" className="button button-small button-blue" type="button" onClick={() => void uploadPrizeCsv()} disabled={!prizeCsvFile}>上傳獎項清單</button>
-          </HelpTooltip>
-          <HelpTooltip text="下載含範例欄位的 .xlsx 範本檔（抽獎順序、獎項、數量），填寫後可直接於此匯入。" label="說明：下載獎品項目清單範例">
-            <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PRIZE_TEMPLATE_ROWS, "獎品項目清單範例.xlsx", { sheetName: "獎項清單", columns: PRIZE_TEMPLATE_COLUMNS })}>📥 下載獎品項目清單範例 (Excel)</button>
-          </HelpTooltip>
-        </div>
-        <fieldset className="event-lottery-roster-checks">
-          <legend>CSV 匯入對象名單</legend>
-          {state.rosters.map((roster) => (
-            <label className="check-row" key={roster.id}>
-              <input type="checkbox" checked={effectivePrizeCsvRosterIds.includes(roster.id)} onChange={(event) => togglePrizeCsvRosterSelection(roster.id, event.target.checked)} />
-              {roster.name}
-            </label>
-          ))}
-        </fieldset>
-        <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n名稱,總數量\n三獎,5"} value={prizeCsvText} onChange={(event) => setPrizeCsvText(event.target.value)} />
-        <HelpTooltip text="解析上方文字框的 CSV 內容並批次新增獎項，會套用上方勾選的「CSV 匯入對象名單」。" label="說明：匯入貼上的獎項內容">
-          <button className="button button-small button-secondary" type="button" onClick={() => applyPrizeCsv(prizeCsvText)} disabled={!prizeCsvText.trim()}>匯入貼上的內容</button>
-        </HelpTooltip>
-      </div>
-
       {orderedPrizes.length === 0
         ? <p className="result-empty"><strong>還沒有獎項</strong>用上方表單新增，或匯入 CSV。</p>
         : <>
-            <div className="event-lottery-prize-list-head" aria-hidden="true">
-              <span />
-              <span>#</span>
-              <span>獎項名稱</span>
-              <span>已抽/總數</span>
-              <span>對象名單</span>
-              <span>允許全員重抽</span>
-              <span>圖片 (可拖曳)</span>
-              <span>操作</span>
-            </div>
             <ul className="event-lottery-prize-list">
             {orderedPrizes.map((prize, index) => (
               <li
@@ -303,21 +297,21 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
                   <small>{prize.presentation?.stageTheme ? "指定" : "沿用"} · {STAGE_THEMES[prize.presentation?.stageTheme ?? state.stageTheme]}</small>
                 </div>
                 <div className="event-lottery-prize-qty">
-                  <span className="event-lottery-prize-count"><strong>{prize.drawnCount}</strong><span aria-hidden="true">/</span>{prize.totalCount}</span>
+                  <span className="event-lottery-prize-count">已抽 <strong>{prize.drawnCount}</strong><span aria-hidden="true">/</span>{prize.totalCount}</span>
                   <label className="number-field event-lottery-prize-edit-count">總數量
                     <input className="number-input" type="number" min={prize.drawnCount || 1} value={prize.totalCount} onChange={(event) => onUpdatePrize(prize.id, { totalCount: Math.max(prize.drawnCount || 1, Math.round(Number(event.target.value)) || prize.totalCount) })} />
                   </label>
                   <span className="panel-meta">剩餘 {remainingSlots(prize)}</span>
                 </div>
                 <div className="event-lottery-prize-target" title="可參加的名單群組">
-                  {prize.eligibleRosterIds.length === 0
+                  對象 · {prize.eligibleRosterIds.length === 0
                     ? "全部名單"
                     : state.rosters.filter((roster) => prize.eligibleRosterIds.includes(roster.id)).map((roster) => roster.name).join(" / ") || "—"}
                 </div>
                 <div className="event-lottery-prize-flag">
                   {prize.allowRepeatWinners
                     ? <span className="event-lottery-prize-repeat-badge">可重抽</span>
-                    : <span className="event-lottery-prize-no-repeat">—</span>}
+                    : <span className="event-lottery-prize-no-repeat">不可重抽</span>}
                 </div>
                 <div
                   className={`event-lottery-prize-thumb-drop${dragOverPrizeId === prize.id ? " event-lottery-prize-thumb-drop-active" : ""}`}
@@ -341,8 +335,8 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
                     : <span className="event-lottery-prize-thumb event-lottery-prize-thumb-empty" aria-hidden="true">🖼️<small>拖曳或<br />點選圖片</small></span>}
                 </div>
                 <div className="event-lottery-prize-actions">
-                  <button className="gantt-row-delete" type="button" aria-label="往上移" disabled={index === 0} onClick={() => movePrize(prize.id, -1)}>↑</button>
-                  <button className="gantt-row-delete" type="button" aria-label="往下移" disabled={index === orderedPrizes.length - 1} onClick={() => movePrize(prize.id, 1)}>↓</button>
+                  <button className="button button-secondary prize-move" type="button" aria-label="往上移" disabled={index === 0} onClick={() => movePrize(prize.id, -1)}>↑</button>
+                  <button className="button button-secondary prize-move" type="button" aria-label="往下移" disabled={index === orderedPrizes.length - 1} onClick={() => movePrize(prize.id, 1)}>↓</button>
                   <HelpTooltip text={state.stagePreview?.prizeId === prize.id ? "停止在舞台顯示此獎項的歷史得獎名單，恢復原本舞台畫面。" : "將此獎項已抽出的歷史得獎名單重新顯示於舞台（僅預覽，不會重抽）。"} label={`說明：預覽「${prize.name}」前台名單`}>
                     <button
                       className={`button button-small ${state.stagePreview?.prizeId === prize.id ? "button-blue" : "button-secondary"}`}
