@@ -194,6 +194,7 @@ export function RandomGroupsTool() {
         balanceByKey: balanceDepartment ? (member) => member.department : undefined,
         labelOf: (member) => member.name,
       });
+      if (!projector) resultsRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
       setGroups(result.groups);
       setLeaderIds(result.leaderKeys);
       setLocked(result.groups.map((_, index) => lockedGroups.some((entry) => entry.index === index)));
@@ -313,8 +314,6 @@ export function RandomGroupsTool() {
       <label className="field-label groups-separations" htmlFor="group-separations">不同組名單（選填）
         <textarea id="group-separations" className="participant-input groups-separations-input" value={separations} onChange={(event) => setSeparations(event.target.value)} placeholder={"一行一條規則，成員用逗號分隔\n例如：小明,小美（兩人會被分進不同組）"} spellCheck={false} />
       </label>
-      <button className="button button-blue draw-button" type="button" onClick={handleSplit} disabled={members.length === 0}>開始分組 ⁘</button>
-      {error && <p className="error-message" role="alert">{error}</p>}
       <p className="key-note">使用 Web Crypto 安全隨機來源洗牌後輪流分配，各組人數最多差 1 人；名單只留在你的瀏覽器。</p>
     </div>
     <div ref={resultsRef} className={`panel panel-tinted${projector ? " groups-projector" : ""}`}>
@@ -322,6 +321,12 @@ export function RandomGroupsTool() {
         <h2>{projector ? "分組結果（投影中）" : "分組結果"}</h2>
         <span className="panel-meta">{groups.length > 0 ? `${groups.length} 組${leaderIdSet.size > 0 ? ` · ${leaderIdSet.size} 位組長` : ""}` : "尚未分組"}</span>
       </div>
+      {!projector && (
+        <button className="button button-blue groups-split" type="button" onClick={handleSplit} disabled={!members.length}>
+          {groups.length ? "重新分組" : "開始分組"}
+        </button>
+      )}
+      {error && <p className="error-message" role="alert">{error}</p>}
       {projector && groups.length > 0 && (
         <div className="groups-projector-bar">
           <span>{groups.length} 組 · {groups.reduce((total, group) => total + group.length, 0)} 人</span>
@@ -360,7 +365,7 @@ export function RandomGroupsTool() {
                         return (
                           <li
                             className={`animated-list-item group-member-row${isLeader ? " group-leader-row" : ""}`}
-                            style={{ animationDelay: `${Math.min(index, 6) * 60 + 100 + Math.min(memberIndex, 8) * 35}ms` }}
+                            style={{ animationDelay: `${Math.min(index, 6) * 70 + 200 + Math.min(memberIndex, 8) * 65}ms` }}
                             key={member.id}
                           >
                             <span>{member.name}{isLeader && <b className="group-leader-tag">組長</b>}</span>
@@ -377,14 +382,13 @@ export function RandomGroupsTool() {
               <div className="result-actions">
                 <button className="button button-small button-secondary" type="button" onClick={copyGroups}>{copied ? "已複製 ✓" : "複製結果"}</button>
                 <button className="button button-small button-secondary" type="button" onClick={downloadCsv}>下載 CSV</button>
-                <button className="button button-small button-secondary" type="button" onClick={handleSplit}>重新分組</button>
                 <button className="button button-small button-secondary" type="button" onClick={enterProjector}>全螢幕投影</button>
                 {lockedCount > 0 && <button className="button button-small button-secondary" type="button" onClick={() => setLocked([])}>解除全部鎖定</button>}
                 <button className="button button-small button-secondary" type="button" onClick={clearAll}>清空</button>
               </div>
             )}
           </>
-        : <div className="result-stage"><div className="result-empty"><strong>準備好分組了嗎？</strong>在左側輸入名單、選好分組方式，按「開始分組」就會公平隨機分好。</div></div>}
+        : <div className="result-stage"><div className="result-empty"><strong>準備好分組了嗎？</strong>輸入名單、選好分組方式，按「開始分組」就會公平隨機分好。</div></div>}
     </div>
   </section>;
 }
