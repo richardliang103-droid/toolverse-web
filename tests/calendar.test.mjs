@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildMonthGrid, buildWeekGrid, relativeDayLabel, shiftDays, shiftMonth } from "../lib/calendar/month-grid.ts";
-import { HOLIDAYS_TW, holidayFor } from "../lib/calendar/holidays-tw.ts";
+import { HOLIDAYS_TW, holidayFor, workdaysBetween } from "../lib/calendar/holidays-tw.ts";
 
 test("buildMonthGrid：固定 42 格，週日開頭、週六結尾", () => {
   const days = buildMonthGrid(2026, 2, new Date(2026, 1, 15));
@@ -110,4 +110,13 @@ test("HOLIDAYS_TW：每筆資料格式都合法、日期不重複、且是真實
     assert.equal(probe.getMonth() + 1, month, `${holiday.date} 不是合法日期`);
     assert.equal(probe.getDate(), day, `${holiday.date} 不是合法日期`);
   }
+});
+
+test("工作日排除週末、春節、補假，跨年與反向選取一致", () => {
+  assert.equal(workdaysBetween("2026-02-13", "2026-02-22"), 0);
+  assert.equal(workdaysBetween("2026-02-13", "2026-02-23"), 1);
+  assert.equal(workdaysBetween("2026-12-28", "2027-01-04"), 4);
+  assert.equal(workdaysBetween("2027-01-04", "2026-12-28"), 4);
+  assert.equal(workdaysBetween("2027-01-04", "2027-01-04"), 0);
+  assert.equal(workdaysBetween("2027-12-30", "2028-01-03"), null);
 });
