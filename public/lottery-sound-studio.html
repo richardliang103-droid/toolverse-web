@@ -216,11 +216,8 @@ kbd{padding:2px 5px;border-radius:4px;background:#142231;border:1px solid #35506
     </div>
   </section>
 
-  <div class="sec-title"><span>1 ～ 9 舞台主題音效（重點重製：6 · 宇宙星際穿梭、9 · 魔動召喚機甲）</span><small>點「招牌擬音」可單聽每款專屬物理音效</small></div>
-  <section class="grid" id="gridAH"></section>
-
-  <div class="sec-title"><span>10 ～ 12 延伸新主題（10 · 像素極速賽車、11 · 萬象凝聚、12 · 紅包漫天）</span><small>每款均採獨立調性與專屬揭曉曲</small></div>
-  <section class="grid" id="gridMore"></section>
+  <div class="sec-title"><span>12 款舞台主題音效</span><small>點「招牌擬音」可單聽每款專屬物理音效</small></div>
+  <section class="grid" id="themeGrid"></section>
 
   <footer>
     <span>三匯流排架構（乾聲 / 0.72s 物理空間 / 2.75s 立體聲深空大廳 ＋ 類比暖壓縮），現場請由低音量開始試播。</span>
@@ -2077,18 +2074,18 @@ function createStageSound(initial = {}) {
 // Audition Studio UI Controller
 // =========================================================================
 const STUDIO_META = [
-  { id: "classic", num: 1, group: "AH", name: "經典舞台", dur: 3000, hold: 1.0, sigLabel: "🎵 滾輪", cues: [[0,"馬林巴轉"],[0.5,"高速滾動"],[1,"電鋼琴收尾"]] },
-  { id: "A", num: 2, group: "AH", name: "星際姓名矩陣", dur: 3650, hold: 0.86, sigLabel: "📡 聲納", cues: [[0,"全像啟動"],[0.14,"3D 聲納"],[0.64,"三連鎖定"],[1,"全像綻放"]] },
-  { id: "B", num: 3, group: "AH", name: "黑金典藏卡牌", dur: 3900, hold: 0.86, sigLabel: "🃏 洗牌", cues: [[0.04,"交錯洗牌"],[0.52,"金箔展扇"],[0.72,"低音心跳"],[1,"爵士翻牌"]] },
-  { id: "C", num: 4, group: "AH", name: "透明樂透機", dur: 4350, hold: 0.86, sigLabel: "🎱 彩球", cues: [[0,"氣室鼓風"],[0.10,"空心彈跳"],[0.65,"吸管抽球"],[0.84,"啵聲開獎"]] },
-  { id: "D", num: 5, group: "AH", name: "像素扭蛋機", dur: 4300, hold: 0.81, sigLabel: "👾 8-bit", cues: [[0.04,"轉鈕齒輪"],[0.50,"掉蛋滑音"],[0.815,"扭蛋彈開"],[1,"紅白機曲"]] },
-  { id: "E", num: 6, group: "AH", name: "宇宙星際穿梭", dur: 4700, hold: 0.835, featured: true, sigLabel: "🌌 BRAAAM", cues: [[0,"黑洞引力"],[0.17,"曲速星流"],[0.72,"真空靜止"],[0.85,"超新星爆發"]] },
-  { id: "F", num: 7, group: "AH", name: "金庫解鎖", dur: 5100, hold: 0.86, sigLabel: "🔒 鋼栓", cues: [[0.09,"三段密碼"],[0.38,"四重鋼栓"],[0.52,"蒸氣洩壓"],[0.64,"重門銅管"]] },
-  { id: "G", num: 8, group: "AH", name: "萬人光牆", dur: 4100, hold: 0.92, sigLabel: "⚡ 雷射", cues: [[0,"脈衝光點"],[0.30,"雷射掃射"],[0.56,"小鼓滾奏"],[1,"EDM Drop"]] },
-  { id: "H", num: 9, group: "AH", name: "魔動召喚機甲", dur: 4400, hold: 0.855, featured: true, sigLabel: "⚙ 變形", cues: [[0,"01 魔動聖陣"],[0.21,"02 裝甲咬合"],[0.50,"03 液壓變形"],[0.71,"04 落地"],[0.74,"05 爐心蓄力"],[0.885,"06 爐心光束"]] },
-  { id: "I", num: 10, group: "MORE", name: "像素極速賽車", dur: 5400, hold: 0.94, sigLabel: "🏎 換檔", cues: [[0.03,"三紅一綠"],[0.13,"四檔衝刺"],[0.76,"甩尾快門"],[1,"方格號角"]] },
-  { id: "J", num: 11, group: "MORE", name: "萬象凝聚", dur: 5200, hold: 0.73, sigLabel: "🔔 金屬球", cues: [[0,"金屬風鈴波"],[0.54,"鋼片顯影"],[0.76,"金塵晶爆"],[1,"大廳和聲"]] },
-  { id: "M", num: 12, group: "MORE", name: "紅包漫天", dur: 4800, hold: 0.63, sigLabel: "🥁 堂鼓鑼", cues: [[0,"堂鼓拍板"],[0.58,"壓軸大鼓"],[0.65,"紙封撕開"],[0.80,"大鑼金幣"]] },
+  { id: "classic", num: 1, name: "經典舞台", dur: 3000, hold: 1.0, sigLabel: "🎵 滾輪", cues: [[0,"馬林巴轉"],[0.5,"高速滾動"],[1,"電鋼琴收尾"]] },
+  { id: "A", num: 2, name: "星際姓名矩陣", dur: 3650, hold: 0.86, sigLabel: "📡 聲納", cues: [[0,"全像啟動"],[0.14,"3D 聲納"],[0.64,"三連鎖定"],[1,"全像綻放"]] },
+  { id: "B", num: 3, name: "黑金典藏卡牌", dur: 3900, hold: 0.86, sigLabel: "🃏 洗牌", cues: [[0.04,"交錯洗牌"],[0.52,"金箔展扇"],[0.72,"低音心跳"],[1,"爵士翻牌"]] },
+  { id: "C", num: 4, name: "透明樂透機", dur: 4350, hold: 0.86, sigLabel: "🎱 彩球", cues: [[0,"氣室鼓風"],[0.10,"空心彈跳"],[0.65,"吸管抽球"],[0.84,"啵聲開獎"]] },
+  { id: "D", num: 5, name: "像素扭蛋機", dur: 4300, hold: 0.81, sigLabel: "👾 8-bit", cues: [[0.04,"轉鈕齒輪"],[0.50,"掉蛋滑音"],[0.815,"扭蛋彈開"],[1,"紅白機曲"]] },
+  { id: "E", num: 6, name: "宇宙星際穿梭", dur: 4700, hold: 0.835, featured: true, sigLabel: "🌌 BRAAAM", cues: [[0,"黑洞引力"],[0.17,"曲速星流"],[0.72,"真空靜止"],[0.85,"超新星爆發"]] },
+  { id: "F", num: 7, name: "金庫解鎖", dur: 5100, hold: 0.86, sigLabel: "🔒 鋼栓", cues: [[0.09,"三段密碼"],[0.38,"四重鋼栓"],[0.52,"蒸氣洩壓"],[0.64,"重門銅管"]] },
+  { id: "G", num: 8, name: "萬人光牆", dur: 4100, hold: 0.92, sigLabel: "⚡ 雷射", cues: [[0,"脈衝光點"],[0.30,"雷射掃射"],[0.56,"小鼓滾奏"],[1,"EDM Drop"]] },
+  { id: "H", num: 9, name: "魔動召喚機甲", dur: 4400, hold: 0.855, featured: true, sigLabel: "⚙ 變形", cues: [[0,"01 魔動聖陣"],[0.21,"02 裝甲咬合"],[0.50,"03 液壓變形"],[0.71,"04 落地"],[0.74,"05 爐心蓄力"],[0.885,"06 爐心光束"]] },
+  { id: "I", num: 10, name: "像素極速賽車", dur: 5400, hold: 0.94, sigLabel: "🏎 換檔", cues: [[0.03,"三紅一綠"],[0.13,"四檔衝刺"],[0.76,"甩尾快門"],[1,"方格號角"]] },
+  { id: "J", num: 11, name: "萬象凝聚", dur: 5200, hold: 0.73, sigLabel: "🔔 金屬球", cues: [[0,"金屬風鈴波"],[0.54,"鋼片顯影"],[0.76,"金塵晶爆"],[1,"大廳和聲"]] },
+  { id: "M", num: 12, name: "紅包漫天", dur: 4800, hold: 0.63, sigLabel: "🥁 堂鼓鑼", cues: [[0,"堂鼓拍板"],[0.58,"壓軸大鼓"],[0.65,"紙封撕開"],[0.80,"大鑼金幣"]] },
 ];
 
 const sound = createStageSound({ volume: 0.75, enabled: true });
@@ -2156,7 +2153,7 @@ function buildCards() {
     };
 
     cardEls.set(m.id, card);
-    $(m.group === "AH" ? "gridAH" : "gridMore").appendChild(card);
+    $("themeGrid").appendChild(card);
   }
 }
 
