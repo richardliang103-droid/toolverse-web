@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createZip, downloadBlob } from "@/lib/download-zip";
 import { FAVICON_SIZES, faviconHtmlSnippet, faviconInitials, faviconManifestSnippet } from "@/lib/favicon";
@@ -88,13 +89,13 @@ export function FaviconGeneratorTool() {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setMode("text"); setText(data.text); setBg(data.bg); setFg(data.fg); setShape(data.shape);
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode: "text", text, bg, fg, shape }));
+    if (hydrated) saveLocal(STORAGE_KEY, JSON.stringify({ mode: "text", text, bg, fg, shape }));
   }, [hydrated, text, bg, fg, shape]);
 
   // 重繪主預覽畫布。

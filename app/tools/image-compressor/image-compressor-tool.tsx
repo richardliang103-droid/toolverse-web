@@ -221,7 +221,7 @@ export function ImageCompressorTool() {
                       {formatBytes(item.file.size)}
                       {item.status === "done" && item.outputSize !== undefined && <>{item.keptOriginal ? <>（原檔已經更小，因此保留原始檔案）</> : <> → <b>{formatBytes(item.outputSize)}</b>（省 <CountUp value={savingsPercent(item.file.size, item.outputSize)} startFrom={0} />%{item.width ? ` · ${item.width}×${item.height}` : ""}）</>}</>}
                       {item.status === "working" && " → 壓縮中…"}
-                      {item.status === "error" && ` → ${item.message}`}
+                      {item.status === "error" && <span role="alert"> → {item.message}</span>}
                     </span>
                   </div>
                   {item.status === "done" && item.outputBlob && item.outputName

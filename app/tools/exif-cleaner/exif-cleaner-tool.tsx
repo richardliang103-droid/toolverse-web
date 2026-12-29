@@ -114,8 +114,9 @@ export function ExifCleanerTool() {
   return <section className="workspace upload-workspace page-shell" aria-label="照片隱私清除工具">
     <div className="panel">
       <span className="privacy-badge background-remover-badge">◉ 照片不上傳</span>
-      <div className={`drop-zone compressor-drop ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { if (busy) { event.preventDefault(); setDragging(false); return; } onDrop(event); }} onClick={() => { if (!busy) inputRef.current?.click(); }} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onKeyDown={(event) => { if (!busy && (event.key === "Enter" || event.key === " ")) inputRef.current?.click(); }}>
-        <div><div className="drop-icon" aria-hidden="true">◉</div><h2>{busy ? `處理中（${processingCount} 張）…` : items.length > 0 ? `已處理 ${items.length} 張照片` : "把照片拖到這裡"}</h2><p>{busy ? "處理完成後可再加入照片" : "放進來就會自動移除 metadata"}</p><span className="button button-secondary">{busy ? "處理中…" : items.length > 0 ? "繼續加入" : "選擇照片"}</span><input ref={inputRef} className="file-input" type="file" accept="image/jpeg,image/png" multiple onChange={onFileChange} disabled={busy} aria-label="選擇要清除隱私資訊的照片" /><small className="file-note">JPG、PNG · 每張最大 50 MB · 最多 {MAX_FILES} 張</small></div>
+      <input ref={inputRef} hidden type="file" accept="image/jpeg,image/png" multiple onChange={onFileChange} disabled={busy} aria-label="選擇要清除隱私資訊的照片" />
+      <div className={`drop-zone compressor-drop ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { if (busy) { event.preventDefault(); setDragging(false); return; } onDrop(event); }} onClick={() => { if (!busy) inputRef.current?.click(); }} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onKeyDown={(event) => { if (!busy && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); inputRef.current?.click(); } }}>
+        <div><div className="drop-icon" aria-hidden="true">◉</div><h2>{busy ? `處理中（${processingCount} 張）…` : items.length > 0 ? `已處理 ${items.length} 張照片` : "把照片拖到這裡"}</h2><p>{busy ? "處理完成後可再加入照片" : "放進來就會自動移除 metadata"}</p><span className="button button-secondary">{busy ? "處理中…" : items.length > 0 ? "繼續加入" : "選擇照片"}</span><small className="file-note">JPG、PNG · 每張最大 50 MB · 最多 {MAX_FILES} 張</small></div>
       </div>
       {error && <p className="error-message" role="alert">{error}</p>}
       {notice && <p className="gantt-notice gantt-notice-info" role="status">{notice}</p>}
@@ -134,7 +135,7 @@ export function ExifCleanerTool() {
                     <strong>{item.file.name}</strong>
                     {item.status === "done" && <span>移除了 {item.removed.map((segment) => `${segment.label}（${formatBytes(segment.bytes)}）`).join("、")}</span>}
                     {item.status === "clean" && <span>本來就沒有 metadata，不需要處理 ✓</span>}
-                    {item.status === "error" && <span>{item.message}</span>}
+                    {item.status === "error" && <span role="alert">{item.message}</span>}
                   </div>
                   {item.status === "done" && item.outputBlob && item.outputName && (
                     <button className="button button-small button-secondary" type="button" onClick={() => downloadBlob(item.outputBlob!, item.outputName!)}>下載</button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { textStats } from "@/lib/text-cleaner";
 import { TEXT_TOOL_SLUGS } from "@/lib/handoff";
@@ -48,13 +49,13 @@ export function ChineseConverterTool() {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setDirection(data.direction); setTaiwanPhrases(data.taiwanPhrases);
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify({ direction, taiwanPhrases }));
+    if (hydrated) saveLocal(STORAGE_KEY, JSON.stringify({ direction, taiwanPhrases }));
   }, [hydrated, direction, taiwanPhrases]);
 
   useEffect(() => {
