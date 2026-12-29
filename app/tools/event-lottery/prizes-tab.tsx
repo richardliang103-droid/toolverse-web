@@ -234,7 +234,7 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
                 </label>
               ))}
             </fieldset>
-            <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n名稱,總數量\n三獎,5"} value={prizeCsvText} onChange={(event) => setPrizeCsvText(event.target.value)} />
+            <textarea className="participant-input" aria-label="貼上獎項 CSV 內容" placeholder={"或直接貼上 CSV 內容\n名稱,總數量\n三獎,5"} value={prizeCsvText} onChange={(event) => setPrizeCsvText(event.target.value)} />
             <HelpTooltip text="解析上方文字框的 CSV 內容並批次新增獎項，會套用上方勾選的「CSV 匯入對象名單」。" label="說明：匯入貼上的獎項內容">
               <button className="button button-small button-secondary" type="button" onClick={() => applyPrizeCsv(prizeCsvText)} disabled={!prizeCsvText.trim()}>匯入貼上的內容</button>
             </HelpTooltip>
@@ -242,7 +242,7 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
         </div>
         <PresentationControls state={state} prefix="new-" scope="新獎項演出" overrides={presentation} change={setPresentation} count={prizeCount} />
         <div className="event-lottery-inline-form">
-          <input className="key-input" type="text" placeholder="獎項名稱" value={prizeName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setPrizeName(event.target.value)} />
+          <input className="key-input" type="text" aria-label="獎項名稱" placeholder="獎項名稱" value={prizeName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setPrizeName(event.target.value)} />
           <label className="number-field" htmlFor="prize-count">總數量
             <input id="prize-count" className="number-input" type="number" min={1} value={prizeCount} onChange={(event) => setPrizeCount(Math.max(1, Math.round(Number(event.target.value)) || 1))} />
           </label>

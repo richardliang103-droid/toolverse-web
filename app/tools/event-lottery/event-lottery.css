@@ -36,7 +36,7 @@
 .event-lottery-settings-panel .form-controls { max-width: 900px; }
 .event-lottery-background-row, .event-lottery-quick-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .event-lottery-stat-badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
-.event-lottery-stat-badge { display: inline-flex; align-items: center; padding: 4px 9px; border: 0; border-radius: 999px; background: #e8f4fd; color: #2980b9; font: inherit; font-size: 12px; font-weight: 700; }
+.event-lottery-stat-badge { display: inline-flex; align-items: center; padding: 4px 9px; border: 0; border-radius: 999px; background: #e8f4fd; color: #1e628e; font: inherit; font-size: 12px; font-weight: 700; }
 .event-lottery-stat-badge-clickable { cursor: pointer; transition: background .18s ease, box-shadow .18s ease; }
 .event-lottery-stat-badge-clickable:hover { background: #c9e4f9; box-shadow: 0 0 0 2px #3498db; }
 .event-lottery-group-breakdown { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
@@ -62,6 +62,8 @@
   font-weight: 700;
 }
 .event-lottery-focus {
+  /* 焦點從輸入框移到按鈕時，避免提示文字變長使整列換行、點擊落空。 */
+  min-width: min(100%, 17em);
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -76,6 +78,11 @@
 .event-lottery-status-item { color: var(--ink); }
 .event-lottery-status-locked { color: #b7791f; }
 .event-lottery-status-ready { color: #1a7a5e; }
+.event-lottery-console .lottery-panel-note { color: var(--muted); }
+[data-theme="dark"] .event-lottery-status-ready, [data-theme="dark"] .event-lottery-prize-count strong { color: #86dfbf; }
+[data-theme="dark"] .event-lottery-roster-upload-card, [data-theme="dark"] .event-lottery-prize-row { background: var(--white); }
+[data-theme="dark"] .event-lottery-stat-badge { background: var(--blue-soft); color: var(--ink); }
+[data-theme="dark"] .event-lottery-stat-badge-clickable:hover { background: var(--line); }
 
 /* 分頁切換：同一時間只渲染一個分頁的內容，取代原本全部攤開的長捲動版面。 */
 .event-lottery-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
@@ -112,8 +119,8 @@
 .event-lottery-draw-hint { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; line-height: 1.5; }
 .event-lottery-draw-hint-success { color: #1a7a5e; background: #e8f8f5; border: 1px solid #a3e4d7; }
 .event-lottery-draw-hint-warning { color: #856404; background: #fff3cd; border: 1px solid #ffeeba; }
-.event-lottery-draw-hint-warning span { color: #d35400; }
-.event-lottery-draw-hint-warning small { display: block; color: #7f8c8d; font-size: 11px; font-weight: 400; }
+.event-lottery-draw-hint-warning span { color: #a33926; }
+.event-lottery-draw-hint-warning small { display: block; font-size: 11px; font-weight: 400; }
 
 .event-lottery-table td, .event-lottery-table th { padding: 8px 10px; text-align: left; white-space: nowrap; }
 .event-lottery-row-disqualified { color: var(--muted); text-decoration: line-through; }
@@ -137,8 +144,8 @@
 .event-lottery-prize-name .key-input { min-width: 0; width: 100%; }
 .event-lottery-prize-qty { display: grid; justify-items: start; align-content: start; gap: 3px; }
 .event-lottery-prize-qty .number-field { white-space: nowrap; }
-.event-lottery-prize-count { display: inline-flex; align-items: baseline; gap: 5px; color: #aaa; font-weight: 700; white-space: nowrap; }
-.event-lottery-prize-count strong { color: #27ae60; }
+.event-lottery-prize-count { display: inline-flex; align-items: baseline; gap: 5px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.event-lottery-prize-count strong { color: #1a7a5e; }
 .event-lottery-prize-edit-count { font-size: 11px; color: var(--muted); }
 .event-lottery-prize-edit-count .number-input { width: 72px; }
 .event-lottery-prize-target { color: var(--muted); font-size: 13px; line-height: 1.45; }

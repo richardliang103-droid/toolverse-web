@@ -47,6 +47,7 @@ export function QuoteBuilderTool() {
   const [notice, setNotice] = useState<{ message: string; tone: "info" | "error" } | null>(null);
 
   const exportSvgRef = useRef<QuoteSvgHandle>(null);
+  const importId = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -83,6 +84,7 @@ export function QuoteBuilderTool() {
   }
 
   function update(updater: (previous: Quote) => Quote) {
+    importId.current++;
     setQuote((previous) => (previous ? updater(previous) : previous));
   }
 
@@ -153,18 +155,22 @@ export function QuoteBuilderTool() {
   }
 
   async function importFile(file: File) {
+    const id = ++importId.current;
     try {
-      const parsed = parseQuote(await file.text());
+      const text = await file.text();
+      if (id !== importId.current) return;
+      const parsed = parseQuote(text);
       if (!parsed) { showNotice("無法解析這個檔案 — 請使用本工具匯出的 JSON", "error"); return; }
       setQuote(parsed);
       setFocusedItemId(null);
       showNotice("已匯入報價單，可以繼續編輯");
     } catch {
-      showNotice("讀取檔案失敗，請確認內容是本工具匯出的 JSON", "error");
+      if (id === importId.current) showNotice("讀取檔案失敗，請確認內容是本工具匯出的 JSON", "error");
     }
   }
 
   function resetQuote() {
+    importId.current++;
     setQuote(createEmptyQuote());
     setFocusedItemId(null);
     showNotice("已清空，開始一張新的報價單");
