@@ -128,3 +128,14 @@ test("wav：秒數格式與範圍防呆", () => {
   assert.deepEqual(clampTrimRange(0, 5, 0.07), { start: 0, end: 0.07 });
   assert.deepEqual(clampTrimRange(0.01, 0.02, 0.03), { start: 0, end: 0.03 });
 });
+
+test("CSV 匯出保留同名欄位、空欄名和原本就有編號的欄名", () => {
+  const rows = [["姓名", " 姓名 ", "姓名 (2)", "", "欄位4"], ["a", "b", "c", "d", "e"]];
+  assert.deepEqual(JSON.parse(toJsonText(rows, true)), [
+    { 姓名: "a", "姓名 (3)": "b", "姓名 (2)": "c", 欄位4: "d", "欄位4 (2)": "e" },
+  ]);
+});
+
+test("CSV 解析大量短列不超過函式引數上限", () => {
+  assert.equal(parseDelimited("x\n".repeat(150_000)).length, 150_000);
+});

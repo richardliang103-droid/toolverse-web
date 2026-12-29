@@ -17,6 +17,7 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 export function CsvEditorTool() {
+  const loadId = useRef(0);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [raw, setRaw] = useState("");
   const [rows, setRows] = useState<string[][]>([]);
@@ -39,6 +40,7 @@ export function CsvEditorTool() {
   }
 
   function onPaste(text: string) {
+    loadId.current++;
     setRaw(text);
     setDetectedEncoding(null);
     if (text.trim() !== "") loadText(text);
@@ -49,13 +51,17 @@ export function CsvEditorTool() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    const id = ++loadId.current;
     if (file.size > MAX_SIZE) { setError("檔案超過 10 MB 上限"); return; }
     void file.arrayBuffer().then((buffer) => {
+      if (id !== loadId.current) return;
       const decoded = decodeTextBytes(new Uint8Array(buffer), encodingPreference);
       setDetectedEncoding(decoded.encoding);
       setRaw("");
       loadText(decoded.text);
-    }).catch(() => setError("無法讀取檔案，請確認編碼設定或改用 UTF-8 CSV"));
+    }).catch(() => {
+      if (id === loadId.current) setError("無法讀取檔案，請確認編碼設定或改用 UTF-8 CSV");
+    });
   }
 
   function updateCell(rowIndex: number, colIndex: number, value: string) {

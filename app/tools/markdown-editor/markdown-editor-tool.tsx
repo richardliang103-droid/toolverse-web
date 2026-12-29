@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createSafeMarkdownRenderer } from "@/lib/markdown-safety";
 import { TEXT_TOOL_SLUGS } from "@/lib/handoff";
@@ -30,6 +31,8 @@ export function MarkdownEditorTool() {
 
   const handoffStatus = useTextHandoff("markdown-editor", (incoming) => setText(incoming));
   const [copied, setCopied] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -38,13 +41,17 @@ export function MarkdownEditorTool() {
       const saved = localStorage.getItem(STORAGE_KEY);
       // 還原上次的草稿需要一次性的 client hydration。
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (typeof saved === "string" && saved.trim() !== "") setText(saved);
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+      if (saved !== null) setText(saved);
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, text);
+    if (!hydrated) return;
+    const saved = saveLocal(STORAGE_KEY, text);
+    // 以實際寫入結果回報外部儲存狀態。
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSaveFailed(!saved);
   }, [hydrated, text]);
 
   useEffect(() => {
@@ -60,7 +67,7 @@ export function MarkdownEditorTool() {
           const rendered = await marked.parse(text, { gfm: true, breaks: true, renderer });
           if (!cancelled) setHtml(rendered);
         } catch {
-          if (!cancelled) setHtml("<p>預覽暫時無法產生，請重新整理後再試。</p>");
+          if (!cancelled) setHtml('<p role="alert">預覽暫時無法產生，請重新整理後再試。</p>');
         }
       })();
     }, 120);
@@ -95,11 +102,12 @@ export function MarkdownEditorTool() {
   }
 
   async function copyHtml() {
+    setCopyFailed(false);
     try {
       await navigator.clipboard.writeText(html);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2400);
-    } catch { /* 複製失敗時保持原狀，使用者可改用下載 */ }
+    } catch { setCopied(false); setCopyFailed(true); }
   }
 
   const characters = text.length;
@@ -111,7 +119,8 @@ export function MarkdownEditorTool() {
 
   return <section className="workspace markdown-workspace page-shell" aria-label="Markdown 編輯器">
     <div className="panel markdown-editor-panel">
-      <div className="panel-header"><h2>編輯</h2><span className="panel-meta">{characters.toLocaleString()} 字 · {lines} 行 · 自動儲存</span></div>
+      <div className="panel-header"><h2>編輯</h2><span className="panel-meta">{characters.toLocaleString()} 字 · {lines} 行 · {saveFailed ? "未儲存" : "自動儲存"}</span></div>
+      {saveFailed && <p className="gantt-notice gantt-notice-error" role="alert">無法儲存本機草稿，請在離開前下載 .md 備份。</p>}
       <div className="markdown-toolbar" role="toolbar" aria-label="格式工具列">
         {TOOLBAR.map((action) => (
           <button key={action.title} type="button" className="markdown-toolbar-button" title={action.title} aria-label={action.title} onClick={() => applyAction(action)}>{action.label}</button>
@@ -124,6 +133,7 @@ export function MarkdownEditorTool() {
         <button className="button button-small button-secondary" type="button" onClick={copyHtml} disabled={html === ""}>{copied ? "已複製 ✓" : "複製 HTML"}</button>
         <button className="button button-small button-secondary" type="button" onClick={() => setText("")} disabled={text === ""}>清空</button>
       </div>
+      {copyFailed && <p className="gantt-notice gantt-notice-error" role="alert">無法複製 HTML，請確認剪貼簿權限。</p>}
       <SaveToWorkspace blob={markdownBlob} name="toolverse-筆記.md" sourceTool="markdown-editor" handoffKind="text" />
       {text.trim() !== "" && <SendToTools from="markdown-editor" targets={TEXT_TOOL_SLUGS} getText={() => text} />}
       <HandoffStatusBanner status={handoffStatus} />

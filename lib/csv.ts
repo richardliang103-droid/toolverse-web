@@ -66,7 +66,7 @@ export function parseDelimited(text: string, delimiter: CsvDelimiter = ","): str
   row.push(field);
   if (row.length > 1 || row[0] !== "") rows.push(row);
   // 對齊欄數：短列補空字串
-  const width = Math.max(0, ...rows.map((item) => item.length));
+  const width = rows.reduce((max, item) => Math.max(max, item.length), 0);
   return rows.map((item) => [...item, ...Array.from({ length: width - item.length }, () => "")]);
 }
 
@@ -82,7 +82,20 @@ export function toDelimitedText(rows: string[][], delimiter: CsvDelimiter = ",")
 /** 轉 JSON：首列為欄名時輸出物件陣列，否則輸出二維陣列。 */
 export function toJsonText(rows: string[][], headerRow: boolean): string {
   if (!headerRow || rows.length === 0) return JSON.stringify(rows, null, 2);
-  const headers = rows[0].map((name, index) => name.trim() || `欄位${index + 1}`);
+  // 先保留原有欄名，以免重複欄衍生的名稱再覆蓋後面的真實欄位。
+  const names = rows[0].map((name, index) => name.trim() || `欄位${index + 1}`);
+  const reserved = new Set(names);
+  const nextSuffix = new Map<string, number>();
+  const headers = names.map(name => {
+    let suffix = nextSuffix.get(name) ?? 1;
+    if (suffix === 1) {
+      nextSuffix.set(name, 2);
+      return name;
+    }
+    while (reserved.has(`${name} (${suffix})`)) suffix++;
+    nextSuffix.set(name, suffix + 1);
+    return `${name} (${suffix})`;
+  });
   const records = rows.slice(1).map((row) => Object.fromEntries(headers.map((name, index) => [name, row[index] ?? ""])));
   return JSON.stringify(records, null, 2);
 }
