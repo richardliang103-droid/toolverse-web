@@ -57,20 +57,24 @@ export function CalendarTool() {
         ))}
       </div>
       <div className="calendar-grid" role="grid" aria-label={`${year} 年 ${month} 月`} suppressHydrationWarning>
-        {days.map((day) => {
-          const holiday = day.inCurrentMonth ? holidayFor(day.date) : null;
-          const classes = ["calendar-day"];
-          if (!day.inCurrentMonth) classes.push("calendar-day-outside");
-          if (day.isWeekend) classes.push("calendar-day-weekend");
-          if (holiday) classes.push("calendar-day-holiday");
-          if (day.isToday) classes.push("calendar-day-today");
-          return (
-            <div key={day.date} className={classes.join(" ")} role="gridcell" aria-current={day.isToday ? "date" : undefined} aria-label={holiday ? `${day.month} 月 ${day.day} 日，${holiday.name}` : undefined}>
-              <span className="calendar-day-number">{day.day}</span>
-              {holiday && <span className="calendar-day-holiday-label">{holiday.name}</span>}
-            </div>
-          );
-        })}
+        {Array.from({ length: days.length / 7 }, (_, week) => (
+          <div className="calendar-week" role="row" key={week}>
+            {days.slice(week * 7, week * 7 + 7).map((day) => {
+              const holiday = day.inCurrentMonth ? holidayFor(day.date) : null;
+              const classes = ["calendar-day"];
+              if (!day.inCurrentMonth) classes.push("calendar-day-outside");
+              if (day.isWeekend) classes.push("calendar-day-weekend");
+              if (holiday) classes.push("calendar-day-holiday");
+              if (day.isToday) classes.push("calendar-day-today");
+              return (
+                <div key={day.date} className={classes.join(" ")} role="gridcell" aria-current={day.isToday ? "date" : undefined} aria-label={`${day.month} 月 ${day.day} 日，星期${WEEKDAY_LABELS[day.weekday]}${holiday ? `，${holiday.name}` : ""}`}>
+                  <span className="calendar-day-number">{day.day}</span>
+                  {holiday && <span className="calendar-day-holiday-label">{holiday.name}</span>}
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </div>
     <div className="panel calendar-controls">

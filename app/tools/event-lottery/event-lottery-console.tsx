@@ -721,7 +721,7 @@ export function EventLotteryConsole() {
             {state.rosters.map((roster) => <span className="event-lottery-group-badge" key={roster.id}>{roster.name}: {availableParticipants.filter((participant) => participant.rosterId === roster.id).length}</span>)}
           </div>
           <div className="event-lottery-inline-form">
-            <input className="key-input" type="text" placeholder="新名單群組名稱，例如：內場員工" value={newRosterName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNewRosterName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleAddRoster(); }} />
+            <input className="key-input" type="text" aria-label="新名單群組名稱" placeholder="新名單群組名稱，例如：內場員工" value={newRosterName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNewRosterName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleAddRoster(); }} />
             <button className="button button-small button-blue" type="button" onClick={handleAddRoster} disabled={!newRosterName.trim() || state.rosters.length >= MAX_ROSTERS}>＋ 新增群組</button>
           </div>
           {renderRosterCards()}
@@ -729,9 +729,9 @@ export function EventLotteryConsole() {
           <div className="event-lottery-subsection">
             <h3>手動新增參加者</h3>
             <div className="event-lottery-inline-form">
-              <input className="key-input" type="text" placeholder="部門（可空白）" value={manualDepartment} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualDepartment(event.target.value)} />
-              <input className="key-input" type="text" placeholder="姓名 *" value={manualName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualName(event.target.value)} />
-              <input className="key-input" type="text" placeholder="員工編號 *" value={manualEmployeeId} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualEmployeeId(event.target.value)} />
+              <input className="key-input" type="text" aria-label="部門（可空白）" placeholder="部門（可空白）" value={manualDepartment} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualDepartment(event.target.value)} />
+              <input className="key-input" type="text" aria-label="姓名" placeholder="姓名 *" value={manualName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualName(event.target.value)} />
+              <input className="key-input" type="text" aria-label="員工編號" placeholder="員工編號 *" value={manualEmployeeId} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualEmployeeId(event.target.value)} />
               <select className="key-input" value={effectiveManualRosterId} onChange={(event) => setManualRosterId(event.target.value)} aria-label="加入名單群組">
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
               </select>
@@ -758,7 +758,7 @@ export function EventLotteryConsole() {
               <button className="button button-small button-blue" type="button" onClick={() => void uploadParticipantCsv()} disabled={!participantCsvFile || state.rosters.length === 0}>上傳</button>
               <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
             </div>
-            <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n部門,姓名,員工編號\n業務部,小明,E001"} value={csvText} onChange={(event) => setCsvText(event.target.value)} />
+            <textarea className="participant-input" aria-label="貼上參加者 CSV 內容" placeholder={"或直接貼上 CSV 內容\n部門,姓名,員工編號\n業務部,小明,E001"} value={csvText} onChange={(event) => setCsvText(event.target.value)} />
             <button className="button button-small button-secondary" type="button" onClick={() => applyParticipantCsv(csvText)} disabled={!csvText.trim() || state.rosters.length === 0}>匯入貼上的內容</button>
           </div>
 
@@ -842,7 +842,7 @@ export function EventLotteryConsole() {
                 <option value="all">全部名單</option>
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
               </select>
-              <input className="key-input" type="search" placeholder="搜尋姓名或員工編號…" value={remainingSearch} onChange={(event) => setRemainingSearch(event.target.value)} />
+              <input className="key-input" type="search" aria-label="搜尋姓名或員工編號" placeholder="搜尋姓名或員工編號…" value={remainingSearch} onChange={(event) => setRemainingSearch(event.target.value)} />
               <button className="button button-small button-secondary" type="button" onClick={handleExportRemainingCsv}>匯出 Excel (.xlsx)</button>
             </div>
             <p className="panel-meta">顯示 {remainingParticipants.length} 人</p>
