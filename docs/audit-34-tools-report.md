@@ -12,10 +12,10 @@
 |[ ]|2|營運架構圖|`operations-chart`|待檢|—|
 |[ ]|2|隨機分組|`random-groups`|待檢|—|
 |[ ]|2|圖片壓縮|`image-compressor`|待檢|—|
-|[ ]|3|QR Code 產生器|`qr-code`|待檢|—|
-|[ ]|3|倒數計時器|`countdown-timer`|待檢|—|
-|[ ]|3|PDF 合併與取頁|`pdf-toolkit`|待檢|—|
-|[ ]|3|文字清理|`text-cleaner`|待檢|—|
+|[x]|3|QR Code 產生器|`qr-code`|通過|Wi-Fi 字串、白底預覽、SVG 下載與同色警示。|
+|[x]|3|倒數計時器|`countdown-timer`|通過|一分鐘倒數、跳秒、暫停及重設。|
+|[x]|3|PDF 合併與取頁|`pdf-toolkit`|通過|合併兩份不同頁寬的 PDF，交換順序後驗證下載的頁數與順序。|
+|[x]|3|文字清理|`text-cleaner`|通過|全半形轉換、去重、移除空行並核對 TXT。|
 |[ ]|4|照片隱私清除|`exif-cleaner`|待檢|—|
 |[ ]|4|繁簡轉換|`chinese-converter`|待檢|—|
 |[ ]|4|Favicon 產生器|`favicon-generator`|待檢|—|
