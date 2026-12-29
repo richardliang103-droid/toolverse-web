@@ -464,7 +464,8 @@ a.tool-card:hover { transform: translate(-3px,-3px); box-shadow: 7px 7px 0 var(-
 .gantt-row-selected { background: #ece7f5; }
 .gantt-cell-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
 .gantt-cell-dim { color: var(--muted); font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 11px; font-variant-numeric: tabular-nums; }
-.gantt-group-name { min-width: 0; padding: 4px 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; font: inherit; font-weight: 850; letter-spacing: -.01em; color: var(--ink); outline: none; }
+.gantt-row-selected .gantt-cell-dim { color: var(--ink); }
+.gantt-group-name { width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; font: inherit; font-weight: 850; letter-spacing: -.01em; color: var(--ink); outline: none; }
 .gantt-group-name:hover { border-color: var(--line); }
 .gantt-group-name:focus { border-color: var(--blue); background: white; }
 .gantt-row-delete { display: inline-grid; place-items: center; width: 24px; height: 24px; border: none; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
@@ -897,11 +898,14 @@ a.tool-card:hover { transform: translate(-3px,-3px); box-shadow: 7px 7px 0 var(-
 [data-theme="dark"] .button-primary { color: #10151f; }
 [data-theme="dark"] .button-blue { color: #10151f; }
 [data-theme="dark"] .button:hover { box-shadow: 4px 4px 0 rgba(0,0,0,.45); }
-[data-theme="dark"] .button-coral { color: #1c130f; }
+[data-theme="dark"] .flow-ai-badge, [data-theme="dark"] .privacy-badge.uploads,
+[data-theme="dark"] .gantt-row-delete:hover, [data-theme="dark"] .button-coral { color: #1c130f; }
 
 /* 狀態訊息 */
 [data-theme="dark"] .service-notice { background: #322b18; border-color: #6b5c2f; color: #e8cf8d; }
 [data-theme="dark"] .service-notice-private, [data-theme="dark"] .validation-card, [data-theme="dark"] .gantt-notice-info, [data-theme="dark"] .compressor-item-done { background: #1d3a2c; border-color: #3c6b52; color: #9fd8b7; }
+[data-theme="dark"] .validation-card > span { color: inherit; }
+[data-theme="dark"] .compressor-item-done .compressor-item-info b { color: #9fd8b7; }
 [data-theme="dark"] .gantt-notice-error, [data-theme="dark"] .compressor-item-error { background: #43231f; border-color: #7c3f38; color: #ffb4a8; }
 [data-theme="dark"] .error-message { color: #ff9d94; }
 

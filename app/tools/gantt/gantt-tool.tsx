@@ -399,10 +399,10 @@ export function GanttTool() {
             {rows.map((row) =>
               row.kind === "group" ? (
                 <div className="gantt-row gantt-row-group" role="row" key={row.id}>
-                  <input className="gantt-group-name" role="gridcell" aria-label="群組名稱" value={row.name} maxLength={60} onChange={(event) => updateDirect((previous) => ({ ...previous, groups: previous.groups.map((group) => (group.id === row.id ? { ...group, name: event.target.value } : group)) }))} onFocus={() => project && pushSnapshot(project)} />
+                  <span role="gridcell"><input className="gantt-group-name" aria-label="群組名稱" value={row.name} maxLength={60} onChange={(event) => updateDirect((previous) => ({ ...previous, groups: previous.groups.map((group) => (group.id === row.id ? { ...group, name: event.target.value } : group)) }))} onFocus={() => project && pushSnapshot(project)} /></span>
                   <span className="gantt-cell-dim" role="gridcell">{groupTaskCount.get(row.id) ?? 0} 項</span>
                   <span role="gridcell" />
-                  <button className="gantt-row-delete" role="gridcell" type="button" aria-label={`刪除群組 ${row.name}`} title="刪除群組（任務會保留）" onClick={() => deleteGroup(row.id)}>✕</button>
+                  <span role="gridcell"><button className="gantt-row-delete" type="button" aria-label={`刪除群組 ${row.name}`} title="刪除群組（任務會保留）" onClick={() => deleteGroup(row.id)}>✕</button></span>
                 </div>
               ) : (
                 <div

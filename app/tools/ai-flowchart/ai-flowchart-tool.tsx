@@ -100,7 +100,7 @@ export function AiFlowchartTool() {
     const code = generateMermaid(nextGraph, nextDirection);
     const xml = generateDrawioXml(nextGraph, nextDirection);
     const mermaid = (await import("mermaid")).default;
-    mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", flowchart: { htmlLabels: false, curve: "basis" }, themeVariables: { primaryColor: "#fffdf7", primaryTextColor: "#101628", primaryBorderColor: "#101628", lineColor: "#3557ff", secondaryColor: "#ffd9ce", tertiaryColor: "#dfe5ff", fontFamily: "Arial, sans-serif" } });
+    mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", htmlLabels: false, flowchart: { curve: "basis" }, themeVariables: { primaryColor: "#fffdf7", primaryTextColor: "#101628", primaryBorderColor: "#101628", lineColor: "#3557ff", secondaryColor: "#ffd9ce", tertiaryColor: "#dfe5ff", fontFamily: "Arial, sans-serif" } });
     await mermaid.parse(code);
     const rendered = await mermaid.render(`toolverse-flow-${Date.now()}`, code);
     setGraph(nextGraph);
