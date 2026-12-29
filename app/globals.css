@@ -1447,7 +1447,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 .bingo-card-head strong { font-size: 15pt; font-weight: 800; letter-spacing: .04em; }
 .bingo-card-head span { color: #3d4658; font-size: 11pt; font-weight: 700; font-variant-numeric: tabular-nums; }
 .bingo-letters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.5mm; text-align: center; font-size: 17pt; font-weight: 850; letter-spacing: .05em; line-height: 1; }
-.bingo-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 1.6mm; }
+.bingo-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 1.6mm; }
+.bingo-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: inherit; min-width: 0; }
 .bingo-cell { display: grid; place-items: center; min-width: 0; padding: 1mm; border: 1.4px solid #101628; border-radius: 2.5mm; font-size: 24pt; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; text-align: center; overflow-wrap: anywhere; }
 .bingo-cell-free { background: #eef1ff; font-size: 11pt; font-weight: 800; letter-spacing: .08em; }
 .bingo-cell-word { font-size: 12pt; line-height: 1.2; }

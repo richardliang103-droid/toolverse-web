@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useState } from "react";
 import {
   buildSantaLinkEntries,
@@ -52,7 +53,6 @@ function readStoredHostState(): SantaHostState | null {
     if (!saved) return null;
     return sanitizeHostState(JSON.parse(saved));
   } catch {
-    localStorage.removeItem(STORAGE_KEY);
     return null;
   }
 }
@@ -108,7 +108,7 @@ export function SecretSantaTool() {
   // 只在主辦人畫面存檔；開別人的專屬連結不會覆蓋主辦人的名單與連結。
   useEffect(() => {
     if (view !== "host" || !hydrated) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ names, budget, date, title, entries }));
+    saveLocal(STORAGE_KEY, JSON.stringify({ names, budget, date, title, entries }));
   }, [view, hydrated, names, budget, date, title, entries]);
 
   function handleGenerate() {
