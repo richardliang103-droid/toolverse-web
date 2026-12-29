@@ -1195,12 +1195,12 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 .cal-shell { padding-bottom: 12px; }
 .cal-stage {
   --cal-ink: #2b3238;
-  --cal-ink-2: #687582;
+  --cal-ink-2: #55616d;
   --cal-ink-3: #aab5bf;
   --cal-accent: #ff7a45;
   --cal-accent-ink: #ffffff;
-  --cal-sun: #e55b38;
-  --cal-sat: #4a6f92;
+  --cal-sun: #ac3e23;
+  --cal-sat: #3f6080;
   --cal-memo: #4b749f;
   --cal-card-bg: linear-gradient(160deg, #fdfefe, #f1f4f7);
   --cal-card-border: rgba(255, 255, 255, 0.88);
@@ -1213,7 +1213,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
   --cal-raised-active: inset 4px 4px 10px rgba(163, 177, 198, 0.34), inset -4px -4px 10px rgba(255, 255, 255, 0.9);
   --cal-divider: rgba(138, 149, 160, 0.22);
   --cal-chip-bg: rgba(255, 122, 69, 0.1);
-  --cal-chip-ink: #c94c1d;
+  --cal-chip-ink: #a33e19;
   --cal-day-hover: rgba(255, 255, 255, 0.56);
   display: grid;
   place-items: center;
@@ -1429,7 +1429,9 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 @keyframes calSlidePrev { from { opacity: 0.25; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
 @keyframes calFade { from { opacity: 0.35; } to { opacity: 1; } }
 
-.cal-weekdays, .cal-grid-month, .cal-grid-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-grid-month, .cal-grid-week { display: grid; }
+.cal-grid-row { gap: inherit; }
+.cal-weekdays, .cal-grid-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-weekdays { margin-bottom: 6px; }
 .cal-dow {
   text-align: center;
@@ -1475,7 +1477,6 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 .cal-day.is-sun .cal-day-num { color: var(--cal-sun); }
 .cal-day.is-sat .cal-day-num { color: var(--cal-sat); }
 .cal-day.is-holiday:not(.is-other) .cal-day-num { color: var(--cal-sun); }
-.cal-day.is-other { opacity: 0.42; }
 .cal-day.is-other .cal-day-num { font-weight: 450; color: var(--cal-ink-2); }
 
 .cal-day-holiday-tag {
@@ -1499,13 +1500,13 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
   box-shadow: inset 0 0 0 1.5px rgba(255, 122, 69, 0.55);
   background: rgba(255, 122, 69, 0.08);
 }
-.cal-stage[data-cal-skin="white"] .cal-day.is-today .cal-day-num { font-weight: 800; color: var(--cal-accent); }
+.cal-stage[data-cal-skin="white"] .cal-day.is-today .cal-day-num { font-weight: 800; color: var(--cal-chip-ink); }
 .cal-stage[data-cal-skin="white"] .cal-day.is-selected {
   opacity: 1;
   background: linear-gradient(145deg, #ffffff, #eef2f5);
   box-shadow: 6px 6px 14px rgba(163, 177, 198, 0.48), -5px -5px 12px rgba(255, 255, 255, 0.95);
 }
-.cal-stage[data-cal-skin="white"] .cal-day.is-selected .cal-day-num { color: var(--cal-accent); font-weight: 800; }
+.cal-stage[data-cal-skin="white"] .cal-day.is-selected .cal-day-num { color: var(--cal-chip-ink); font-weight: 800; }
 
 /* 星夜配色：今天與選中狀態 */
 .cal-stage[data-cal-skin="aurora"] .cal-day.is-selected {
