@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { ROSTERS_STORAGE_KEY } from "../lib/rosters";
-import { auditBatch } from "./tools-audit";
+import { auditBatch, expectTextContrast } from "./tools-audit";
 
 auditBatch(1, {
   lottery: {
@@ -34,6 +34,7 @@ auditBatch(1, {
       await expect(page.getByRole("alert")).toContainText("OpenAI API 金鑰");
       await page.getByRole("button", { name: "先看範例" }).click();
       await expect(page.locator(".flowchart-canvas svg")).toBeVisible();
+      await expectTextContrast(page.locator(".validation-card > span"));
       await expect(page.getByRole("alert")).toHaveCount(0);
     },
   },
@@ -43,8 +44,12 @@ auditBatch(1, {
       await expect(page.getByRole("textbox", { name: "群組名稱" }).first()).toBeVisible();
       await page.getByRole("button", { name: /新增任務/ }).click();
       await page.locator("#gantt-edit-name").fill("驗收里程碑");
+      const close = page.getByRole("button", { name: "關閉編輯" });
+      await close.hover();
+      await expectTextContrast(close);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("gridcell", { name: "驗收里程碑" })).toBeVisible();
+      await expectTextContrast(page.locator(".gantt-row-selected .gantt-cell-dim:visible"));
     },
   },
 });

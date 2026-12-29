@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { ROSTERS_STORAGE_KEY } from "../lib/rosters";
 import { download, png } from "./audit-files";
-import { auditBatch } from "./tools-audit";
+import { auditBatch, expectTextContrast } from "./tools-audit";
 
 auditBatch(2, {
   "equity-chart": {
@@ -50,6 +50,7 @@ auditBatch(2, {
       await page.getByLabel("輸出格式").selectOption("webp");
       await page.getByRole("button", { name: "開始壓縮" }).click();
       await expect(page.getByText("1/1 完成")).toBeVisible();
+      await expectTextContrast(page.locator(".compressor-item-done .compressor-item-info b"));
       expect((await download(page, /^下載$/)).toString("ascii", 8, 12)).toBe("WEBP");
     },
   },

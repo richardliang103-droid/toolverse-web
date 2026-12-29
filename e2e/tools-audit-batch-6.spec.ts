@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { EVENT_LOTTERY_STORAGE_KEY } from "../lib/event-lottery";
 import { encodeWavPcm16 } from "../lib/wav";
 import { download, png } from "./audit-files";
-import { auditBatch } from "./tools-audit";
+import { auditBatch, expectTextContrast } from "./tools-audit";
 
 auditBatch(6, {
   "image-converter": {
@@ -57,10 +57,20 @@ auditBatch(6, {
         await expect(roster).toHaveCount(0);
       } else {
         await expect(roster).toHaveValue("巡檢組");
+        await page.getByLabel("姓名", { exact: true }).fill("測試人員");
+        await page.getByLabel("員工編號", { exact: true }).fill("A007");
+        await page.getByRole("button", { name: "＋ 新增", exact: true }).click();
       }
       await page.getByRole("tab", { name: "獎項管理" }).click();
       await page.getByLabel("獎項名稱", { exact: true }).fill("禮券");
       await expect(page.getByLabel("貼上獎項 CSV 內容")).toBeVisible();
+      if (blocked) return;
+      await page.getByRole("button", { name: "手動新增獎項" }).click();
+      await expect(page.getByLabel("獎項名稱：禮券")).toBeVisible();
+      await expectTextContrast(page.locator(".event-lottery-prize-name small, .event-lottery-prize-count, .event-lottery-prize-count strong"));
+      await page.getByRole("tab", { name: "抽獎控制" }).click();
+      await expect(page.locator(".event-lottery-draw-hint-warning")).toContainText("禮券");
+      await expectTextContrast(page.locator(".event-lottery-draw-hint-warning > :is(span, small)"));
     },
   },
 });

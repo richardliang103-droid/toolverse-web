@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { toolManifests } from "../lib/tool-manifest";
 
 type Flow = {
@@ -8,6 +8,33 @@ type Flow = {
 
 const desktop = { width: 1280, height: 800 };
 const mobile = { width: 390, height: 844 };
+
+// 僅用於已知的實色文字與不透明純色底，不推測圖片、漸層或半透明背景。
+export async function expectTextContrast(text: Locator) {
+  await expect(text.first()).toBeVisible();
+  const ratios = await text.evaluateAll(elements => {
+    function luminance(rgb: string) {
+      const channels = rgb.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+      if (!channels) throw new Error("需要不透明的 RGB 顏色 " + rgb);
+      const [r, g, b] = channels.slice(1).map(value => {
+        const c = Number(value) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    return elements.map(element => {
+      let surface = element;
+      while (surface.parentElement && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") {
+        surface = surface.parentElement;
+      }
+      const fg = luminance(getComputedStyle(element).color);
+      const bg = luminance(getComputedStyle(surface).backgroundColor);
+      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    });
+  });
+  expect(ratios.length).toBeGreaterThan(0);
+  expect(Math.min(...ratios), text.toString()).toBeGreaterThanOrEqual(4.5);
+}
 
 async function checkLayout(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
