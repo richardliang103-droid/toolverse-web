@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useState } from "react";
 import { normalizeParticipants } from "@/lib/lottery";
 import { MAX_ROSTERS, ROSTERS_STORAGE_KEY, rosterDefaultName, sanitizeRosters } from "@/lib/rosters";
@@ -25,13 +26,13 @@ export function RosterPicker({ currentText, onLoad }: RosterPickerProps) {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setRosters(sanitizeRosters(JSON.parse(saved)));
       }
-    } catch { localStorage.removeItem(ROSTERS_STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(ROSTERS_STORAGE_KEY, JSON.stringify(rosters));
+    if (hydrated) saveLocal(ROSTERS_STORAGE_KEY, JSON.stringify(rosters));
   }, [hydrated, rosters]);
 
   function saveCurrent() {

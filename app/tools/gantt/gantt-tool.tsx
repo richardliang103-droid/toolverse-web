@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useRef, useState } from "react";
 import { GANTT_COLORS, collectDependents, createSampleProject, criticalPathIds, addDays, diffDays, fromCsv, isValidIsoDate, newId, normalizeProject, toCsv, toMermaid, todayIso, wouldCreateCycle } from "@/lib/gantt";
 import type { GanttColor, GanttProject, GanttTask, GanttView } from "@/lib/gantt";
@@ -50,14 +51,14 @@ export function GanttTool() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) restored = normalizeProject(JSON.parse(saved))?.project ?? null;
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
     // 還原此裝置的專案需要一次性的 client hydration。
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setProject(restored ?? createSampleProject());
   }, []);
 
   useEffect(() => {
-    if (project) localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+    if (project) saveLocal(STORAGE_KEY, JSON.stringify(project));
   }, [project]);
 
   const view = project?.view;
@@ -397,10 +398,10 @@ export function GanttTool() {
             {rows.map((row) =>
               row.kind === "group" ? (
                 <div className="gantt-row gantt-row-group" role="row" key={row.id}>
-                  <input className="gantt-group-name" role="gridcell" aria-label="群組名稱" value={row.name} maxLength={60} onChange={(event) => updateDirect((previous) => ({ ...previous, groups: previous.groups.map((group) => (group.id === row.id ? { ...group, name: event.target.value } : group)) }))} onFocus={() => project && pushSnapshot(project)} />
+                  <span role="gridcell"><input className="gantt-group-name" aria-label="群組名稱" value={row.name} maxLength={60} onChange={(event) => updateDirect((previous) => ({ ...previous, groups: previous.groups.map((group) => (group.id === row.id ? { ...group, name: event.target.value } : group)) }))} onFocus={() => project && pushSnapshot(project)} /></span>
                   <span className="gantt-cell-dim" role="gridcell">{groupTaskCount.get(row.id) ?? 0} 項</span>
                   <span role="gridcell" />
-                  <button className="gantt-row-delete" role="gridcell" type="button" aria-label={`刪除群組 ${row.name}`} title="刪除群組（任務會保留）" onClick={() => deleteGroup(row.id)}>✕</button>
+                  <span role="gridcell"><button className="gantt-row-delete" type="button" aria-label={`刪除群組 ${row.name}`} title="刪除群組（任務會保留）" onClick={() => deleteGroup(row.id)}>✕</button></span>
                 </div>
               ) : (
                 <div

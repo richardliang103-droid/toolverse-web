@@ -463,7 +463,7 @@ a.tool-card:hover { transform: translate(-3px,-3px); box-shadow: 7px 7px 0 var(-
 .gantt-row-selected { background: #ece7f5; }
 .gantt-cell-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
 .gantt-cell-dim { color: var(--muted); font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 11px; font-variant-numeric: tabular-nums; }
-.gantt-group-name { min-width: 0; padding: 4px 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; font: inherit; font-weight: 850; letter-spacing: -.01em; color: var(--ink); outline: none; }
+.gantt-group-name { width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; font: inherit; font-weight: 850; letter-spacing: -.01em; color: var(--ink); outline: none; }
 .gantt-group-name:hover { border-color: var(--line); }
 .gantt-group-name:focus { border-color: var(--blue); background: white; }
 .gantt-row-delete { display: inline-grid; place-items: center; width: 24px; height: 24px; border: none; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
@@ -901,6 +901,7 @@ a.tool-card:hover { transform: translate(-3px,-3px); box-shadow: 7px 7px 0 var(-
 [data-theme="dark"] .button-primary { color: #10151f; }
 [data-theme="dark"] .button-blue { color: #10151f; }
 [data-theme="dark"] .button:hover { box-shadow: 4px 4px 0 rgba(0,0,0,.45); }
+[data-theme="dark"] .flow-ai-badge, [data-theme="dark"] .privacy-badge.uploads,
 [data-theme="dark"] .button-coral { color: #1c130f; }
 
 /* 狀態訊息 */
