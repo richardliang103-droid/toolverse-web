@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useRef, useState, type WheelEvent } from "react";
 import { MAX_TIMER_MS, clampTimerMs, computeLaps, formatClock, formatStopwatch, isWarningZone } from "@/lib/timer";
 
@@ -100,13 +101,13 @@ export function CountdownTimerTool() {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setTotalMs(sanitizeDuration(data.totalMs)); setRemainingMs(sanitizeDuration(data.totalMs)); setSoundOn(data.soundOn !== false); setSegments(sanitizeSegments(data.segments)); setMode(data.mode === "stopwatch" || data.mode === "clock" ? data.mode : "countdown");
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify({ totalMs, soundOn, segments, mode }));
+    if (hydrated) saveLocal(STORAGE_KEY, JSON.stringify({ totalMs, soundOn, segments, mode }));
   }, [hydrated, totalMs, soundOn, segments, mode]);
 
   // 以結束時間戳計算剩餘，interval 只負責重繪 — 背景分頁或節流也不會不準。

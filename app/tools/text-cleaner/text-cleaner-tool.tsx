@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useMemo, useState } from "react";
 import { CountUp } from "@/components/count-up";
 import { DEFAULT_CLEANER_OPTIONS, cleanText, textStats } from "@/lib/text-cleaner";
@@ -48,13 +49,13 @@ export function TextCleanerTool() {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setOptions(sanitizeOptions(JSON.parse(saved)));
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+    if (hydrated) saveLocal(STORAGE_KEY, JSON.stringify(options));
   }, [hydrated, options]);
 
   const handoffStatus = useTextHandoff("text-cleaner", (incoming) => setInput(incoming));

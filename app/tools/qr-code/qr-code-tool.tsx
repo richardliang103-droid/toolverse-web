@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useRef, useState } from "react";
 import { QR_MAX_LENGTH, contrastWarning, qrFilename } from "@/lib/qr";
 import { qrTextForTemplate, type QrTemplate, type WifiAuth } from "@/lib/qr-templates";
@@ -110,14 +111,14 @@ export function QrCodeTool() {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setDark(data.dark); setLight(data.light); setLevel(data.level); setSize(data.size);
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ dark, light, level, size }));
+    saveLocal(STORAGE_KEY, JSON.stringify({ dark, light, level, size }));
   }, [hydrated, dark, light, level, size]);
 
   useEffect(() => {
