@@ -20,10 +20,10 @@
 |[x]|4|繁簡轉換|`chinese-converter`|通過|本機字典轉換及互換方向。|
 |[x]|4|Favicon 產生器|`favicon-generator`|通過|變更文字和形狀，解壓驗證六款 PNG 尺寸。|
 |[x]|4|圖片裁切|`image-crop`|通過|1:1 裁切並核對 PNG 寬高。|
-|[ ]|5|文字比較|`text-compare`|待檢|—|
-|[ ]|5|文件轉 Markdown|`document-to-markdown`|待檢|—|
-|[ ]|5|Markdown 編輯器|`markdown-editor`|待檢|—|
-|[ ]|5|CSV 編輯器|`csv-editor`|待檢|—|
+|[x]|5|文字比較|`text-compare`|通過|並排、逐字與增刪標示。|
+|[x]|5|文件轉 Markdown|`document-to-markdown`|已修復|驗證格式、轉換、修改及下載。用請求編號配對同名 Worker 回覆，修正拖放區對比。|
+|[x]|5|Markdown 編輯器|`markdown-editor`|已修復|預覽、空白草稿重載、下載。補剪貼簿與預覽失敗的警示。|
+|[x]|5|CSV 編輯器|`csv-editor`|通過|建立表格、排序、編輯與 JSON 同名欄。驗證原有 readId 會忽略過時的成功和錯誤。|
 |[x]|6|圖片格式轉換|`image-converter`|通過|混合好壞檔轉 JPG，核對警示、輸出檔頭及格式切換。|
 |[x]|6|音訊剪輯|`audio-trimmer`|通過|裁切靜音 WAV 並驗證時長與檔頭。|
 |[x]|6|月曆|`calendar`|已修復|跨年、假日、切換星夜、加入備忘、週曆。補列語意、日期對比與儲存受阻時的當頁狀態。|

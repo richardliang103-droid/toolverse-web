@@ -31,6 +31,7 @@ export function MarkdownEditorTool() {
   const [html, setHtml] = useState("");
 
   const handoffStatus = useTextHandoff("markdown-editor", (incoming) => setText(incoming));
+  const [copyFailed, setCopyFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
@@ -62,7 +63,7 @@ export function MarkdownEditorTool() {
           const rendered = await marked.parse(text, { gfm: true, breaks: true, renderer });
           if (!cancelled) setHtml(rendered);
         } catch {
-          if (!cancelled) setHtml("<p>預覽暫時無法產生，請重新整理後再試。</p>");
+          if (!cancelled) setHtml('<p role="alert">預覽暫時無法產生，請重新整理後再試。</p>');
         }
       })();
     }, 120);
@@ -97,11 +98,12 @@ export function MarkdownEditorTool() {
   }
 
   async function copyHtml() {
+    setCopyFailed(false);
     try {
       await navigator.clipboard.writeText(html);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2400);
-    } catch { /* 複製失敗時保持原狀，使用者可改用下載 */ }
+    } catch { setCopied(false); setCopyFailed(true); }
   }
 
   const characters = text.length;
@@ -126,6 +128,7 @@ export function MarkdownEditorTool() {
         <button className="button button-small button-secondary" type="button" onClick={copyHtml} disabled={html === ""}>{copied ? "已複製 ✓" : "複製 HTML"}</button>
         <button className="button button-small button-secondary" type="button" onClick={() => setText("")} disabled={text === ""}>清空</button>
       </div>
+      {copyFailed && <p className="gantt-notice gantt-notice-error" role="alert">無法複製 HTML，請確認剪貼簿權限。</p>}
       <SaveToWorkspace blob={markdownBlob} name="toolverse-筆記.md" sourceTool="markdown-editor" handoffKind="text" />
       {text.trim() !== "" && <SendToTools from="markdown-editor" targets={TEXT_TOOL_SLUGS} getText={() => text} />}
       <HandoffStatusBanner status={handoffStatus} />
