@@ -75,6 +75,8 @@ export function ExpenseSplitterTool() {
       return;
     }
     const participant = { id: makeId("person"), name };
+    setClearArmed(false);
+    setCopied(false);
     setParticipants((current) => [...current, participant]);
     setExpenses((current) => current.map((expense) => ({ ...expense, sharedBy: [...expense.sharedBy, participant.id] })));
     setParticipantName("");
@@ -82,10 +84,11 @@ export function ExpenseSplitterTool() {
   }
 
   function onParticipantKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") { event.preventDefault(); addParticipant(); }
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); addParticipant(); }
   }
 
   function removeParticipant(id: string) {
+    setClearArmed(false);
     setParticipants((current) => current.filter((participant) => participant.id !== id));
     setExpenses((current) => current
       .filter((expense) => expense.paidBy !== id)
@@ -97,11 +100,14 @@ export function ExpenseSplitterTool() {
   function addExpense() {
     if (participants.length === 0) { setError("先加入至少一位參加者"); return; }
     if (expenses.length >= MAX_EXPENSES) { setError(`最多 ${MAX_EXPENSES} 筆支出`); return; }
+    setClearArmed(false);
+    setCopied(false);
     setExpenses((current) => [...current, newExpense(participants)]);
     setError("");
   }
 
   function updateExpense(id: string, change: Partial<SplitExpense>) {
+    setClearArmed(false);
     setExpenses((current) => current.map((expense) => expense.id === id ? { ...expense, ...change } : expense));
     setCopied(false);
   }
@@ -152,7 +158,7 @@ export function ExpenseSplitterTool() {
         ? <div className="split-empty-expense"><strong>還沒有支出</strong><span>例如：住宿、晚餐、車資。每筆都能選誰先付、誰要分。</span></div>
         : <div className="split-expense-list">
             {expenses.map((expense, index) => <article className="split-expense-card" key={expense.id}>
-              <div className="split-expense-heading"><h3>第 {index + 1} 筆</h3><button type="button" className="gantt-row-delete" aria-label={`刪除第 ${index + 1} 筆支出`} onClick={() => setExpenses((current) => current.filter((item) => item.id !== expense.id))}>刪除</button></div>
+              <div className="split-expense-heading"><h3>第 {index + 1} 筆</h3><button type="button" className="gantt-row-delete" aria-label={`刪除第 ${index + 1} 筆支出`} onClick={() => { setClearArmed(false); setCopied(false); setExpenses((current) => current.filter((item) => item.id !== expense.id)); }}>刪除</button></div>
               <div className="split-expense-fields">
                 <label className="field-label" htmlFor={`split-desc-${expense.id}`}>項目
                   <input id={`split-desc-${expense.id}`} className="key-input" value={expense.description} onChange={(event) => updateExpense(expense.id, { description: event.target.value.slice(0, 80) })} placeholder="例如：第一晚住宿" maxLength={80} />

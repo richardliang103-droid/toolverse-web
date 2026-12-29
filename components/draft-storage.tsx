@@ -60,7 +60,7 @@ export function DraftWarning() {
     subscribe, () => Array.from(failed.values()).includes(path), () => false,
   );
   return unavailable ? (
-    <p role="alert" className="page-shell error-message">
+    <p role="alert" className="page-shell error-message no-print">
       無法儲存本機草稿或偏好。仍可繼續操作，請在離開前下載或複製重要內容。
     </p>
   ) : null;
