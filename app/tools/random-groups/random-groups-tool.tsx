@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { decodeTextBytes, encodingLabel, type DetectedTextEncoding, type TextEncodingPreference } from "@/lib/text-encoding";
 import { parseLeaderNames, parsePersonnelRoster, parseSeparationRules, personnelGroupsToCsv, personnelGroupsToText, resolveGroupCount, splitIntoGroups } from "@/lib/groups";
@@ -118,7 +119,7 @@ export function RandomGroupsTool() {
         setRaw(data.raw); setDedupe(data.dedupe); setMode(data.mode); setCountValue(data.countValue); setSizeValue(data.sizeValue); setGroups(data.groups); setSeparations(data.separations);
         setLeadersRaw(data.leaders); setAutoLeader(data.autoLeader); setBalanceDepartment(data.balanceDepartment); setLeaderIds(data.leaderIds); setLocked(data.locked);
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
 
     setHydrated(true);
   }, []);
@@ -126,7 +127,7 @@ export function RandomGroupsTool() {
   // hydrated 之前不寫入，避免初始空狀態在還原完成前蓋掉既有資料。
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ raw, dedupe, mode, countValue, sizeValue, groups, separations, leaders: leadersRaw, autoLeader, balanceDepartment, leaderIds, locked }));
+    saveLocal(STORAGE_KEY, JSON.stringify({ raw, dedupe, mode, countValue, sizeValue, groups, separations, leaders: leadersRaw, autoLeader, balanceDepartment, leaderIds, locked }));
   }, [hydrated, raw, dedupe, mode, countValue, sizeValue, groups, separations, leadersRaw, autoLeader, balanceDepartment, leaderIds, locked]);
 
   // 投影模式：Esc 或離開全螢幕（工具列按鈕）都還原成一般檢視。

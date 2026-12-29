@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useRef, useState } from "react";
 import {
   PAYMENT_TERMS,
@@ -80,14 +81,14 @@ export function OperationsChartTool() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) restored = normalizeChart(JSON.parse(saved))?.chart ?? null;
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
     // 還原此裝置的草稿需要一次性的 client hydration。
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setChart(restored ?? createSampleChart());
   }, []);
 
   useEffect(() => {
-    if (chart) localStorage.setItem(STORAGE_KEY, JSON.stringify(chart));
+    if (chart) saveLocal(STORAGE_KEY, JSON.stringify(chart));
   }, [chart]);
 
   useEffect(() => () => { if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current); }, []);

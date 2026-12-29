@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { ChangeEvent, DragEvent, useEffect, useRef, useState } from "react";
 import { CountUp } from "@/components/count-up";
 import { createZip, downloadBlob } from "@/lib/download-zip";
@@ -84,14 +85,14 @@ export function ImageCompressorTool() {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setFormat(options.format); setQuality(options.quality); setMaxEdge(options.maxEdge);
       }
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
      
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ format, quality, maxEdge }));
+    saveLocal(STORAGE_KEY, JSON.stringify({ format, quality, maxEdge }));
   }, [hydrated, format, quality, maxEdge]);
 
   function addFiles(list: FileList | File[] | null) {
@@ -175,8 +176,9 @@ export function ImageCompressorTool() {
   return <section className="workspace upload-workspace page-shell" aria-label="圖片壓縮工具">
     <div className="panel">
       <span className="privacy-badge background-remover-badge">◱ 圖片不上傳</span>
-      <div className={`drop-zone compressor-drop ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { if (busy) { event.preventDefault(); setDragging(false); return; } onDrop(event); }} onClick={() => { if (!busy) inputRef.current?.click(); }} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onKeyDown={(event) => { if (!busy && (event.key === "Enter" || event.key === " ")) inputRef.current?.click(); }}>
-        <div><div className="drop-icon" aria-hidden="true">◱</div><h2>{items.length > 0 ? `已加入 ${items.length} 張圖片` : "把圖片拖到這裡"}</h2><p>{busy ? "處理中，完成後可再加入圖片" : "可一次選多張，全部在本機處理"}</p><span className="button button-secondary">{busy ? "處理中…" : items.length > 0 ? "繼續加入" : "選擇圖片"}</span><input ref={inputRef} className="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onFileChange} disabled={busy} aria-label="選擇要壓縮的圖片" /><small className="file-note">JPG、PNG、WebP · 每張最大 25 MB · 最多 {MAX_FILES} 張</small></div>
+      <input ref={inputRef} hidden type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onFileChange} disabled={busy} aria-label="選擇要壓縮的圖片" />
+      <div className={`drop-zone compressor-drop ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { if (busy) { event.preventDefault(); setDragging(false); return; } onDrop(event); }} onClick={() => { if (!busy) inputRef.current?.click(); }} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onKeyDown={(event) => { if (!busy && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); inputRef.current?.click(); } }}>
+        <div><div className="drop-icon" aria-hidden="true">◱</div><h2>{items.length > 0 ? `已加入 ${items.length} 張圖片` : "把圖片拖到這裡"}</h2><p>{busy ? "處理中，完成後可再加入圖片" : "可一次選多張，全部在本機處理"}</p><span className="button button-secondary">{busy ? "處理中…" : items.length > 0 ? "繼續加入" : "選擇圖片"}</span><small className="file-note">JPG、PNG、WebP · 每張最大 25 MB · 最多 {MAX_FILES} 張</small></div>
       </div>
       <div className="flow-options compressor-options">
         <label className="field-label" htmlFor="compress-format">輸出格式

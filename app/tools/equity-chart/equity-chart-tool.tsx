@@ -1,5 +1,6 @@
 "use client";
 
+import { saveLocal } from "@/lib/local-storage";
 import { useEffect, useRef, useState } from "react";
 import {
   ENTITY_KINDS,
@@ -51,14 +52,14 @@ export function EquityChartTool() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) restored = normalizeChart(JSON.parse(saved))?.chart ?? null;
-    } catch { localStorage.removeItem(STORAGE_KEY); }
+    } catch { /* 儲存被封鎖或資料損壞時沿用預設值。 */ }
     // 還原此裝置的草稿需要一次性的 client hydration。
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setChart(restored ?? createSampleChart());
   }, []);
 
   useEffect(() => {
-    if (chart) localStorage.setItem(STORAGE_KEY, JSON.stringify(chart));
+    if (chart) saveLocal(STORAGE_KEY, JSON.stringify(chart));
   }, [chart]);
 
   useEffect(() => () => { if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current); }, []);
@@ -324,7 +325,7 @@ export function EquityChartTool() {
         </div>
         {/* 匯出專用、不顯示的第二份 SVG：永遠不帶選取樣式，PNG／SVG／複製到剪貼簿都讀這份。 */}
         <div aria-hidden="true" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0, pointerEvents: "none" }}>
-          <EquityChartSvg ref={exportSvgRef} chart={chart} layout={layout} selectedId={null} onSelect={() => {}} />
+          <EquityChartSvg ref={exportSvgRef} chart={chart} layout={layout} selectedId={null} />
         </div>
         <ul className="equity-legend" aria-label="圖例">
           <li><span className="equity-swatch equity-swatch-person" />自然人</li>
