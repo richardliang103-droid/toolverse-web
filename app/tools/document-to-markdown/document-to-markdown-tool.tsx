@@ -13,8 +13,8 @@ const MAX_SIZE = 50 * 1024 * 1024;
 type Output = { blob: Blob; name: string; markdown: string };
 
 type WorkerResponse =
-  | { type: "success"; name: string; markdown: string }
-  | { type: "error"; name: string; code?: string; message?: string };
+  | { type: "success"; requestId: number; name: string; markdown: string }
+  | { type: "error"; requestId: number; name: string; code?: string; message?: string };
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -63,6 +63,8 @@ export function DocumentToMarkdownTool() {
   }
 
   async function convertFile(file: File) {
+    const requestId = ++requestIdRef.current;
+    setBusy(false);
     resetMessages();
     setOutput(null);
     setMarkdown("");
@@ -76,14 +78,14 @@ export function DocumentToMarkdownTool() {
       return;
     }
 
-    const requestId = ++requestIdRef.current;
     setBusy(true);
     try {
       const bytes = await file.arrayBuffer();
+      if (requestId !== requestIdRef.current) return;
       const worker = getWorker();
       const result = await new Promise<WorkerResponse>((resolve, reject) => {
         const onMessage = (event: MessageEvent<WorkerResponse>) => {
-          if (event.data.name !== file.name) return;
+          if (event.data.requestId !== requestId) return;
           worker.removeEventListener("message", onMessage);
           worker.removeEventListener("error", onError);
           resolve(event.data);
@@ -95,7 +97,7 @@ export function DocumentToMarkdownTool() {
         };
         worker.addEventListener("message", onMessage);
         worker.addEventListener("error", onError);
-        worker.postMessage({ type: "convert", name: file.name, bytes }, [bytes]);
+        worker.postMessage({ type: "convert", requestId, name: file.name, bytes }, [bytes]);
       });
       if (requestId !== requestIdRef.current) return;
       if (result.type === "error") {

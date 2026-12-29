@@ -26,7 +26,7 @@ type Props = {
   chart: EquityChart;
   layout: EquityLayout;
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  onSelect?: (id: string) => void;
 };
 
 /** 從節點底邊中點到子節點頂邊中點的直角折線，跟甘特圖依賴線同一套視覺語言。 */
@@ -72,7 +72,7 @@ export const EquityChartSvg = forwardRef<EquityChartSvgHandle, Props>(function E
       height={layout.height}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       fontFamily='Inter, "Noto Sans TC", sans-serif'
-      role="img"
+      role={onSelect ? "group" : "img"}
       aria-label={`${chart.title} 股權架構圖`}
     >
       <rect x={0} y={0} width={layout.width} height={layout.height} fill="#fffdf7" />
@@ -110,12 +110,12 @@ export const EquityChartSvg = forwardRef<EquityChartSvgHandle, Props>(function E
         return (
           <g
             key={node.id}
-            role="button"
-            tabIndex={0}
+            role={onSelect ? "button" : undefined}
+            tabIndex={onSelect ? 0 : undefined}
             aria-label={`${entity.name}${entity.isSubject ? "，受查公司" : ""}`}
-            style={{ cursor: "pointer", outline: "none" }}
-            onClick={() => onSelect(node.id)}
-            onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(node.id); } }}
+            style={onSelect ? { cursor: "pointer" } : undefined}
+            onClick={onSelect && (() => onSelect(node.id))}
+            onKeyDown={onSelect && ((event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(node.id); } })}
           >
             <rect
               x={node.x}

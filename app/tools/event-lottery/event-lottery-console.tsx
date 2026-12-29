@@ -777,7 +777,7 @@ export function EventLotteryConsole() {
             {state.rosters.map((roster) => <span className="event-lottery-group-badge" key={roster.id}>{roster.name}: {availableParticipants.filter((participant) => participant.rosterId === roster.id).length}</span>)}
           </div>
           <div className="event-lottery-inline-form">
-            <input className="key-input" type="text" placeholder="新名單群組名稱，例如：內場員工" value={newRosterName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNewRosterName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleAddRoster(); }} />
+            <input className="key-input" type="text" aria-label="新名單群組名稱" placeholder="新名單群組名稱，例如：內場員工" value={newRosterName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNewRosterName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleAddRoster(); }} />
             <HelpTooltip text="建立新的名單群組，可將不同身分的參加者分開管理並指定給特定獎項（僅存於本機）。" label="說明：新增群組">
               <button className="button button-small button-blue" type="button" onClick={handleAddRoster} disabled={!newRosterName.trim() || state.rosters.length >= MAX_ROSTERS}>＋ 新增群組</button>
             </HelpTooltip>
@@ -811,16 +811,16 @@ export function EventLotteryConsole() {
                     <button className="button button-small button-secondary" type="button" onClick={() => downloadXlsx(PARTICIPANT_TEMPLATE_ROWS, "人員名單範例.xlsx", { sheetName: "人員名單", columns: PARTICIPANT_TEMPLATE_COLUMNS })}>📥 下載人員名單範例 (Excel)</button>
                   </HelpTooltip>
                 </div>
-                <textarea className="participant-input" placeholder={"或直接貼上 CSV 內容\n部門,姓名,員工編號\n業務部,小明,E001"} value={csvText} onChange={(event) => setCsvText(event.target.value)} />
+                <textarea className="participant-input" aria-label="貼上參加者 CSV 內容" placeholder={"或直接貼上 CSV 內容\n部門,姓名,員工編號\n業務部,小明,E001"} value={csvText} onChange={(event) => setCsvText(event.target.value)} />
                 <HelpTooltip text="解析上方文字框的 CSV 內容並匯入指定名單群組；若員工編號重複會先詢問是否更新或跨組新增。" label="說明：匯入貼上的參加者內容">
                   <button className="button button-small button-secondary" type="button" onClick={() => applyParticipantCsv(csvText)} disabled={!csvText.trim() || state.rosters.length === 0}>匯入貼上的內容</button>
                 </HelpTooltip>
               </ImportDialog>
             </div>
             <div className="event-lottery-inline-form">
-              <input className="key-input" type="text" placeholder="部門（可空白）" value={manualDepartment} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualDepartment(event.target.value)} />
-              <input className="key-input" type="text" placeholder="姓名 *" value={manualName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualName(event.target.value)} />
-              <input className="key-input" type="text" placeholder="員工編號 *" value={manualEmployeeId} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualEmployeeId(event.target.value)} />
+              <input className="key-input" type="text" aria-label="部門（可空白）" placeholder="部門（可空白）" value={manualDepartment} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualDepartment(event.target.value)} />
+              <input className="key-input" type="text" aria-label="姓名" placeholder="姓名 *" value={manualName} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualName(event.target.value)} />
+              <input className="key-input" type="text" aria-label="員工編號" placeholder="員工編號 *" value={manualEmployeeId} maxLength={MAX_NAME_LENGTH} onChange={(event) => setManualEmployeeId(event.target.value)} />
               <select className="key-input" value={effectiveManualRosterId} onChange={(event) => setManualRosterId(event.target.value)} aria-label="加入名單群組">
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
               </select>
@@ -912,7 +912,7 @@ export function EventLotteryConsole() {
                 <option value="all">全部名單</option>
                 {state.rosters.map((roster) => <option key={roster.id} value={roster.id}>{roster.name}</option>)}
               </select>
-              <input className="key-input" type="search" placeholder="搜尋姓名或員工編號…" value={remainingSearch} onChange={(event) => setRemainingSearch(event.target.value)} />
+              <input className="key-input" type="search" aria-label="搜尋姓名或員工編號" placeholder="搜尋姓名或員工編號…" value={remainingSearch} onChange={(event) => setRemainingSearch(event.target.value)} />
               <HelpTooltip text="將目前篩選後的尚可抽人員名單匯出為 .xlsx 檔。" label="說明：匯出尚可抽人員名單">
                 <button className="button button-small button-secondary" type="button" onClick={handleExportRemainingCsv}>匯出 Excel (.xlsx)</button>
               </HelpTooltip>

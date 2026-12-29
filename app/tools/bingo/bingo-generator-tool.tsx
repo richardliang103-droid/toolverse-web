@@ -337,11 +337,16 @@ export function BingoGeneratorTool() {
                             </div>
                           )}
                           <div className="bingo-grid" role="grid" aria-label={`第 ${pageIndex * 2 + cardIndex + 1} 張賓果卡`}>
-                            {card.cells.map((cell, cellIndex) => (
-                              <span
-                                className={`bingo-cell${cell === BINGO_FREE_LABEL ? " bingo-cell-free" : ""}${mode === "words" ? " bingo-cell-word" : ""}`}
-                                key={cellIndex}
-                              >{cell}</span>
+                            {BINGO_COLUMN_LETTERS.map((_, row) => (
+                              <div className="bingo-row" role="row" key={row}>
+                                {card.cells.slice(row * 5, row * 5 + 5).map((cell, column) => (
+                                  <span
+                                    role="gridcell"
+                                    className={`bingo-cell${cell === BINGO_FREE_LABEL ? " bingo-cell-free" : ""}${mode === "words" ? " bingo-cell-word" : ""}`}
+                                    key={column}
+                                  >{cell}</span>
+                                ))}
+                              </div>
                             ))}
                           </div>
                           <footer className="bingo-card-foot">連成一線就賓果！</footer>

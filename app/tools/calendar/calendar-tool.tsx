@@ -120,17 +120,16 @@ function getMemoSnapshot(): MemoMap {
 }
 
 function writeSkin(next: CalendarSkin) {
-  cachedSkinRaw = next;
+  // 寫入失敗時保留上次讀到的原始值，避免下次快照把記憶體中的變更還原。
+  if (draftStorage.setItem(SKIN_STORAGE_KEY, next)) cachedSkinRaw = next;
   cachedSkin = next;
-  draftStorage.setItem(SKIN_STORAGE_KEY, next);
   notifyStore();
 }
 
 function writeMemos(next: MemoMap) {
   const serialized = JSON.stringify(next);
-  cachedMemoRaw = serialized;
+  if (draftStorage.setItem(MEMO_STORAGE_KEY, serialized)) cachedMemoRaw = serialized;
   cachedMemos = next;
-  draftStorage.setItem(MEMO_STORAGE_KEY, serialized);
   notifyStore();
 }
 
@@ -482,55 +481,59 @@ export function CalendarTool() {
                 aria-label={`${year} 年 ${month} 月`}
                 suppressHydrationWarning
               >
-                {days.map((day) => {
-                  const holiday = holidayFor(day.date);
-                  const dayMemos = memos[day.date] ?? [];
-                  const isSelected = day.date === selectedIso;
-                  const classes = ["cal-day"];
-                  if (!day.inCurrentMonth) classes.push("is-other");
-                  if (day.weekday === 0) classes.push("is-sun");
-                  if (day.weekday === 6) classes.push("is-sat");
-                  if (holiday) classes.push("is-holiday");
-                  if (day.isToday) classes.push("is-today");
-                  if (isSelected) classes.push("is-selected");
+                {Array.from({ length: days.length / 7 }, (_, week) => (
+                  <div role="row" className="cal-grid-row" key={week}>
+                    {days.slice(week * 7, week * 7 + 7).map((day) => {
+                      const holiday = holidayFor(day.date);
+                      const dayMemos = memos[day.date] ?? [];
+                      const isSelected = day.date === selectedIso;
+                      const classes = ["cal-day"];
+                      if (!day.inCurrentMonth) classes.push("is-other");
+                      if (day.weekday === 0) classes.push("is-sun");
+                      if (day.weekday === 6) classes.push("is-sat");
+                      if (holiday) classes.push("is-holiday");
+                      if (day.isToday) classes.push("is-today");
+                      if (isSelected) classes.push("is-selected");
 
-                  const ariaParts = [`${day.year} 年 ${day.month} 月 ${day.day} 日（週${WEEKDAY_SHORT[day.weekday]}）`];
-                  if (day.isToday) ariaParts.push("今天");
-                  if (holiday) ariaParts.push(holiday.name);
-                  if (dayMemos.length > 0) ariaParts.push(`${dayMemos.length} 筆備忘`);
+                      const ariaParts = [`${day.year} 年 ${day.month} 月 ${day.day} 日（週${WEEKDAY_SHORT[day.weekday]}）`];
+                      if (day.isToday) ariaParts.push("今天");
+                      if (holiday) ariaParts.push(holiday.name);
+                      if (dayMemos.length > 0) ariaParts.push(`${dayMemos.length} 筆備忘`);
 
-                  return (
-                    <button
-                      key={day.date}
-                      type="button"
-                      role="gridcell"
-                      className={classes.join(" ")}
-                      aria-label={ariaParts.join("，")}
-                      aria-current={day.isToday ? "date" : undefined}
-                      aria-selected={isSelected}
-                      onClick={() => selectDate(day.date)}
-                    >
-                      {view === "week" && (
-                        <span
-                          className={`cal-week-dow ${day.weekday === 0 ? "is-sun" : day.weekday === 6 ? "is-sat" : ""}`}
-                          aria-hidden="true"
+                      return (
+                        <button
+                          key={day.date}
+                          type="button"
+                          role="gridcell"
+                          className={classes.join(" ")}
+                          aria-label={ariaParts.join("，")}
+                          aria-current={day.isToday ? "date" : undefined}
+                          aria-selected={isSelected}
+                          onClick={() => selectDate(day.date)}
                         >
-                          週{WEEKDAY_SHORT[day.weekday]}
-                        </span>
-                      )}
-                      <span className="cal-day-num">{day.day}</span>
-                      {holiday && (
-                        <span className="cal-day-holiday-tag" title={holiday.name}>
-                          {holiday.name}
-                        </span>
-                      )}
-                      <span className="cal-day-dots" aria-hidden="true">
-                        {holiday && <span className="cal-dot cal-dot-holiday" />}
-                        {dayMemos.length > 0 && <span className="cal-dot cal-dot-memo" />}
-                      </span>
-                    </button>
-                  );
-                })}
+                          {view === "week" && (
+                            <span
+                              className={`cal-week-dow ${day.weekday === 0 ? "is-sun" : day.weekday === 6 ? "is-sat" : ""}`}
+                              aria-hidden="true"
+                            >
+                              週{WEEKDAY_SHORT[day.weekday]}
+                            </span>
+                          )}
+                          <span className="cal-day-num">{day.day}</span>
+                          {holiday && (
+                            <span className="cal-day-holiday-tag" title={holiday.name}>
+                              {holiday.name}
+                            </span>
+                          )}
+                          <span className="cal-day-dots" aria-hidden="true">
+                            {holiday && <span className="cal-dot cal-dot-holiday" />}
+                            {dayMemos.length > 0 && <span className="cal-dot cal-dot-memo" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
