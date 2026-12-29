@@ -177,8 +177,9 @@ export function ImageCompressorTool() {
   return <section className="workspace upload-workspace page-shell" aria-label="圖片壓縮工具">
     <div className="panel">
       <span className="privacy-badge background-remover-badge">◱ 圖片不上傳</span>
-      <div className={`drop-zone compressor-drop ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { if (busy) { event.preventDefault(); setDragging(false); return; } onDrop(event); }} onClick={() => { if (!busy) inputRef.current?.click(); }} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onKeyDown={(event) => { if (!busy && (event.key === "Enter" || event.key === " ")) inputRef.current?.click(); }}>
-        <div><div className="drop-icon" aria-hidden="true">◱</div><h2>{items.length > 0 ? `已加入 ${items.length} 張圖片` : "把圖片拖到這裡"}</h2><p>{busy ? "處理中，完成後可再加入圖片" : "可一次選多張，全部在本機處理"}</p><span className="button button-secondary">{busy ? "處理中…" : items.length > 0 ? "繼續加入" : "選擇圖片"}</span><input ref={inputRef} className="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onFileChange} disabled={busy} aria-label="選擇要壓縮的圖片" /><small className="file-note">JPG、PNG、WebP · 每張最大 25 MB · 最多 {MAX_FILES} 張</small></div>
+      <input ref={inputRef} hidden type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onFileChange} disabled={busy} aria-label="選擇要壓縮的圖片" />
+      <div className={`drop-zone compressor-drop ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { if (busy) { event.preventDefault(); setDragging(false); return; } onDrop(event); }} onClick={() => { if (!busy) inputRef.current?.click(); }} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onKeyDown={(event) => { if (!busy && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); inputRef.current?.click(); } }}>
+        <div><div className="drop-icon" aria-hidden="true">◱</div><h2>{items.length > 0 ? `已加入 ${items.length} 張圖片` : "把圖片拖到這裡"}</h2><p>{busy ? "處理中，完成後可再加入圖片" : "可一次選多張，全部在本機處理"}</p><span className="button button-secondary">{busy ? "處理中…" : items.length > 0 ? "繼續加入" : "選擇圖片"}</span><small className="file-note">JPG、PNG、WebP · 每張最大 25 MB · 最多 {MAX_FILES} 張</small></div>
       </div>
       <div className="flow-options compressor-options">
         <label className="field-label" htmlFor="compress-format">輸出格式
@@ -221,7 +222,7 @@ export function ImageCompressorTool() {
                       {formatBytes(item.file.size)}
                       {item.status === "done" && item.outputSize !== undefined && <>{item.keptOriginal ? <>（原檔已經更小，因此保留原始檔案）</> : <> → <b>{formatBytes(item.outputSize)}</b>（省 <CountUp value={savingsPercent(item.file.size, item.outputSize)} startFrom={0} />%{item.width ? ` · ${item.width}×${item.height}` : ""}）</>}</>}
                       {item.status === "working" && " → 壓縮中…"}
-                      {item.status === "error" && ` → ${item.message}`}
+                      {item.status === "error" && <span role="alert"> → {item.message}</span>}
                     </span>
                   </div>
                   {item.status === "done" && item.outputBlob && item.outputName

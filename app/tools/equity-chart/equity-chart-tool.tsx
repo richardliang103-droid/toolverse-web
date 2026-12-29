@@ -326,7 +326,7 @@ export function EquityChartTool() {
         </div>
         {/* 匯出專用、不顯示的第二份 SVG：永遠不帶選取樣式，PNG／SVG／複製到剪貼簿都讀這份。 */}
         <div aria-hidden="true" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0, pointerEvents: "none" }}>
-          <EquityChartSvg ref={exportSvgRef} chart={chart} layout={layout} selectedId={null} onSelect={() => {}} />
+          <EquityChartSvg ref={exportSvgRef} chart={chart} layout={layout} selectedId={null} />
         </div>
         <ul className="equity-legend" aria-label="圖例">
           <li><span className="equity-swatch equity-swatch-person" />自然人</li>
