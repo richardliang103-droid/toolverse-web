@@ -20,7 +20,7 @@ auditBatch(1, {
       const chooser = page.waitForEvent("filechooser");
       await page.getByRole("button", { name: /把圖片拖到這裡/ }).press("Enter");
       await (await chooser).setFiles({ name: "wrong.txt", mimeType: "text/plain", buffer: Buffer.from("test") });
-      await expect(page.getByRole("alert")).toContainText("只支援");
+      await expect(page.getByRole("alert").filter({ hasText: "只支援" })).toBeVisible();
       await page.getByRole("button", { name: "remove.bg API" }).click();
       await expect(page.getByLabel("remove.bg API 金鑰")).toHaveValue("");
       await expect(page.locator(".privacy-badge.uploads")).toContainText("會上傳");
@@ -31,14 +31,14 @@ auditBatch(1, {
       await page.getByLabel("流程需求").fill("送出申請後交由主管審核，再歸檔");
       await page.getByRole("button", { name: "OpenAI" }).click();
       await page.getByRole("button", { name: /用 AI 產生/ }).click();
-      await expect(page.getByRole("alert")).toContainText("OpenAI API 金鑰");
+      await expect(page.getByRole("alert").filter({ hasText: "OpenAI API 金鑰" })).toBeVisible();
       await page.getByRole("button", { name: "先看範例" }).click();
       const svg = page.locator(".flowchart-canvas svg");
       await expect(svg).toBeVisible();
       await expect(svg).toContainText("主管審核");
       await expect(svg.locator("foreignObject")).toHaveCount(0);
       await expectTextContrast(page.locator(".validation-card > span"));
-      await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
     },
   },
   gantt: {

@@ -21,7 +21,7 @@ auditBatch(5, {
     async run(page) {
       const input = page.getByLabel("選擇要轉換的文件");
       await input.setInputFiles({ name: "bad.txt", mimeType: "text/plain", buffer: Buffer.from("bad") });
-      await expect(page.getByRole("alert")).toContainText("不支援");
+      await expect(page.getByRole("alert").filter({ hasText: "不支援" })).toBeVisible();
       await input.setInputFiles(csv("城市,數量\n桃園,42"));
       const output = page.getByLabel("Markdown 結果");
       await expect(output).toHaveValue(/桃園.*42/, { timeout: 10000 });
@@ -32,7 +32,7 @@ auditBatch(5, {
   "markdown-editor": {
     keys: ["toolverse:markdown-editor:v1"],
     async run(page, blocked) {
-      if (blocked) await expect(page.getByRole("alert")).toContainText("無法儲存本機草稿");
+      if (blocked) await expect(page.getByRole("alert").filter({ hasText: "無法儲存本機草稿" })).toBeVisible();
       const editor = page.getByLabel("Markdown 內容");
       await editor.fill("# 巡檢草稿\n\n**標記**");
       await expect(page.getByRole("heading", { name: "巡檢草稿" })).toBeVisible();
@@ -85,7 +85,7 @@ for (const fail of [true, false]) {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     });
     await expect(page.getByLabel("第 1 列第 1 欄")).toHaveValue("新表格");
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   });
 }
 

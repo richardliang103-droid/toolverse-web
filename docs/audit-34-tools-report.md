@@ -16,6 +16,9 @@
 |`npm run build:vercel`|Next.js 正式建置成功，產生 44/44 個靜態頁面。|
 |`npm run test:e2e`|Chromium 148/148 通過，含既有 34 案，無跳過。|
 |`E2E_NEXT=1 npx playwright test e2e/reliability.spec.ts`|Next.js 上的 Chromium、Pixel 5 模擬及 WebKit 各 7 案，21/21 通過。|
+|`E2E_NEXT=1 npx playwright test e2e/tools-audit-batch-*.spec.ts --project=next-chrome`|額外在 Next.js 正式建置重跑同一組 114 案，114/114 通過，不重複計數。|
+
+額外驗證時，Next.js 的路由播報區也帶有 `role="alert"`，讓只按角色尋找警示的測試誤判。已改為比對可見的預期警示文字，無警示檢查則限定在主內容。驗證時以獨立連接埠 4174 連到本機 Next.js，避免與 vinext 共用伺服器。上表指令可在預設連接埠空閒時單獨重跑。
 
 ### 待維護者決策清單
 

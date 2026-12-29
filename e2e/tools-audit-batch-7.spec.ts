@@ -13,7 +13,7 @@ auditBatch(7, {
       await page.getByRole("button", { name: "＋ 新增群組" }).click();
       const roster = page.getByLabel("名單群組名稱：巡檢組");
       if (blocked) {
-        await expect(page.getByRole("alert")).toContainText("這次變更未套用");
+        await expect(page.getByRole("alert").filter({ hasText: "這次變更未套用" })).toBeVisible();
         await expect(roster).toHaveCount(0);
       } else {
         await expect(roster).toHaveValue("巡檢組");
@@ -101,7 +101,7 @@ for (const reject of [false, true]) {
     await page.getByLabel("貼上字幕內容").fill(srt);
     await finishFile(page);
     await expect(page.getByLabel("第 1 段字幕文字")).toHaveValue("海邊");
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   });
 
   test(`報價 · 延遲讀檔${reject ? "失敗" : "成功"}不影響新標題`, async ({ page }) => {

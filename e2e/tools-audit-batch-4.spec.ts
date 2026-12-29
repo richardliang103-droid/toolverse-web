@@ -23,7 +23,7 @@ auditBatch(4, {
       await page.getByLabel("選擇要清除隱私資訊的照片").setInputFiles([
         broken, { ...image, buffer: addComment(image.buffer) },
       ]);
-      await expect(page.getByRole("alert")).toContainText("JPG");
+      await expect(page.getByRole("alert").filter({ hasText: "JPG" })).toBeVisible();
       await expect(page.getByText(/移除了 文字註記/)).toBeVisible();
       expect(await download(page, /^下載$/)).toEqual(image.buffer);
     },
@@ -70,5 +70,5 @@ test("圖片壓縮 · 個別檔案解碼失敗可被讀屏軟體辨識", async (
   await page.goto("/tools/image-compressor");
   await page.getByLabel("選擇要壓縮的圖片").setInputFiles(broken);
   await page.getByRole("button", { name: "開始壓縮" }).click();
-  await expect(page.getByRole("alert")).toContainText(/無法解碼|壓縮失敗/);
+  await expect(page.getByRole("alert").filter({ hasText: /無法解碼|壓縮失敗/ })).toBeVisible();
 });

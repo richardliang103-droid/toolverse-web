@@ -9,7 +9,7 @@ auditBatch(9, {
       await page.getByLabel("起始號碼").fill("99999");
       await page.getByLabel("張數").fill("9");
       await generate.click();
-      await expect(page.getByRole("alert")).toContainText("99999");
+      await expect(page.getByRole("alert").filter({ hasText: "99999" })).toBeVisible();
       await page.getByLabel("起始號碼").fill("98");
       await page.getByLabel("印電話欄").check();
       await generate.click();

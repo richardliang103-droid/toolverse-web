@@ -12,7 +12,7 @@ auditBatch(6, {
       ]);
       await page.getByLabel("輸出格式").selectOption("jpeg");
       await page.getByRole("button", { name: "轉換成 JPG" }).click();
-      await expect(page.getByRole("alert")).toContainText("轉換失敗");
+      await expect(page.getByRole("alert").filter({ hasText: "轉換失敗" })).toBeVisible();
       const pending = page.waitForEvent("download");
       await page.getByRole("link", { name: "下載", exact: true }).click();
       const jpeg = await readFile(await (await pending).path());

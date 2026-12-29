@@ -20,7 +20,7 @@ auditBatch(8, {
       await expect(result.locator("strong")).toHaveText(["乙", "甲"]);
       await expect(result.locator("b")).toHaveText("NT$250");
       await page.getByRole("button", { name: "清空重來" }).click();
-      await expect(page.getByRole("alert")).toContainText("再按一次");
+      await expect(page.getByRole("alert").filter({ hasText: "再按一次" })).toBeVisible();
       await page.getByLabel("金額（元）").fill("600");
       await expect(result.locator("b")).toHaveText("NT$300");
       await expect(page.getByRole("button", { name: "清空重來" })).toBeVisible();
