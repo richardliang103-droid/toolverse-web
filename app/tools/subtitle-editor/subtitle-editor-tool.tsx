@@ -51,6 +51,7 @@ function problemText(caught: unknown): string {
 }
 
 export function SubtitleEditorTool() {
+  const loadId = useRef(0);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [source, setSource] = useState("");
   const [cues, setCues] = useState<SubtitleCue[]>([]);
@@ -69,6 +70,7 @@ export function SubtitleEditorTool() {
   const [rangeEnd, setRangeEnd] = useState("00:10:00,000");
 
   function loadText(text: string, origin: string) {
+    loadId.current++;
     setError("");
     setNotice("");
     if (text.trim() === "") {
@@ -102,16 +104,20 @@ export function SubtitleEditorTool() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    const id = ++loadId.current;
     if (file.size > MAX_SIZE) {
       setError("字幕檔超過 5 MB 上限");
       return;
     }
     void file.text()
       .then((text) => {
+        if (id !== loadId.current) return;
         setSource("");
         loadText(text, `已讀取「${file.name}」`);
       })
-      .catch(() => setError("無法讀取這個檔案，請確認它是 UTF-8 編碼的字幕檔"));
+      .catch(() => {
+        if (id === loadId.current) setError("無法讀取這個檔案，請確認它是 UTF-8 編碼的字幕檔");
+      });
   }
 
   /** 調整類操作共用的外殼：成功就換掉字幕，失敗就把純函式的訊息原樣顯示。 */

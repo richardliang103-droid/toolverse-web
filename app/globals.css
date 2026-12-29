@@ -1268,7 +1268,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 .split-balance-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .split-balance-list li { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
 .split-balance-list b { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.split-positive { color: #507c3d; }
+.split-positive { color: #466f35; }
 .split-negative { color: #b04f5d; }
 .split-result-actions { align-items: center; margin-top: 19px; }
 .split-result-actions .send-to-tools { margin: 0; }
@@ -1276,6 +1276,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
 [data-theme="dark"] .split-people-list li, [data-theme="dark"] .split-expense-card { border-color: #2b3446; background: #141b29; }
 [data-theme="dark"] .split-empty-expense, [data-theme="dark"] .split-shares, [data-theme="dark"] .split-result-section + .split-result-section, [data-theme="dark"] .split-balance-list li { border-color: #2b3446; }
 [data-theme="dark"] .split-settlement-list li { border-color: rgba(132,166,202,.4); background: #141b29; }
+[data-theme="dark"] .split-positive { color: #b5d998; }
+[data-theme="dark"] .split-negative, [data-theme="dark"] .split-inline-warning { color: #ffb4a8; }
 [data-theme="dark"] .split-balanced { background: rgba(125,154,99,.2); color: #b5d998; }
 
 @media (max-width: 860px) {

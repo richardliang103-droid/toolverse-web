@@ -45,6 +45,7 @@ export function QuoteBuilderTool() {
   const [notice, setNotice] = useState<{ message: string; tone: "info" | "error" } | null>(null);
 
   const exportSvgRef = useRef<QuoteSvgHandle>(null);
+  const importId = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -54,7 +55,7 @@ export function QuoteBuilderTool() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) restored = sanitizeQuote(JSON.parse(saved));
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      // 讀取被拒或資料損壞時，沿用下方預設值，避免再次觸碰受限儲存。
     }
     // 還原此裝置的草稿需要一次性的 client hydration；hydrated 必須在 quote 之後
     // 才翻成 true，下面那個存檔 effect 才不會在還原完成前把草稿蓋掉。
@@ -81,6 +82,7 @@ export function QuoteBuilderTool() {
   }
 
   function update(updater: (previous: Quote) => Quote) {
+    importId.current++;
     setQuote((previous) => (previous ? updater(previous) : previous));
   }
 
@@ -151,18 +153,22 @@ export function QuoteBuilderTool() {
   }
 
   async function importFile(file: File) {
+    const id = ++importId.current;
     try {
-      const parsed = parseQuote(await file.text());
+      const text = await file.text();
+      if (id !== importId.current) return;
+      const parsed = parseQuote(text);
       if (!parsed) { showNotice("無法解析這個檔案 — 請使用本工具匯出的 JSON", "error"); return; }
       setQuote(parsed);
       setFocusedItemId(null);
       showNotice("已匯入報價單，可以繼續編輯");
     } catch {
-      showNotice("讀取檔案失敗，請確認內容是本工具匯出的 JSON", "error");
+      if (id === importId.current) showNotice("讀取檔案失敗，請確認內容是本工具匯出的 JSON", "error");
     }
   }
 
   function resetQuote() {
+    importId.current++;
     setQuote(createEmptyQuote());
     setFocusedItemId(null);
     showNotice("已清空，開始一張新的報價單");

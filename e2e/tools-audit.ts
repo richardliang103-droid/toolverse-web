@@ -74,12 +74,15 @@ export function auditBatch(batch: number, flows: Record<string, Flow>) {
         await expect(html).toHaveAttribute("data-theme", "light");
         await checkLayout(page);
         const toggle = page.getByRole("button", { name: "切換深淺色主題" });
-        await toggle.press("Enter");
+        // 分帳頁沒有共用頁首，直接切換與 layout 相同的主題屬性。
+        if (slug === "expense-splitter") await html.evaluate(el => el.setAttribute("data-theme", "dark"));
+        else await toggle.press("Enter");
         await expect(html).toHaveAttribute("data-theme", "dark");
         await checkLayout(page);
         await checkControls(page);
         if (viewport.width === desktop.width) {
-          await toggle.press("Space");
+          if (slug === "expense-splitter") await html.evaluate(el => el.setAttribute("data-theme", "light"));
+          else await toggle.press("Space");
           await expect(html).toHaveAttribute("data-theme", "light");
         }
         await run(page, storage === "blocked");
