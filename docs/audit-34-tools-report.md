@@ -16,10 +16,10 @@
 |[x]|3|倒數計時器|`countdown-timer`|通過|一分鐘倒數、跳秒、暫停及重設。|
 |[x]|3|PDF 合併與取頁|`pdf-toolkit`|通過|合併兩份不同頁寬的 PDF，交換順序後驗證下載的頁數與順序。|
 |[x]|3|文字清理|`text-cleaner`|通過|全半形轉換、去重、移除空行並核對 TXT。|
-|[ ]|4|照片隱私清除|`exif-cleaner`|待檢|—|
-|[ ]|4|繁簡轉換|`chinese-converter`|待檢|—|
-|[ ]|4|Favicon 產生器|`favicon-generator`|待檢|—|
-|[ ]|4|圖片裁切|`image-crop`|待檢|—|
+|[x]|4|照片隱私清除|`exif-cleaner`|已修復|混合好壞 PNG、移除註記並比對位元組。拆開巢狀上傳，補逐檔警示。|
+|[x]|4|繁簡轉換|`chinese-converter`|通過|本機字典轉換及互換方向。|
+|[x]|4|Favicon 產生器|`favicon-generator`|通過|變更文字和形狀，解壓驗證六款 PNG 尺寸。|
+|[x]|4|圖片裁切|`image-crop`|通過|1:1 裁切並核對 PNG 寬高。|
 |[ ]|5|文字比較|`text-compare`|待檢|—|
 |[ ]|5|文件轉 Markdown|`document-to-markdown`|待檢|—|
 |[ ]|5|Markdown 編輯器|`markdown-editor`|待檢|—|
