@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import ts from "typescript";
 import {
   PRIVACY_LABELS,
   getToolManifest,
@@ -223,6 +224,77 @@ test("接力目標由 manifest 的 canReceive 與 kind 推導", () => {
   );
 });
 
+/** 以 TypeScript AST 取出檔案中所有 auditBatch(n, { ... }) 第二個參數的頂層工具 slug。 */
+function extractAuditBatchSlugs(source, fileName) {
+  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const slugs = [];
+  let foundCall = false;
+
+  function visit(node) {
+    if (
+      ts.isCallExpression(node)
+      && ts.isIdentifier(node.expression)
+      && node.expression.text === "auditBatch"
+    ) {
+      foundCall = true;
+      const arg = node.arguments[1];
+      if (!arg || !ts.isObjectLiteralExpression(arg)) {
+        throw new Error(`${fileName} 的 auditBatch 第二個參數必須是靜態物件字面值`);
+      }
+      for (const prop of arg.properties) {
+        if (!ts.isPropertyAssignment(prop) && !ts.isMethodDeclaration(prop) && !ts.isShorthandPropertyAssignment(prop)) {
+          throw new Error(`${fileName} 的 auditBatch 物件包含無法靜態解析的屬性`);
+        }
+        const { name } = prop;
+        if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) {
+          slugs.push(name.text);
+        } else if (
+          ts.isComputedPropertyName(name)
+          && (ts.isStringLiteral(name.expression) || ts.isNoSubstitutionTemplateLiteral(name.expression))
+        ) {
+          slugs.push(name.expression.text);
+        } else {
+          throw new Error(`${fileName} 的 auditBatch 屬性鍵必須是靜態字串或識別字`);
+        }
+      }
+      return;
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sourceFile);
+  if (!foundCall) throw new Error(`${fileName} 缺少 auditBatch 呼叫`);
+  return slugs;
+}
+
+test("extractAuditBatchSlugs：忽略註解、不受縮排與巢狀物件影響", () => {
+  const sampleSource = `
+    // auditBatch(0, { "commented-call": { async run() {} } });
+    auditBatch(1, {
+      // gantt: { async run() {} },
+      /* "block-commented": { async run() {} }, */
+          lottery: {
+            keys: ["k"],
+            async run() {
+              const nested = { fake: { a: 1 } };
+              return nested;
+            },
+          },
+      'qr-code': { async run() {} },
+      "pdf-toolkit": { async run() {} },
+      [\`exif-cleaner\`]: { async run() {} },
+    });
+  `;
+  assert.deepEqual(
+    extractAuditBatchSlugs(sampleSource, "sample.spec.ts"),
+    ["lottery", "qr-code", "pdf-toolkit", "exif-cleaner"],
+  );
+  assert.deepEqual(
+    extractAuditBatchSlugs(`auditBatch(2,{gantt:{async run(){}}});`, "minified.spec.ts"),
+    ["gantt"],
+  );
+});
+
 test("E2E 巡檢涵蓋每一個 manifest 工具且不重複（不綁定陣列順序）", () => {
   const e2eDir = new URL("../e2e/", import.meta.url);
   const batchFiles = readdirSync(e2eDir, { withFileTypes: true })
@@ -234,11 +306,9 @@ test("E2E 巡檢涵蓋每一個 manifest 工具且不重複（不綁定陣列順
   const seen = new Map();
   for (const file of batchFiles) {
     const source = readFileSync(new URL(file, e2eDir), "utf8");
-    const start = source.indexOf("auditBatch(");
-    assert.ok(start >= 0, `${file} 缺少 auditBatch 呼叫`);
-    const body = source.slice(start);
-    for (const match of body.matchAll(/^\s{2}(?:["']([a-z0-9-]+)["']|([a-z0-9-]+))\s*:\s*\{/gm)) {
-      const slug = match[1] ?? match[2];
+    const slugs = extractAuditBatchSlugs(source, file);
+    assert.ok(slugs.length > 0, `${file} 沒有定義任何工具巡檢`);
+    for (const slug of slugs) {
       assert.ok(!seen.has(slug), `E2E 巡檢重複涵蓋 ${slug}（${seen.get(slug)} 與 ${file}）`);
       seen.set(slug, file);
     }
