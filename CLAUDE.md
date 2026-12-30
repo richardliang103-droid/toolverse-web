@@ -20,7 +20,7 @@
 
 ## 慣例
 
-- **新增工具流程**：`lib/tool-manifest.ts` 登記（卡片欄位＋`processing`／`engines`／`inputs`／`outputs`／`supportsBatch`／`privacy` 等能力欄位，數字要跟工具裡的 `MAX_FILES`／`MAX_SIZE` 對齊）→ `lib/tool-content.ts` 寫 steps＋FAQ（內容必須與實際功能核對）→ `app/tools/<slug>/page.tsx`（含 `<ToolInfo slug>`）→ `tests/rendered-html.test.mjs` 加路由 → README 加一條。首頁、sitemap 與 `tests/tool-manifest.test.mjs` 的路由對照都自動涵蓋。
+- **新增工具流程**：`lib/tool-manifest.ts` 登記（卡片欄位＋`processing`／`engines`／`inputs`／`outputs`／`supportsBatch`／`privacy` 等能力欄位，數字要跟工具裡的 `MAX_FILES`／`MAX_SIZE` 對齊）→ `lib/tool-content.ts` 寫 steps＋FAQ（內容必須與實際功能核對）→ `app/tools/<slug>/page.tsx`（含 `<ToolInfo slug>`）→ `tests/rendered-html.test.mjs` 加路由 → `e2e/tools-audit-batch-*.spec.ts` 補巡檢案例 → README 加一條。首頁、sitemap 與 `tests/tool-manifest.test.mjs` 的路由／E2E 覆蓋對照都自動涵蓋。
 - **manifest 要誠實**：`validateToolManifests()` 會擋掉自相矛盾的登記（宣稱 `local` 卻列 `remote-api`、宣稱可離線卻要連線、`supportsBatch` 與 `maxFiles` 對不起來、`suggestedNextTools` 指向不存在的 slug）。隱私標示只有四種說法，含糊的「安全處理」不算。
 - **純邏輯放 `lib/`**：零依賴、用 `node --test --experimental-strip-types` 測。新測試檔要**同時**加進 package.json 的 `test` 與 `test:unit` 兩個 script（明列檔名，不能用目錄）。
 - **`lib/` 內的相對匯入要寫出 `.ts` 副檔名**：這些模組會被 `node --test --experimental-strip-types` 直接載入，而 Node 的 ESM 解析器不補副檔名（bundler 才會）。`tsconfig.json` 為此開了 `allowImportingTsExtensions`。

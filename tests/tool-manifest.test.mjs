@@ -222,3 +222,31 @@ test("接力目標由 manifest 的 canReceive 與 kind 推導", () => {
     ["text-cleaner", "chinese-converter", "text-compare", "markdown-editor", "subtitle-editor"],
   );
 });
+
+test("E2E 巡檢涵蓋每一個 manifest 工具且不重複（不綁定陣列順序）", () => {
+  const e2eDir = new URL("../e2e/", import.meta.url);
+  const batchFiles = readdirSync(e2eDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && /^tools-audit-batch-\d+\.spec\.ts$/.test(entry.name))
+    .map((entry) => entry.name)
+    .sort();
+  assert.ok(batchFiles.length > 0, "找不到 e2e/tools-audit-batch-*.spec.ts");
+
+  const seen = new Map();
+  for (const file of batchFiles) {
+    const source = readFileSync(new URL(file, e2eDir), "utf8");
+    const start = source.indexOf("auditBatch(");
+    assert.ok(start >= 0, `${file} 缺少 auditBatch 呼叫`);
+    const body = source.slice(start);
+    for (const match of body.matchAll(/^\s{2}(?:["']([a-z0-9-]+)["']|([a-z0-9-]+))\s*:\s*\{/gm)) {
+      const slug = match[1] ?? match[2];
+      assert.ok(!seen.has(slug), `E2E 巡檢重複涵蓋 ${slug}（${seen.get(slug)} 與 ${file}）`);
+      seen.set(slug, file);
+    }
+  }
+
+  const manifestSlugs = toolManifests.map((manifest) => manifest.slug);
+  const missing = manifestSlugs.filter((slug) => !seen.has(slug));
+  const extra = [...seen.keys()].filter((slug) => !manifestSlugs.includes(slug));
+  assert.deepEqual(missing, [], `以下工具缺少 E2E 巡檢：${missing.join(", ")}`);
+  assert.deepEqual(extra, [], `E2E 巡檢包含不存在的工具：${extra.join(", ")}`);
+});
