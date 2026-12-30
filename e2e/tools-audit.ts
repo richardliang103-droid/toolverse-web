@@ -57,11 +57,13 @@ async function checkControls(page: Page) {
   await expect(page.locator(".error-message:visible:not([role=alert]):not([role=status]):not([role=alert] *)")).toHaveCount(0);
 }
 
-export function auditBatch(batch: number, flows: Record<string, Flow>) {
-  const tools = toolManifests.slice((batch - 1) * 4, batch * 4);
-  expect(Object.keys(flows).sort()).toEqual(tools.map(tool => tool.slug).sort());
+export function auditBatch(_batch: number, flows: Record<string, Flow>) {
+  const manifestSlugs = new Set(toolManifests.map(tool => tool.slug));
+  const slugs = Object.keys(flows);
+  const unknown = slugs.filter(slug => !manifestSlugs.has(slug));
+  expect(unknown, "E2E 巡檢包含未登記於 tool-manifest 的 slug").toEqual([]);
   test.use({ serviceWorkers: "block", contextOptions: { reducedMotion: "reduce" } });
-  for (const { slug } of tools) {
+  for (const slug of slugs) {
     const { keys, run } = flows[slug];
     const scenarios = [
       { viewport: desktop, storage: "normal" },

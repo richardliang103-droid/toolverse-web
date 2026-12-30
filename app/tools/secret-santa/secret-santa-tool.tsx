@@ -195,7 +195,7 @@ export function SecretSantaTool() {
               )}
             </div>
           )}
-          <p className="key-note">這條連結只有你開得到結果，請不要轉傳。配對資料只放在網址 # 後面，不會送到伺服器。</p>
+          <p className="key-note">拿到這條連結的人都能揭曉結果，請勿轉傳。配對資料只放在網址 # 後面，不會送到伺服器。</p>
           <button className="button button-small button-secondary" type="button" onClick={goHome}>這不是我的連結？回到主辦頁</button>
         </div>
       </section>
