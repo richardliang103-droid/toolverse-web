@@ -2108,3 +2108,28 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-eve
   .toast-progress { display: none; }
   a.tool-card:hover, .button:hover, .button:active { transform: none; transition: none; }
 }
+
+/* 操作錯誤自動浮在視窗中央，保留背景操作與原本的鍵盤焦點。 */
+.toast[data-tone="error"] {
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  padding: 20px;
+  gap: 16px 12px;
+}
+.toast-title { display: block; margin-bottom: 6px; font-size: 18px; }
+.toast[data-tone="error"] button {
+  grid-column: 2;
+  justify-self: end;
+  width: auto;
+  height: 40px;
+  padding-inline: 18px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 14px;
+  font-weight: 700;
+}
+.toast[data-tone="error"] button:hover { box-shadow: var(--shadow-md); }

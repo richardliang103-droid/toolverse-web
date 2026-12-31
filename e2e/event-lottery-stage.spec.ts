@@ -554,6 +554,9 @@ test("hold-to-confirm: repeated clicks never delete, only long press executes, d
   const keepBtn = rowButton("已中獎保護");
   await keepBtn.click();
   await expect(page.locator('.toast [role="alert"]')).toContainText("已經有得獎紀錄，無法刪除");
+  const warning = page.getByRole("dialog", { name: "操作提醒" });
+  await expect(warning).toBeInViewport({ ratio: 1 });
+  await warning.getByRole("button", { name: "知道了" }).click();
   await expect(keepBtn).toHaveAttribute("data-hold-state", "idle");
 
   // 2. Repeated short clicks (including spaced second click and dblclick) NEVER delete

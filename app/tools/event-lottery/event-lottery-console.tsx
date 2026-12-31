@@ -464,20 +464,6 @@ export function EventLotteryConsole() {
     if (csvFileInputRef.current) csvFileInputRef.current.value = "";
   }
 
-  function checkClearRoster(id: string) {
-    const hasHistory = state.participants.some((participant) => participant.rosterId === id && !canDeleteParticipant(state, participant.id));
-    if (hasHistory) {
-      showNotice("這個名單含有得獎歷史，為保留紀錄不能整組清空；請逐一停用其他人員", "error");
-      return false;
-    }
-    return true;
-  }
-
-  function clearRoster(id: string) {
-    if (!checkClearRoster(id)) return;
-    commit({ ...state, participants: state.participants.filter((participant) => participant.rosterId !== id) });
-  }
-
   const rosterById = useMemo(() => new Map(state.rosters.map((roster) => [roster.id, roster])), [state.rosters]);
   const visibleParticipants = useMemo(
     () => (participantFilterRosterId === "all" ? state.participants : state.participants.filter((participant) => participant.rosterId === participantFilterRosterId)),
@@ -630,7 +616,7 @@ export function EventLotteryConsole() {
     });
   }
 
-  /** 名單群組卡片只留名稱、人數與清空／刪除——CSV 上傳與手動新增人員統一在下面
+  /** 名單群組卡片只留名稱、人數與刪除群組——CSV 上傳與手動新增人員統一在下面
    *  的「參加者管理」區塊做，不要讓同一件事有兩個入口。 */
   function renderRosterCards() {
     return (
@@ -648,9 +634,6 @@ export function EventLotteryConsole() {
                   <span className="panel-meta">({memberCount}人)</span>
                 </div>
                 <div className="event-lottery-roster-upload-actions">
-                  <HelpTooltip text="移除此群組內所有參加者（需長按確認；若群組內已有得獎紀錄，為保留歷史無法整組清空）。" label={`說明：清空「${roster.name}」`}>
-                    <HoldButton className="button button-small button-danger" onBeforeHold={() => checkClearRoster(roster.id)} onHold={() => clearRoster(roster.id)}>長按清空</HoldButton>
-                  </HelpTooltip>
                   <HelpTooltip text="刪除此名單群組及其成員（需長按確認）；已有得獎紀錄的群組無法刪除。" label={`說明：刪除「${roster.name}」`}>
                     <HoldButton className="button button-small button-danger" onBeforeHold={() => checkDeleteRoster(roster.id)} onHold={() => handleDeleteRoster(roster.id)}>長按刪除群組</HoldButton>
                   </HelpTooltip>
@@ -678,7 +661,7 @@ export function EventLotteryConsole() {
           : "等待手機配對";
     return (
       <div className="event-lottery-status-bar">
-        <ConsoleFocus dialogOpen={showHelp || showRemainingRoster || Boolean(editingPrize && editingPrizeDraft)} />
+        <ConsoleFocus dialogOpen={notice?.tone === "error" || showHelp || showRemainingRoster || Boolean(editingPrize && editingPrizeDraft)} />
         <span className="event-lottery-status-item">
           🎁 {remainingPrizes.length > 0 ? <>剩餘 <strong>{remainingPrizes.length}</strong> 項獎項／<strong>{remainingPrizeSlots}</strong> 個名額</> : "所有獎項已抽完"}
         </span>
