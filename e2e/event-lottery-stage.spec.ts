@@ -553,7 +553,7 @@ test("hold-to-confirm: repeated clicks never delete, only long press executes, d
   // 1. Guarded delete (participant with winner history): shows error immediately, never enters holding
   const keepBtn = rowButton("已中獎保護");
   await keepBtn.click();
-  await expect(page.locator('.gantt-notice-error[role="alert"]')).toContainText("已經有得獎紀錄，無法刪除");
+  await expect(page.locator('.toast [role="alert"]')).toContainText("已經有得獎紀錄，無法刪除");
   await expect(keepBtn).toHaveAttribute("data-hold-state", "idle");
 
   // 2. Repeated short clicks (including spaced second click and dblclick) NEVER delete

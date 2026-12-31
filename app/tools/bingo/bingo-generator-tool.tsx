@@ -289,7 +289,7 @@ export function BingoGeneratorTool() {
           </span>
         </div>
 
-        <div className="bingo-tabs no-print" role="tablist" aria-label="賓果模式">
+        <div className="bingo-tabs segmented-tabs no-print" role="tablist" aria-label="賓果模式">
           <button
             type="button"
             role="tab"
