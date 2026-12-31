@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ToolIcon } from "@/components/tool-icon";
 import type { IntakeDetection, IntakeRecommendation } from "@/lib/intake/types";
 import { getToolManifest } from "@/lib/tools";
 
@@ -21,7 +22,7 @@ function ToolButton({ recommendation, carriesOver, onSelect }: { recommendation:
   return (
     <li className="intake-recommendation">
       <button className="button button-secondary intake-recommendation-button" type="button" onClick={() => onSelect(recommendation.slug)}>
-        <span className="intake-recommendation-symbol" aria-hidden="true">{manifest.symbol}</span>
+        <ToolIcon tool={manifest} />
         <span className="intake-recommendation-copy">
           <strong>{manifest.name}</strong>
           <small>{recommendation.reason}</small>

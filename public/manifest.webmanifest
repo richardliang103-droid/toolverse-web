@@ -4,8 +4,8 @@
   "description": "免登入的網頁工具箱：多數工具在裝置本機處理；需連線的 AI 與外部服務會明確標示。",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f5f1e8",
-  "theme_color": "#f5f1e8",
+  "background_color": "#faf8f2",
+  "theme_color": "#faf8f2",
   "lang": "zh-Hant",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

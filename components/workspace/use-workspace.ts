@@ -32,7 +32,10 @@ export function useWorkspace() {
   // 連點兩下時第二次讀到的還是舊值，會兩個動作一起跑。
   const busyRef = useRef(false);
 
-  useEffect(() => () => { mountedRef.current = false; }, []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const refresh = useCallback(async () => {
     const id = (syncRef.current += 1);

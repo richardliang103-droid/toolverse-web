@@ -1,10 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "@/components/icon";
 import { usePersonalTools } from "@/components/personal/use-personal-tools";
+import { ToolIcon } from "@/components/tool-icon";
 import { orderToolsForPersonal } from "@/lib/personal-tools";
 import { filterTools } from "@/lib/tools";
+
+// 鍵盤配置只在用戶端可知，這個值在頁面存續期間不會改變。
+const subscribe = () => () => {};
+const shortcut = () => /Mac|iPad|iPhone/.test(navigator.platform) ? "⌘K" : "Ctrl K";
 
 /**
  * ⌘K／Ctrl+K 命令面板：任何頁面都能直接跳到任一工具，不必先回首頁。
@@ -22,11 +28,14 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const shortcutLabel = useSyncExternalStore(subscribe, shortcut, () => "Ctrl K");
+  // 第一次使用才建立整份圖示清單，避免所有頁面都帶著重複的目錄 HTML。
+  const [hasOpened, setHasOpened] = useState(false);
   const { favoriteSlugs, recentSlugs } = usePersonalTools();
 
   const results = useMemo(
-    () => orderToolsForPersonal(filterTools(query, "all"), favoriteSlugs, recentSlugs),
-    [query, favoriteSlugs, recentSlugs],
+    () => hasOpened ? orderToolsForPersonal(filterTools(query, "all"), favoriteSlugs, recentSlugs) : [],
+    [hasOpened, query, favoriteSlugs, recentSlugs],
   );
   const favorites = useMemo(() => new Set(favoriteSlugs), [favoriteSlugs]);
   const recents = useMemo(() => new Set(recentSlugs), [recentSlugs]);
@@ -34,6 +43,7 @@ export function CommandPalette() {
   const openPalette = useCallback(() => {
     const dialog = dialogRef.current;
     if (!dialog || dialog.open) return;
+    setHasOpened(true);
     setQuery("");
     setActive(0);
     dialog.showModal();
@@ -50,7 +60,7 @@ export function CommandPalette() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
       const isPaletteKey = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
-      if (!isPaletteKey) return;
+      if (!isPaletteKey || document.querySelector("dialog[open]:not(.palette)")) return;
       // 在輸入框裡也要能開——這是全域導覽，不是文字編輯快速鍵。
       event.preventDefault();
       if (dialogRef.current?.open) closePalette();
@@ -90,9 +100,11 @@ export function CommandPalette() {
         type="button"
         onClick={openPalette}
         aria-label="搜尋工具"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Meta+k Control+k"
       >
-        <span aria-hidden="true">⌕</span>
-        <kbd aria-hidden="true">⌘K</kbd>
+        <Icon name="search" size={18} />
+        <kbd aria-hidden="true">{shortcutLabel}</kbd>
       </button>
 
       <dialog
@@ -103,29 +115,34 @@ export function CommandPalette() {
         onClick={(event) => { if (event.target === dialogRef.current) closePalette(); }}
       >
         <div className="palette-body">
-          <label className="sr-only" htmlFor="palette-input">搜尋工具</label>
-          <input
-            ref={inputRef}
-            id="palette-input"
-            className="palette-input"
-            type="text"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls={results.length ? "palette-results" : undefined}
-            aria-activedescendant={results[active] ? `palette-option-${results[active].slug}` : undefined}
-            autoComplete="off"
-            placeholder="搜尋工具或格式… 例如：甘特、PNG、PDF"
-            value={query}
-            // 關鍵字改變時選取移回第一筆，否則游標會停在已經被過濾掉的位置。
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-              dialogRef.current?.querySelector(".palette-results")?.scrollTo(0, 0);
-            }}
-            onKeyDown={onInputKeyDown}
-          />
+          <div className="palette-search">
+            <label className="sr-only" htmlFor="palette-input">搜尋工具</label>
+            <input
+              ref={inputRef}
+              id="palette-input"
+              className="palette-input"
+              type="text"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls={results.length ? "palette-results" : undefined}
+              aria-activedescendant={results[active] ? `palette-option-${results[active].slug}` : undefined}
+              autoComplete="off"
+              placeholder="搜尋工具或格式…"
+              value={query}
+              // 關鍵字改變時選取移回第一筆，否則游標會停在已經被過濾掉的位置。
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActive(0);
+                dialogRef.current?.querySelector(".palette-results")?.scrollTo(0, 0);
+              }}
+              onKeyDown={onInputKeyDown}
+            />
+            <button className="palette-close" type="button" aria-label="關閉" onClick={closePalette}>
+              <Icon name="close" />
+            </button>
+          </div>
           {results.length === 0
-            ? <p className="palette-empty">找不到符合「{query}」的工具</p>
+            ? hasOpened && <p className="palette-empty" role="status">找不到符合「{query}」的工具</p>
             : <ul className="palette-results" id="palette-results" role="listbox" aria-label="工具搜尋結果">
                 {results.map((tool, index) => (
                   <li key={tool.slug} role="none">
@@ -139,10 +156,10 @@ export function CommandPalette() {
                       onMouseMove={() => setActive(index)}
                       onClick={() => go(tool.slug)}
                     >
-                      <span className="palette-symbol" aria-hidden="true">{tool.symbol}</span>
+                      <ToolIcon tool={tool} />
                       <span className="palette-text">
                         <strong>{tool.name}</strong>
-                        <small>{tool.description}</small>
+                        <small>{tool.summary}</small>
                       </span>
                       {favorites.has(tool.slug)
                         ? <span className="palette-personal-badge">收藏</span>

@@ -234,7 +234,7 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        fontFamily='Inter, "Noto Sans TC", sans-serif'
+        fontFamily='Arial, "Noto Sans TC", sans-serif'
         style={{ touchAction: "pan-x pan-y", cursor: drag?.kind === "pan" ? "grabbing" : "grab" }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

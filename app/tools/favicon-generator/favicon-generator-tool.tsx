@@ -75,7 +75,7 @@ export function FaviconGeneratorTool() {
       context.textAlign = "center";
       context.textBaseline = "middle";
       const fontSize = label.length > 1 ? size * 0.46 : size * 0.6;
-      context.font = `800 ${fontSize}px Inter, "Noto Sans TC", sans-serif`;
+      context.font = `800 ${fontSize}px Arial, "Noto Sans TC", sans-serif`;
       context.fillText(label, size / 2, size / 2 + size * 0.04);
     }
     return canvas;

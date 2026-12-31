@@ -53,7 +53,7 @@ export const QuoteSvg = forwardRef<QuoteSvgHandle, Props>(function QuoteSvg({ qu
       // viewBox 從 0 起算並含入右下角陰影的溢出量（QUOTE_SHADOW_OFFSET），
       // 否則匯出的 SVG／PNG 會把陰影與外框切掉一角。
       viewBox={`0 0 ${layout.width} ${layout.height}`}
-      fontFamily='Inter, "Noto Sans TC", sans-serif'
+      fontFamily='Arial, "Noto Sans TC", sans-serif'
       role="img"
       aria-label={`${quote.title} 預覽`}
     >

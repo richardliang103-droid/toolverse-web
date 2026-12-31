@@ -50,7 +50,7 @@ export const OperationsChartSvg = forwardRef<OperationsChartSvgHandle, Props>(fu
       width={layout.width}
       height={layout.height}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
-      fontFamily='Inter, "Noto Sans TC", sans-serif'
+      fontFamily='Arial, "Noto Sans TC", sans-serif'
       role="img"
       aria-label={`${chart.title} 營運架構圖`}
     >

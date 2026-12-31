@@ -1,42 +1,34 @@
-"use client";
-
 import Link from "next/link";
-import { useRef, type ReactNode } from "react";
+import { Icon } from "@/components/icon";
+import { ToolIcon } from "@/components/tool-icon";
+import type { Tool } from "@/lib/tools";
 
-// 改寫自 react-bits 的 SpotlightCard：滑鼠在卡片上時，柔和光暈跟著游標移動。
-// 直接寫 CSS 變數、不觸發 re-render；光暈畫在 ::after，不影響卡片內容與鍵盤操作。
 type ToolCardProps = {
-  href: string;
-  className: string;
-  children: ReactNode;
-  toolName: string;
+  tool: Tool;
   favorite: boolean;
   onToggleFavorite: () => void;
 };
 
-export function ToolCard({ href, className, children, toolName, favorite, onToggleFavorite }: ToolCardProps) {
-  const cardRef = useRef<HTMLAnchorElement | null>(null);
-
-  const handleMouseMove = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    const card = cardRef.current;
-    if (!card) return;
-    const rect = card.getBoundingClientRect();
-    card.style.setProperty("--spot-x", `${event.clientX - rect.left}px`);
-    card.style.setProperty("--spot-y", `${event.clientY - rect.top}px`);
-  };
-
-  return <article className="compact-tool-frame">
-    <Link ref={cardRef} className={`${className} spotlight-card`} href={href} onMouseMove={handleMouseMove}>
-      {children}
-    </Link>
-    <button
-      className={favorite ? "compact-tool-favorite compact-tool-favorite-active" : "compact-tool-favorite"}
-      type="button"
-      aria-pressed={favorite}
-      aria-label={favorite ? `取消收藏「${toolName}」` : `收藏「${toolName}」`}
-      onClick={onToggleFavorite}
-    >
-      <span aria-hidden="true">{favorite ? "★" : "☆"}</span>
-    </button>
-  </article>;
+export function ToolCard({ tool, favorite, onToggleFavorite }: ToolCardProps) {
+  return (
+    <article className="compact-tool-frame">
+      <Link className="compact-tool" href={`/tools/${tool.slug}`}>
+        <ToolIcon tool={tool} />
+        <span className="compact-tool-copy">
+          <strong>{tool.name}</strong>
+          <small>{tool.summary}</small>
+        </span>
+        <span className="compact-tool-arrow"><Icon name="open" size={18} /></span>
+      </Link>
+      <button
+        className="compact-tool-favorite"
+        type="button"
+        aria-pressed={favorite}
+        aria-label={favorite ? `取消收藏「${tool.name}」` : `收藏「${tool.name}」`}
+        onClick={onToggleFavorite}
+      >
+        <Icon name="star" size={20} filled={favorite} />
+      </button>
+    </article>
+  );
 }
