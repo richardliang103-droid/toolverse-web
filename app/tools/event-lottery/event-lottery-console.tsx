@@ -1,6 +1,5 @@
 "use client";
 
-import { createPortal } from "react-dom";
 import { Toast, useToast } from "@/components/toast";
 import { ImportDialog, useImportDialog } from "./import-dialog";
 
@@ -662,7 +661,7 @@ export function EventLotteryConsole() {
           : "等待手機配對";
     return (
       <div className="event-lottery-status-bar">
-        <ConsoleFocus dialogOpen={showHelp || showRemainingRoster || Boolean(editingPrize && editingPrizeDraft)} />
+        <ConsoleFocus dialogOpen={notice?.tone === "error" || showHelp || showRemainingRoster || Boolean(editingPrize && editingPrizeDraft)} />
         <span className="event-lottery-status-item">
           🎁 {remainingPrizes.length > 0 ? <>剩餘 <strong>{remainingPrizes.length}</strong> 項獎項／<strong>{remainingPrizeSlots}</strong> 個名額</> : "所有獎項已抽完"}
         </span>
@@ -722,7 +721,7 @@ export function EventLotteryConsole() {
         </div>
       </header>
 
-      {createPortal(<Toast notice={notice} dismiss={dismissNotice} />, document.body)}
+      <Toast notice={notice} dismiss={dismissNotice} />
 
       {renderStatusBar()}
 

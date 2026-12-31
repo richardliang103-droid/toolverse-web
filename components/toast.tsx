@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+
+// The portal target is stable after hydration. No DOM access on the server.
+const subscribe = () => () => {};
+const getTarget = () => document.body;
+const getServerTarget = () => null;
 
 type ToastNotice = { id: number; text: string; tone: "info" | "error" };
 
@@ -16,6 +22,7 @@ export function useToast() {
 
 // Keep both live regions mounted even when there is no visible notification.
 export function Toast({ notice, dismiss }: { notice: ToastNotice | null; dismiss: () => void }) {
+  const target = useSyncExternalStore(subscribe, getTarget, getServerTarget);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   if (!notice && hovered) setHovered(false);
@@ -40,11 +47,23 @@ export function Toast({ notice, dismiss }: { notice: ToastNotice | null; dismiss
     };
   }, [id, paused, dismiss]);
 
-  return (
+  useEffect(() => {
+    if (!error) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [error, dismiss]);
+
+  if (!target) return null;
+  return createPortal(
     <div data-toast-region="" className={notice ? "toast" : "sr-only"} data-tone={notice?.tone}
       role={error ? "dialog" : undefined}
       aria-label={error ? "操作提醒" : undefined}
-      onKeyDown={event => { if (event.key === "Escape") dismiss(); }}
       onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }}
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
@@ -61,6 +80,7 @@ export function Toast({ notice, dismiss }: { notice: ToastNotice | null; dismiss
         <div key={id} aria-hidden="true" className="toast-progress"
           style={{ animationDuration: duration + "ms", animationPlayState: paused ? "paused" : "running" }} />
       </>}
-    </div>
+    </div>,
+    target,
   );
 }

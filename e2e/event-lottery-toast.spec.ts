@@ -64,3 +64,20 @@ test("群組只提供長按刪除，抽獎操作列按鈕切齊", async ({ page 
     .evaluate(button => button.getBoundingClientRect().top);
   expect(await top("強制開始抽獎")).toBe(await top("同步顯示於前台"));
 });
+
+test("操作提醒暫停快捷鍵，焦點在原按鈕時 Escape 可關閉並恢復轉送", async ({ page }) => {
+  await page.goto("/tools/event-lottery");
+  await page.getByRole("tab", { name: "名單與參加者" }).click();
+  const add = page.getByRole("button", { name: "＋ 新增", exact: true });
+  const status = page.locator(".event-lottery-focus");
+  const warning = page.getByRole("dialog", { name: "操作提醒" });
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(warning).toBeVisible();
+  await expect(add).toBeFocused();
+  await expect(status).toContainText("快捷鍵暫停");
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeHidden();
+  await expect(add).toBeFocused();
+  await expect(status).toContainText("按 → 轉送下一步");
+});
