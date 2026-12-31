@@ -254,3 +254,39 @@ test("shared HelpTooltip component, styles, and representative control bindings 
   assert.match(stageSource, /aria-label="全螢幕顯示"/);
   assert.match(stageSource, /void toggleFullscreen\(\);/);
 });
+
+test("destructive delete/reset controls use hold-only HoldButton with scoped styles", async () => {
+  const [holdSource, stylesSource, consoleSource, settingsSource, drawSource, prizesSource, historySource] = await Promise.all([
+    source("app/tools/event-lottery/hold-button.tsx"),
+    source("app/tools/event-lottery/event-lottery.css"),
+    source("app/tools/event-lottery/event-lottery-console.tsx"),
+    source("app/tools/event-lottery/settings-tab.tsx"),
+    source("app/tools/event-lottery/draw-tab.tsx"),
+    source("app/tools/event-lottery/prizes-tab.tsx"),
+    source("app/tools/event-lottery/history-tab.tsx"),
+  ]);
+
+  // 共用 HoldButton 採純長按確認，不保留兩次點擊觸發
+  assert.match(holdSource, /export function HoldButton\(/);
+  assert.match(holdSource, /className="event-lottery-hold-label"/);
+  assert.match(holdSource, /<output className="event-lottery-hold-status">/);
+  assert.match(holdSource, /data-hold-state=\{visiblePhase\}/);
+  assert.match(holdSource, /event\.key === "Escape"/);
+  assert.match(holdSource, /onBeforeHold\?: \(\) => boolean;/);
+  assert.doesNotMatch(holdSource, /\barmed\b/);
+  assert.doesNotMatch(holdSource, /\bonClick=/);
+
+  // 樣式契約：長按填色、減少動態與強制色彩覆蓋
+  assert.match(stylesSource, /^\.button\.event-lottery-hold \{/m);
+  assert.match(stylesSource, /^\.event-lottery-hold-label \{/m);
+  assert.match(stylesSource, /^\.event-lottery-hold-status \{/m);
+  assert.match(stylesSource, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.button\.event-lottery-hold::before/);
+  assert.match(stylesSource, /@media \(forced-colors: active\)[\s\S]*?\.button\.event-lottery-hold::before/);
+
+  // 舊的兩段式 useArmedConfirm 已全面由 HoldButton 取代
+  for (const fileSource of [consoleSource, settingsSource, drawSource, prizesSource, historySource]) {
+    assert.doesNotMatch(fileSource, /useArmedConfirm/);
+    assert.match(fileSource, /<HoldButton\b/);
+  }
+});
+

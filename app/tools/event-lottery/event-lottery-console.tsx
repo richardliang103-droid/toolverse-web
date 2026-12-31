@@ -42,11 +42,11 @@ import { clearStageAction, prepareStage, previewPrizeWinnersAction, revealDraw, 
 import { downloadXlsx, PARTICIPANT_TEMPLATE_COLUMNS, PARTICIPANT_TEMPLATE_ROWS, readTableFile, type Notice } from "./console-shared";
 import { DrawTab } from "./draw-tab";
 import { HelpTooltip } from "./help-tooltip";
+import { HoldButton } from "./hold-button";
 import { HistoryTab } from "./history-tab";
 import { PrizesTab } from "./prizes-tab";
 import { SettingsTab } from "./settings-tab";
 import { lastFinishedDraw, loadEventState, saveEventState, useEventLotterySync, withEventLotteryLock, type EventLotterySyncMessage } from "./sync";
-import { useArmedConfirm } from "./use-armed-confirm";
 import { useRemoteSession } from "./use-remote-session";
 
 
@@ -299,11 +299,6 @@ export function EventLotteryConsole() {
   const previewLocked = state.stagePreview !== null && nowTick < stagePreviewCompleteAt(state.stagePreview);
   const drawLocked = noticeLocked || previewLocked || (pendingReveal !== null && !pendingAcked && nowTick < pendingRevealCompleteAt(pendingReveal) + DRAW_LOCK_FALLBACK_MARGIN_MS);
 
-  const rosterConfirm = useArmedConfirm();
-  const participantConfirm = useArmedConfirm();
-  const resetConfirm = useArmedConfirm();
-  const clearAllConfirm = useArmedConfirm();
-
   // ---- 活動設定 ----
   const backupInputRef = useRef<HTMLInputElement>(null);
   function handleExportBackup() {
@@ -322,13 +317,11 @@ export function EventLotteryConsole() {
   }
 
   function handleClearAllData() {
-    clearAllConfirm.confirm("clear-all", () => {
-      // 重置整個活動時也撤銷手機 session；否則手機可能仍保有一條有效的遠端
-      // 配對，下一次活動重建前台狀態後會意外繼續收到舊遙控器命令。
-      if (remoteSession) void handleRevokeRemote();
-      commit(createEmptyEventState());
-      showNotice("已清除所有資料");
-    });
+    // 重置整個活動時也撤銷手機 session；否則手機可能仍保有一條有效的遠端
+    // 配對，下一次活動重建前台狀態後會意外繼續收到舊遙控器命令。
+    if (remoteSession) void handleRevokeRemote();
+    commit(createEmptyEventState());
+    showNotice("已清除所有資料");
   }
 
   // ---- 名單群組 ----
@@ -348,23 +341,26 @@ export function EventLotteryConsole() {
     commit({ ...state, rosters: state.rosters.map((roster) => (roster.id === id ? { ...roster, name: trimmed } : roster)) });
   }
 
-  function handleDeleteRoster(id: string) {
+  function checkDeleteRoster(id: string) {
     if (!canDeleteRoster(state, id)) {
       showNotice("這個名單群組裡有成員已經有得獎紀錄，無法整組刪除；請先個別停用不再需要的人，得獎者無法刪除", "error");
-      return;
+      return false;
     }
-    rosterConfirm.confirm(id, () => {
-      const remainingRosterIds = state.rosters.filter((roster) => roster.id !== id).map((roster) => roster.id);
-      commit({
-        ...state,
-        rosters: state.rosters.filter((roster) => roster.id !== id),
-        participants: state.participants.filter((participant) => participant.rosterId !== id),
-        prizes: state.prizes.map((prize) => {
-          if (prize.eligibleRosterIds.length === 0) return prize;
-          const eligibleRosterIds = prize.eligibleRosterIds.filter((rid) => rid !== id);
-          return { ...prize, eligibleRosterIds: eligibleRosterIds.length > 0 ? eligibleRosterIds : remainingRosterIds };
-        }),
-      });
+    return true;
+  }
+
+  function handleDeleteRoster(id: string) {
+    if (!checkDeleteRoster(id)) return;
+    const remainingRosterIds = state.rosters.filter((roster) => roster.id !== id).map((roster) => roster.id);
+    commit({
+      ...state,
+      rosters: state.rosters.filter((roster) => roster.id !== id),
+      participants: state.participants.filter((participant) => participant.rosterId !== id),
+      prizes: state.prizes.map((prize) => {
+        if (prize.eligibleRosterIds.length === 0) return prize;
+        const eligibleRosterIds = prize.eligibleRosterIds.filter((rid) => rid !== id);
+        return { ...prize, eligibleRosterIds: eligibleRosterIds.length > 0 ? eligibleRosterIds : remainingRosterIds };
+      }),
     });
   }
 
@@ -409,14 +405,17 @@ export function EventLotteryConsole() {
     commit({ ...state, participants: state.participants.map((participant) => (participant.id === id ? { ...participant, active: !participant.active } : participant)) });
   }
 
-  function handleDeleteParticipant(id: string) {
+  function checkDeleteParticipant(id: string) {
     if (!canDeleteParticipant(state, id)) {
       showNotice("這位參加者已經有得獎紀錄，無法刪除；如果不想讓他繼續抽選，請改為停用", "error");
-      return;
+      return false;
     }
-    participantConfirm.confirm(id, () => {
-      commit({ ...state, participants: state.participants.filter((participant) => participant.id !== id) });
-    });
+    return true;
+  }
+
+  function handleDeleteParticipant(id: string) {
+    if (!checkDeleteParticipant(id)) return;
+    commit({ ...state, participants: state.participants.filter((participant) => participant.id !== id) });
   }
 
   const importDialog = useImportDialog();
@@ -468,15 +467,18 @@ export function EventLotteryConsole() {
     if (csvFileInputRef.current) csvFileInputRef.current.value = "";
   }
 
-  function clearRoster(id: string) {
+  function checkClearRoster(id: string) {
     const hasHistory = state.participants.some((participant) => participant.rosterId === id && !canDeleteParticipant(state, participant.id));
     if (hasHistory) {
       showNotice("這個名單含有得獎歷史，為保留紀錄不能整組清空；請逐一停用其他人員", "error");
-      return;
+      return false;
     }
-    rosterConfirm.confirm(`clear:${id}`, () => {
-      commit({ ...state, participants: state.participants.filter((participant) => participant.rosterId !== id) });
-    });
+    return true;
+  }
+
+  function clearRoster(id: string) {
+    if (!checkClearRoster(id)) return;
+    commit({ ...state, participants: state.participants.filter((participant) => participant.rosterId !== id) });
   }
 
   const rosterById = useMemo(() => new Map(state.rosters.map((roster) => [roster.id, roster])), [state.rosters]);
@@ -598,9 +600,7 @@ export function EventLotteryConsole() {
   }
 
   function handleResetEvent() {
-    resetConfirm.confirm("reset", () => {
-      commit(resetEventDraws(state), { type: "RESET_EVENT" });
-    });
+    commit(resetEventDraws(state), { type: "RESET_EVENT" });
   }
 
   // ---- 得獎紀錄 ----
@@ -651,11 +651,11 @@ export function EventLotteryConsole() {
                   <span className="panel-meta">({memberCount}人)</span>
                 </div>
                 <div className="event-lottery-roster-upload-actions">
-                  <HelpTooltip text="移除此群組內所有參加者（若群組內已有得獎紀錄，為保留歷史無法整組清空）。" label={`說明：清空「${roster.name}」`}>
-                    <button className="button button-small button-danger" type="button" onClick={() => clearRoster(roster.id)}>{rosterConfirm.armedId === `clear:${roster.id}` ? "再按一次清空" : "清空"}</button>
+                  <HelpTooltip text="移除此群組內所有參加者（需長按確認；若群組內已有得獎紀錄，為保留歷史無法整組清空）。" label={`說明：清空「${roster.name}」`}>
+                    <HoldButton className="button button-small button-danger" onBeforeHold={() => checkClearRoster(roster.id)} onHold={() => clearRoster(roster.id)}>長按清空</HoldButton>
                   </HelpTooltip>
-                  <HelpTooltip text="刪除此名單群組及其成員；已有得獎紀錄的群組無法刪除。" label={`說明：刪除「${roster.name}」`}>
-                    <button className="button button-small button-danger" type="button" onClick={() => handleDeleteRoster(roster.id)}>{rosterConfirm.armedId === roster.id ? "再按一次刪除" : "刪除群組"}</button>
+                  <HelpTooltip text="刪除此名單群組及其成員（需長按確認）；已有得獎紀錄的群組無法刪除。" label={`說明：刪除「${roster.name}」`}>
+                    <HoldButton className="button button-small button-danger" onBeforeHold={() => checkDeleteRoster(roster.id)} onHold={() => handleDeleteRoster(roster.id)}>長按刪除群組</HoldButton>
                   </HelpTooltip>
                 </div>
               </div>
@@ -734,8 +734,8 @@ export function EventLotteryConsole() {
           <HelpTooltip text="選取先前匯出的 .json 備份檔，立即還原當時的完整活動設定、名單與已抽獎進度（會覆蓋目前資料）。" label="說明：匯入備份">
             <button className="button button-small button-secondary" type="button" onClick={() => backupInputRef.current?.click()}>📥 匯入備份</button>
           </HelpTooltip>
-          <HelpTooltip text="清除所有名單、獎項、得獎紀錄與設定並恢復預設值（需按兩次確認，操作不可復原）。" label="說明：重置系統資料">
-            <button className="button button-small button-danger" type="button" onClick={handleClearAllData}>{clearAllConfirm.armedId === "clear-all" ? "再按一次確定重置" : "重置系統資料"}</button>
+          <HelpTooltip text="清除所有名單、獎項、得獎紀錄與設定並恢復預設值（需長按確認，操作不可復原）。" label="說明：重置系統資料">
+            <HoldButton className="button button-small button-danger" onHold={handleClearAllData}>長按重置系統資料</HoldButton>
           </HelpTooltip>
           <input ref={backupInputRef} className="file-input" type="file" accept="application/json,.json" aria-label="匯入活動備份 JSON" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleImportBackup(file); event.target.value = ""; }} />
         </div>
@@ -845,7 +845,7 @@ export function EventLotteryConsole() {
               ? <p className="result-empty"><strong>還沒有參加者</strong>用上方表單新增，或匯入 CSV。</p>
               : <>
                 <div className="csv-table-scroll"><table className="csv-table event-lottery-table">
-                  <thead><tr><th>部門</th><th>姓名</th><th>員工編號</th><th>名單群組</th><th><span className="event-lottery-help-label-row"><span>狀態</span><HelpTooltip text="點擊人員的「有效／已停用」按鈕可暫時排除或恢復其抽獎資格（不會刪除資料）。" label="說明：參加者狀態切換" /></span></th><th><span className="event-lottery-help-label-row"><span>操作</span><HelpTooltip text="移除未曾得獎的參加者（需按兩次確認）；已有得獎紀錄者無法刪除，請改為停用。" label="說明：刪除參加者" /></span></th></tr></thead>
+                  <thead><tr><th>部門</th><th>姓名</th><th>員工編號</th><th>名單群組</th><th><span className="event-lottery-help-label-row"><span>狀態</span><HelpTooltip text="點擊人員的「有效／已停用」按鈕可暫時排除或恢復其抽獎資格（不會刪除資料）。" label="說明：參加者狀態切換" /></span></th><th><span className="event-lottery-help-label-row"><span>操作</span><HelpTooltip text="移除未曾得獎的參加者（需長按確認）；已有得獎紀錄者無法刪除，請改為停用。" label="說明：刪除參加者" /></span></th></tr></thead>
                   <tbody>
                     {paginatedParticipants.map((participant: EventParticipant) => (
                       <tr key={participant.id}>
@@ -854,7 +854,7 @@ export function EventLotteryConsole() {
                         <td>{participant.employeeId}</td>
                         <td>{rosterById.get(participant.rosterId)?.name ?? "—"}</td>
                         <td><button className="button button-small button-secondary" type="button" onClick={() => handleToggleActive(participant.id)}>{participant.active ? "有效" : "已停用"}</button></td>
-                        <td><button className="button button-small button-danger" type="button" onClick={() => handleDeleteParticipant(participant.id)}>{participantConfirm.armedId === participant.id ? "確定？" : "刪除"}</button></td>
+                        <td><HoldButton className="button button-small button-danger" onBeforeHold={() => checkDeleteParticipant(participant.id)} onHold={() => handleDeleteParticipant(participant.id)}>長按刪除</HoldButton></td>
                       </tr>
                     ))}
                   </tbody>
@@ -879,7 +879,6 @@ export function EventLotteryConsole() {
         onReveal={handleReveal}
         onClearStage={handleClearStage}
         onResetEvent={handleResetEvent}
-        resetArmed={resetConfirm.armedId === "reset"}
       />
 
       <PrizesTab
@@ -1006,13 +1005,13 @@ export function EventLotteryConsole() {
             <p>4. <strong>鍵盤與簡報筆</strong>：空白鍵、Enter、→ 或 PageDown 執行下一步。待機時先準備獎項，再按一次開始。←、PageUp 或 Backspace 清除舞台顯示，不會刪除紀錄。舞台未全螢幕時 Esc 也能清除。點背景不會抽獎。舞台下方的操作按鈕可在「活動設定」隱藏。</p>
             <p>5. <strong>目前在後台</strong>：看狀態列確認鍵盤焦點。後台會把抽獎快捷鍵轉送給已開啟的舞台，輸入、選單或對話框中暫停轉送。點後台空白處即可恢復。按鈕取得焦點時，空白鍵和 Enter 操作該按鈕。後台的「？」可點開說明，按 Esc 關閉提示；若沒有提示或對話框，後台的 Esc 會送出清除指令。</p>
             <h3>三、突發狀況與歷史紀錄</h3>
-            <p>1. <strong>取消重抽</strong>：若有人不在現場或要捐出來重抽，請在「歷史中獎紀錄」點選<strong>顯示/關閉 取消重抽按鈕</strong>後，點擊該名旁邊的<strong>取消重抽</strong>並再按一次確認。前台會顯示「感謝無私奉獻」3 秒，保留取消重抽的歷史紀錄並歸還一個獎項名額，隨後自動切換至重抽 1 人的畫面！</p>
+            <p>1. <strong>取消重抽</strong>：若有人不在現場或要捐出來重抽，請在「歷史中獎紀錄」點選<strong>顯示/關閉 取消重抽按鈕</strong>後，持續長按該名旁邊的<strong>長按取消重抽</strong>直到填滿確認。前台會顯示「感謝無私奉獻」3 秒，保留取消重抽的歷史紀錄並歸還一個獎項名額，隨後自動切換至重抽 1 人的畫面！</p>
             <p>2. <strong>重新顯示名單</strong>：若不小心切到了其他畫面，可隨時在「獎項管理」分頁的獎項表格點擊<strong>👁️</strong>（顯示名單）按鈕，前台會播放預覽並顯示該獎項的得獎名單，不會再抽一次。</p>
             <p>3. <strong>大量名單</strong>：全部揭曉後，若名單超出可見範圍，舞台會稍停再往返捲動。開啟「減少動態」時不會自動捲動。</p>
             <h3>四、系統備份與還原</h3>
             <p>1. <strong>匯出備份</strong>：下載 JSON，包含活動設定、名單、獎項與圖片、背景和得獎紀錄。換電腦前請先匯出，並妥善保管檔案。</p>
             <p>2. <strong>匯入備份</strong>：選取有效的 JSON 後會覆蓋目前資料，建議先匯出現況。</p>
-            <p>3. <strong>重置系統資料</strong>：連按兩次確認後會清空活動資料與設定。只想清除得獎紀錄時，請改用「抽獎控制」的「重置抽獎進度」。</p>
+            <p>3. <strong>重置系統資料</strong>：持續長按直到填滿確認會清空活動資料與設定。只想清除得獎紀錄時，請改用「抽獎控制」的「長按重置抽獎進度」。</p>
           </section>
         </div>
       )}

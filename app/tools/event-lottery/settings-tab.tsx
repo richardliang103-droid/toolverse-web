@@ -1,12 +1,12 @@
 "use client";
 
 import { HelpTooltip } from "./help-tooltip";
+import { HoldButton } from "./hold-button";
 import { PresentationControls } from "./presentation-controls";
 
 import { useRef } from "react";
 import { MAX_TITLE_LENGTH, totalParticipantCount, type LotteryEventState } from "@/lib/event-lottery";
 import { resizeImageToDataUrl, type Notice } from "./console-shared";
-import { useArmedConfirm } from "./use-armed-confirm";
 import type { useRemoteSession } from "./use-remote-session";
 
 type SettingsTabProps = {
@@ -31,7 +31,6 @@ export function SettingsTab({
   eventTitleDraft, onEventTitleDraftChange, onUpdateEventTitle, availableCount, remote,
 }: SettingsTabProps) {
   const backgroundInputRef = useRef<HTMLInputElement>(null);
-  const backgroundConfirm = useArmedConfirm();
 
   async function handleBackgroundImage(file: File) {
     try {
@@ -43,7 +42,7 @@ export function SettingsTab({
   }
 
   function handleResetBackground() {
-    backgroundConfirm.confirm("reset-background", () => commit({ ...state, backgroundImageDataUrl: null }));
+    commit({ ...state, backgroundImageDataUrl: null });
   }
 
   if (!active) return null;
@@ -85,8 +84,8 @@ export function SettingsTab({
           <HelpTooltip text="上傳自訂舞台背景圖（會自動縮放壓縮，僅存於本機瀏覽器）。" label="說明：上傳背景圖片">
             <button className="button button-small button-secondary" type="button" onClick={() => backgroundInputRef.current?.click()}>{state.backgroundImageDataUrl ? "更換背景圖片" : "上傳背景圖片"}</button>
           </HelpTooltip>
-          <HelpTooltip text="移除自訂背景圖並恢復預設深色舞台背景（需按兩次確認）。" label="說明：還原預設背景">
-            <button className="button button-small button-secondary" type="button" onClick={handleResetBackground}>{backgroundConfirm.armedId === "reset-background" ? "再按一次還原預設" : "還原預設"}</button>
+          <HelpTooltip text="移除自訂背景圖並恢復預設深色舞台背景（需長按確認）。" label="說明：還原預設背景">
+            <HoldButton className="button button-small button-secondary" onHold={handleResetBackground}>長按還原預設</HoldButton>
           </HelpTooltip>
           <input ref={backgroundInputRef} className="file-input" type="file" accept="image/*" aria-label="上傳舞台背景圖片" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleBackgroundImage(file); event.target.value = ""; }} />
         </div>
