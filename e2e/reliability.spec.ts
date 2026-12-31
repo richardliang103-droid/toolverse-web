@@ -20,6 +20,17 @@ test("窄螢幕的搜尋面板會捲動到所選項目，中文選字不會跳�
   await expect(input).toBeHidden();
 });
 
+test("清單檢視的長搜尋詞會在空結果提示內換行", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".personal-privacy-toggle input")).toBeEnabled();
+  await page.getByRole("button", { name: "清單檢視" }).click();
+  await page.getByRole("searchbox", { name: "搜尋工具" }).fill("z".repeat(110));
+  await expect(page.locator(".is-list .directory-empty")).toBeVisible();
+  // WebKit 會把未斷行的關鍵字當成清單欄位的最小寬度。
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test("題庫尚未填完時重新整理仍保留進度，但不能開局", async ({ page }) => {
   await page.goto("/tools/live-quiz");
   await page.getByRole("button", { name: /新題/ }).click();

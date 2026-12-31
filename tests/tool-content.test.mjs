@@ -40,6 +40,11 @@ test("filterTools：關鍵字與分類過濾", () => {
   assert.equal(filterTools("不存在的工具xyz", "all").length, 0);
 });
 
+test("搜尋可同時比對卡片摘要與完整描述", () => {
+  assert.deepEqual(filterTools("轉動轉盤", "all").map((tool) => tool.slug), ["lottery"]);
+  assert.deepEqual(filterTools("照片背景 remove.bg", "image").map((tool) => tool.slug), ["background-remover"]);
+});
+
 test("全形輸入與多個搜尋詞可跨名稱和格式比對", () => {
   assert.ok(filterTools("  ＰＮＧ　裁切 ", "all").some((tool) => tool.slug === "image-crop"));
   assert.deepEqual(filterTools("  表格   ＣＳＶ ", "all"), filterTools("csv 表格", "all"));

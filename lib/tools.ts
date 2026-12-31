@@ -19,6 +19,7 @@ export interface Tool {
   slug: string;
   name: string;
   description: string;
+  summary: string;
   symbol: string;
   accent: string;
   status: ToolBadge;
@@ -36,6 +37,7 @@ function toCard(manifest: ToolManifest): Tool {
     slug: manifest.slug,
     name: manifest.name,
     description: manifest.description,
+    summary: manifest.summary ?? manifest.description,
     symbol: manifest.symbol,
     accent: manifest.accent,
     status: BADGES[manifest.status],
@@ -62,13 +64,13 @@ function inputFormatTerms(slug: string): string {
   ]).join(" ");
 }
 
-/** 首頁與 ⌘K 搜尋：比對名稱、描述、slug、分類與可接受格式，不分大小寫。 */
+/** 首頁與 ⌘K 搜尋：比對名稱、摘要、完整描述、slug、分類與可接受格式，不分大小寫。 */
 export function filterTools(query: string, category: CategoryId | "all"): Tool[] {
   const terms = query.normalize("NFKC").trim().toLowerCase().split(/\s+/).filter(Boolean);
   return tools.filter((tool) => {
     if (category !== "all" && tool.category !== category) return false;
     if (!terms.length) return true;
-    const haystack = `${tool.name} ${tool.description} ${tool.slug} ${categoryLabel(tool.category)} ${inputFormatTerms(tool.slug)}`.normalize("NFKC").toLowerCase();
+    const haystack = `${tool.name} ${tool.description} ${tool.summary} ${tool.slug} ${categoryLabel(tool.category)} ${inputFormatTerms(tool.slug)}`.normalize("NFKC").toLowerCase();
     return terms.every((term) => haystack.includes(term));
   });
 }

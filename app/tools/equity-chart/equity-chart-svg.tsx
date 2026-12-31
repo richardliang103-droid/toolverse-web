@@ -71,7 +71,7 @@ export const EquityChartSvg = forwardRef<EquityChartSvgHandle, Props>(function E
       width={layout.width}
       height={layout.height}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
-      fontFamily='Inter, "Noto Sans TC", sans-serif'
+      fontFamily='Arial, "Noto Sans TC", sans-serif'
       role={onSelect ? "group" : "img"}
       aria-label={`${chart.title} 股權架構圖`}
     >
