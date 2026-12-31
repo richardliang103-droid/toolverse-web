@@ -15,10 +15,7 @@ import {
 /** 預設長按時間（毫秒）：短於 1 秒容易誤觸，超過 2 秒會變成等待。 */
 export const DEFAULT_HOLD_DURATION_MS = 1200;
 
-/** 進入「再按一次」狀態後的防誤觸緩衝（毫秒），避免快速連點兩下直接誤刪。 */
-const DOUBLE_PRESS_GUARD_MS = 300;
-
-type HoldPhase = "idle" | "holding" | "armed";
+type HoldPhase = "idle" | "holding";
 
 type ActiveInput =
   | { kind: "pointer"; pointerId: number }
@@ -26,29 +23,24 @@ type ActiveInput =
 
 export interface HoldButtonProps
   extends Omit<ComponentProps<"button">, "onClick" | "type" | "children"> {
-  /** 平常顯示的文字，同時說明動作與操作方式（例如「長按刪除」）。 */
+  /** 按鈕顯示的文字，同時說明動作與長按操作方式（例如「長按刪除」）。 */
   children: ReactNode;
-  /** 提早放開後顯示的二次確認文字（例如「再按一次刪除」）。 */
-  again: string;
-  /** 長按填滿，或在二次確認狀態下再次按下時呼叫一次。 */
+  /** 長按填滿時執行一次。單純短按或連點不會觸發。 */
   onHold: () => void;
-  /** 按下前的前置檢查；回傳 false 時直接中止，不開始填色也不進入二次確認。 */
+  /** 按下前的前置檢查；回傳 false 時直接中止，不開始填色。 */
   onBeforeHold?: () => boolean;
   /** 需按住的毫秒數，預設 1200ms，與 CSS `--hold-duration` 同步。 */
   durationMs?: number;
 }
 
 /**
- * 長按確認按鈕（用於不可復原的刪除／重置操作）：
- * - 按住達 `durationMs`（預設 1.2 秒）填滿後才執行 `onHold`。
- * - 提早放開（短按）不會執行，而是切換成第二段提示文字 `again` 並由相鄰的
- *   `<output>` 播報給螢幕閱讀器，供無法持續長按的使用者再按一次確認。
- * - 移出按鈕、捲動、切換視窗、移開焦點或按 Escape 都會中止長按或收回確認詢問。
- * - 兩段文字共用同一個 grid cell，按鈕寬度固定為較長者，切換時版面不抖動。
+ * 純長按確認按鈕（用於不可復原的刪除／重置操作）：
+ * - 必須持續按住達 `durationMs`（預設 1.2 秒）直到填色完成才執行 `onHold`。
+ * - 單純點擊、提早放開或連點多次都不會執行，徹底移除兩段式點擊刪除。
+ * - 移出按鈕、手指捲動、切換視窗、移開焦點或按 Escape 都會中止長按。
  */
 export function HoldButton({
   children,
-  again,
   onHold,
   onBeforeHold,
   durationMs = DEFAULT_HOLD_DURATION_MS,
@@ -67,14 +59,13 @@ export function HoldButton({
   ...buttonProps
 }: HoldButtonProps) {
   const [phase, setPhase] = useState<HoldPhase>("idle");
+  const [hint, setHint] = useState("");
   const buttonRef = useRef<HTMLButtonElement>(null);
   const phaseRef = useRef<HoldPhase>("idle");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeInputRef = useRef<ActiveInput | null>(null);
-  const pendingConfirmRef = useRef<ActiveInput | null>(null);
-  const armedAtRef = useRef(0);
   const completedDuringPressRef = useRef(false);
-  const ignoreNextClickRef = useRef(false);
   const onHoldRef = useRef(onHold);
   const onBeforeHoldRef = useRef(onBeforeHold);
 
@@ -98,31 +89,31 @@ export function HoldButton({
     }
   }, []);
 
-  const cancelAll = useCallback(() => {
+  const announceEarlyRelease = useCallback(() => {
+    if (hintTimerRef.current !== null) clearTimeout(hintTimerRef.current);
+    setHint("請持續長按直到填滿以確認操作");
+    hintTimerRef.current = setTimeout(() => {
+      hintTimerRef.current = null;
+      setHint("");
+    }, 1500);
+  }, []);
+
+  const cancelHold = useCallback(() => {
     clearTimer();
     activeInputRef.current = null;
-    pendingConfirmRef.current = null;
     completedDuringPressRef.current = false;
     setHoldPhase("idle");
   }, [clearTimer, setHoldPhase]);
 
-  const triggerAction = useCallback(() => {
-    if (onBeforeHoldRef.current && !onBeforeHoldRef.current()) {
-      cancelAll();
-      return;
-    }
-    clearTimer();
-    activeInputRef.current = null;
-    pendingConfirmRef.current = null;
-    setHoldPhase("idle");
-    onHoldRef.current();
-  }, [cancelAll, clearTimer, setHoldPhase]);
-
   const startHolding = useCallback((input: ActiveInput) => {
     if (onBeforeHoldRef.current && !onBeforeHoldRef.current()) return;
     clearTimer();
+    if (hintTimerRef.current !== null) {
+      clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = null;
+    }
+    setHint("");
     completedDuringPressRef.current = false;
-    pendingConfirmRef.current = null;
     activeInputRef.current = input;
     setHoldPhase("holding");
     timerRef.current = setTimeout(() => {
@@ -134,17 +125,10 @@ export function HoldButton({
     }, durationMs);
   }, [clearTimer, durationMs, setHoldPhase]);
 
-  const enterArmed = useCallback(() => {
-    clearTimer();
-    activeInputRef.current = null;
-    pendingConfirmRef.current = null;
-    armedAtRef.current = Date.now();
-    setHoldPhase("armed");
-  }, [clearTimer, setHoldPhase]);
-
   useEffect(() => {
     return () => {
       clearTimer();
+      if (hintTimerRef.current !== null) clearTimeout(hintTimerRef.current);
     };
   }, [clearTimer]);
 
@@ -152,7 +136,6 @@ export function HoldButton({
     if (!disabled) return;
     clearTimer();
     activeInputRef.current = null;
-    pendingConfirmRef.current = null;
     completedDuringPressRef.current = false;
     phaseRef.current = "idle";
     if (buttonRef.current) {
@@ -169,18 +152,7 @@ export function HoldButton({
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        cancelAll();
-      }
-    }
-
-    function handleDocumentPointerDown(event: globalThis.PointerEvent) {
-      if (
-        phaseRef.current === "armed" &&
-        buttonRef.current &&
-        event.target instanceof Node &&
-        !buttonRef.current.contains(event.target)
-      ) {
-        cancelAll();
+        cancelHold();
       }
     }
 
@@ -190,37 +162,31 @@ export function HoldButton({
         if (buttonRef.current && event.target instanceof Node && buttonRef.current.contains(event.target)) {
           return;
         }
-        cancelAll();
-      }
-      const pending = pendingConfirmRef.current;
-      if (pending?.kind === "pointer" && pending.pointerId === event.pointerId) {
-        pendingConfirmRef.current = null;
+        cancelHold();
       }
     }
 
     function handleWindowBlur() {
-      cancelAll();
+      cancelHold();
     }
 
     function handleVisibilityChange() {
-      if (document.hidden) cancelAll();
+      if (document.hidden) cancelHold();
     }
 
     window.addEventListener("keydown", handleWindowKeyDown, true);
-    document.addEventListener("pointerdown", handleDocumentPointerDown, true);
     window.addEventListener("pointerup", handleWindowPointerEnd);
     window.addEventListener("pointercancel", handleWindowPointerEnd);
     window.addEventListener("blur", handleWindowBlur);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       window.removeEventListener("keydown", handleWindowKeyDown, true);
-      document.removeEventListener("pointerdown", handleDocumentPointerDown, true);
       window.removeEventListener("pointerup", handleWindowPointerEnd);
       window.removeEventListener("pointercancel", handleWindowPointerEnd);
       window.removeEventListener("blur", handleWindowBlur);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [visiblePhase, cancelAll]);
+  }, [visiblePhase, cancelHold]);
 
   function isInsideButton(clientX: number, clientY: number) {
     const button = buttonRef.current;
@@ -233,34 +199,16 @@ export function HoldButton({
     onPointerDown?.(event);
     if (event.defaultPrevented || disabled) return;
     if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (phaseRef.current !== "idle") return;
 
-    completedDuringPressRef.current = false;
-
-    if (phaseRef.current === "armed") {
-      if (Date.now() - armedAtRef.current < DOUBLE_PRESS_GUARD_MS || (event.pointerType === "mouse" && event.detail > 1)) {
-        ignoreNextClickRef.current = true;
-        return;
-      }
-      pendingConfirmRef.current = { kind: "pointer", pointerId: event.pointerId };
-      return;
-    }
-
-    if (phaseRef.current === "idle") {
-      startHolding({ kind: "pointer", pointerId: event.pointerId });
-    }
+    startHolding({ kind: "pointer", pointerId: event.pointerId });
   }
 
   function handlePointerMove(event: PointerEvent<HTMLButtonElement>) {
     onPointerMove?.(event);
     if (activeInputRef.current?.kind === "pointer" && activeInputRef.current.pointerId === event.pointerId) {
       if (!isInsideButton(event.clientX, event.clientY)) {
-        cancelAll();
-      }
-      return;
-    }
-    if (pendingConfirmRef.current?.kind === "pointer" && pendingConfirmRef.current.pointerId === event.pointerId) {
-      if (!isInsideButton(event.clientX, event.clientY)) {
-        pendingConfirmRef.current = null;
+        cancelHold();
       }
     }
   }
@@ -272,46 +220,27 @@ export function HoldButton({
     if (completedDuringPressRef.current) {
       completedDuringPressRef.current = false;
       activeInputRef.current = null;
-      ignoreNextClickRef.current = true;
       return;
     }
 
     if (activeInputRef.current?.kind === "pointer" && activeInputRef.current.pointerId === event.pointerId) {
-      ignoreNextClickRef.current = true;
-      if (phaseRef.current === "holding" && isInsideButton(event.clientX, event.clientY)) {
-        enterArmed();
-      } else {
-        cancelAll();
-      }
-      return;
-    }
-
-    if (pendingConfirmRef.current?.kind === "pointer" && pendingConfirmRef.current.pointerId === event.pointerId) {
-      pendingConfirmRef.current = null;
-      ignoreNextClickRef.current = true;
-      if (phaseRef.current === "armed" && isInsideButton(event.clientX, event.clientY)) {
-        triggerAction();
-      }
+      const releasedEarly = phaseRef.current === "holding" && isInsideButton(event.clientX, event.clientY);
+      cancelHold();
+      if (releasedEarly) announceEarlyRelease();
     }
   }
 
   function handlePointerLeave(event: PointerEvent<HTMLButtonElement>) {
     onPointerLeave?.(event);
     if (activeInputRef.current?.kind === "pointer" && activeInputRef.current.pointerId === event.pointerId) {
-      cancelAll();
-    }
-    if (pendingConfirmRef.current?.kind === "pointer" && pendingConfirmRef.current.pointerId === event.pointerId) {
-      pendingConfirmRef.current = null;
+      cancelHold();
     }
   }
 
   function handlePointerCancel(event: PointerEvent<HTMLButtonElement>) {
     onPointerCancel?.(event);
     if (activeInputRef.current?.kind === "pointer" && activeInputRef.current.pointerId === event.pointerId) {
-      cancelAll();
-    }
-    if (pendingConfirmRef.current?.kind === "pointer" && pendingConfirmRef.current.pointerId === event.pointerId) {
-      pendingConfirmRef.current = null;
+      cancelHold();
     }
   }
 
@@ -323,18 +252,9 @@ export function HoldButton({
 
     event.preventDefault();
     if (event.repeat) return;
+    if (phaseRef.current !== "idle") return;
 
-    completedDuringPressRef.current = false;
-
-    if (phaseRef.current === "armed") {
-      if (Date.now() - armedAtRef.current < DOUBLE_PRESS_GUARD_MS) return;
-      pendingConfirmRef.current = { kind: "key", key: event.key };
-      return;
-    }
-
-    if (phaseRef.current === "idle") {
-      startHolding({ kind: "key", key: event.key });
-    }
+    startHolding({ kind: "key", key: event.key });
   }
 
   function handleKeyUp(event: KeyboardEvent<HTMLButtonElement>) {
@@ -348,42 +268,16 @@ export function HoldButton({
     }
 
     if (activeInputRef.current?.kind === "key" && activeInputRef.current.key === event.key) {
-      if (phaseRef.current === "holding") {
-        enterArmed();
-      } else {
-        cancelAll();
-      }
-      return;
-    }
-
-    if (pendingConfirmRef.current?.kind === "key" && pendingConfirmRef.current.key === event.key) {
-      pendingConfirmRef.current = null;
-      if (phaseRef.current === "armed") {
-        triggerAction();
-      }
-    }
-  }
-
-  function handleClick() {
-    if (ignoreNextClickRef.current) {
-      ignoreNextClickRef.current = false;
-      return;
-    }
-    if (disabled) return;
-    // 給語音控制、螢幕閱讀器或程式化 .click() 等沒有 pointerdown／keydown 的互動路徑。
-    if (phaseRef.current === "idle") {
-      if (onBeforeHoldRef.current && !onBeforeHoldRef.current()) return;
-      enterArmed();
-    } else if (phaseRef.current === "armed") {
-      if (Date.now() - armedAtRef.current < DOUBLE_PRESS_GUARD_MS) return;
-      triggerAction();
+      const releasedEarly = phaseRef.current === "holding";
+      cancelHold();
+      if (releasedEarly) announceEarlyRelease();
     }
   }
 
   function handleBlur(event: React.FocusEvent<HTMLButtonElement>) {
     onBlur?.(event);
     if (phaseRef.current !== "idle") {
-      cancelAll();
+      cancelHold();
     }
   }
 
@@ -394,7 +288,6 @@ export function HoldButton({
     }
   }
 
-  const isArmed = visiblePhase === "armed";
   const mergedStyle = {
     "--hold-duration": `${durationMs}ms`,
     ...style,
@@ -417,18 +310,12 @@ export function HoldButton({
         onPointerCancel={handlePointerCancel}
         onKeyDown={handleKeyDown}
         onKeyUp={handleKeyUp}
-        onClick={handleClick}
         onBlur={handleBlur}
         onContextMenu={handleContextMenu}
       >
-        <span className="event-lottery-hold-label" data-hidden={isArmed ? "true" : undefined} aria-hidden={isArmed || undefined}>
-          {children}
-        </span>
-        <span className="event-lottery-hold-label" data-hidden={!isArmed ? "true" : undefined} aria-hidden={!isArmed || undefined}>
-          {again}
-        </span>
+        <span className="event-lottery-hold-label">{children}</span>
       </button>
-      <output className="event-lottery-hold-status">{isArmed ? again : ""}</output>
+      <output className="event-lottery-hold-status">{disabled ? "" : hint}</output>
     </>
   );
 }

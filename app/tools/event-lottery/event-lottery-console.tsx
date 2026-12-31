@@ -651,11 +651,11 @@ export function EventLotteryConsole() {
                   <span className="panel-meta">({memberCount}人)</span>
                 </div>
                 <div className="event-lottery-roster-upload-actions">
-                  <HelpTooltip text="移除此群組內所有參加者（需長按確認，或短按後再按一次；若群組內已有得獎紀錄，為保留歷史無法整組清空）。" label={`說明：清空「${roster.name}」`}>
-                    <HoldButton className="button button-small button-danger" again="再按一次清空" onBeforeHold={() => checkClearRoster(roster.id)} onHold={() => clearRoster(roster.id)}>長按清空</HoldButton>
+                  <HelpTooltip text="移除此群組內所有參加者（需長按確認；若群組內已有得獎紀錄，為保留歷史無法整組清空）。" label={`說明：清空「${roster.name}」`}>
+                    <HoldButton className="button button-small button-danger" onBeforeHold={() => checkClearRoster(roster.id)} onHold={() => clearRoster(roster.id)}>長按清空</HoldButton>
                   </HelpTooltip>
-                  <HelpTooltip text="刪除此名單群組及其成員（需長按確認，或短按後再按一次）；已有得獎紀錄的群組無法刪除。" label={`說明：刪除「${roster.name}」`}>
-                    <HoldButton className="button button-small button-danger" again="再按一次刪除群組" onBeforeHold={() => checkDeleteRoster(roster.id)} onHold={() => handleDeleteRoster(roster.id)}>長按刪除群組</HoldButton>
+                  <HelpTooltip text="刪除此名單群組及其成員（需長按確認）；已有得獎紀錄的群組無法刪除。" label={`說明：刪除「${roster.name}」`}>
+                    <HoldButton className="button button-small button-danger" onBeforeHold={() => checkDeleteRoster(roster.id)} onHold={() => handleDeleteRoster(roster.id)}>長按刪除群組</HoldButton>
                   </HelpTooltip>
                 </div>
               </div>
@@ -722,7 +722,6 @@ export function EventLotteryConsole() {
         if (event.detail === 0 || !(event.target instanceof Element)) return;
         const button = event.target.closest("button");
         if (button && button === document.activeElement && !button.closest('[role="dialog"], dialog') &&
-          button.dataset.holdState !== "armed" &&
           button.closest(".event-lottery-tabs, .event-lottery-quick-actions, .lottery-presentation")) button.blur();
       }}>
       <header className="event-lottery-admin-header">
@@ -735,8 +734,8 @@ export function EventLotteryConsole() {
           <HelpTooltip text="選取先前匯出的 .json 備份檔，立即還原當時的完整活動設定、名單與已抽獎進度（會覆蓋目前資料）。" label="說明：匯入備份">
             <button className="button button-small button-secondary" type="button" onClick={() => backupInputRef.current?.click()}>📥 匯入備份</button>
           </HelpTooltip>
-          <HelpTooltip text="清除所有名單、獎項、得獎紀錄與設定並恢復預設值（需長按確認，或短按後再按一次；操作不可復原）。" label="說明：重置系統資料">
-            <HoldButton className="button button-small button-danger" again="再按一次重置系統資料" onHold={handleClearAllData}>長按重置系統資料</HoldButton>
+          <HelpTooltip text="清除所有名單、獎項、得獎紀錄與設定並恢復預設值（需長按確認，操作不可復原）。" label="說明：重置系統資料">
+            <HoldButton className="button button-small button-danger" onHold={handleClearAllData}>長按重置系統資料</HoldButton>
           </HelpTooltip>
           <input ref={backupInputRef} className="file-input" type="file" accept="application/json,.json" aria-label="匯入活動備份 JSON" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleImportBackup(file); event.target.value = ""; }} />
         </div>
@@ -846,7 +845,7 @@ export function EventLotteryConsole() {
               ? <p className="result-empty"><strong>還沒有參加者</strong>用上方表單新增，或匯入 CSV。</p>
               : <>
                 <div className="csv-table-scroll"><table className="csv-table event-lottery-table">
-                  <thead><tr><th>部門</th><th>姓名</th><th>員工編號</th><th>名單群組</th><th><span className="event-lottery-help-label-row"><span>狀態</span><HelpTooltip text="點擊人員的「有效／已停用」按鈕可暫時排除或恢復其抽獎資格（不會刪除資料）。" label="說明：參加者狀態切換" /></span></th><th><span className="event-lottery-help-label-row"><span>操作</span><HelpTooltip text="移除未曾得獎的參加者（需長按確認，或短按後再按一次）；已有得獎紀錄者無法刪除，請改為停用。" label="說明：刪除參加者" /></span></th></tr></thead>
+                  <thead><tr><th>部門</th><th>姓名</th><th>員工編號</th><th>名單群組</th><th><span className="event-lottery-help-label-row"><span>狀態</span><HelpTooltip text="點擊人員的「有效／已停用」按鈕可暫時排除或恢復其抽獎資格（不會刪除資料）。" label="說明：參加者狀態切換" /></span></th><th><span className="event-lottery-help-label-row"><span>操作</span><HelpTooltip text="移除未曾得獎的參加者（需長按確認）；已有得獎紀錄者無法刪除，請改為停用。" label="說明：刪除參加者" /></span></th></tr></thead>
                   <tbody>
                     {paginatedParticipants.map((participant: EventParticipant) => (
                       <tr key={participant.id}>
@@ -855,7 +854,7 @@ export function EventLotteryConsole() {
                         <td>{participant.employeeId}</td>
                         <td>{rosterById.get(participant.rosterId)?.name ?? "—"}</td>
                         <td><button className="button button-small button-secondary" type="button" onClick={() => handleToggleActive(participant.id)}>{participant.active ? "有效" : "已停用"}</button></td>
-                        <td><HoldButton className="button button-small button-danger" again="再按一次刪除" onBeforeHold={() => checkDeleteParticipant(participant.id)} onHold={() => handleDeleteParticipant(participant.id)}>長按刪除</HoldButton></td>
+                        <td><HoldButton className="button button-small button-danger" onBeforeHold={() => checkDeleteParticipant(participant.id)} onHold={() => handleDeleteParticipant(participant.id)}>長按刪除</HoldButton></td>
                       </tr>
                     ))}
                   </tbody>
@@ -1006,13 +1005,13 @@ export function EventLotteryConsole() {
             <p>4. <strong>鍵盤與簡報筆</strong>：空白鍵、Enter、→ 或 PageDown 執行下一步。待機時先準備獎項，再按一次開始。←、PageUp 或 Backspace 清除舞台顯示，不會刪除紀錄。舞台未全螢幕時 Esc 也能清除。點背景不會抽獎。舞台下方的操作按鈕可在「活動設定」隱藏。</p>
             <p>5. <strong>目前在後台</strong>：看狀態列確認鍵盤焦點。後台會把抽獎快捷鍵轉送給已開啟的舞台，輸入、選單或對話框中暫停轉送。點後台空白處即可恢復。按鈕取得焦點時，空白鍵和 Enter 操作該按鈕。後台的「？」可點開說明，按 Esc 關閉提示；若沒有提示或對話框，後台的 Esc 會送出清除指令。</p>
             <h3>三、突發狀況與歷史紀錄</h3>
-            <p>1. <strong>取消重抽</strong>：若有人不在現場或要捐出來重抽，請在「歷史中獎紀錄」點選<strong>顯示/關閉 取消重抽按鈕</strong>後，長按該名旁邊的<strong>長按取消重抽</strong>直到填滿確認（也可短按後再按一次）。前台會顯示「感謝無私奉獻」3 秒，保留取消重抽的歷史紀錄並歸還一個獎項名額，隨後自動切換至重抽 1 人的畫面！</p>
+            <p>1. <strong>取消重抽</strong>：若有人不在現場或要捐出來重抽，請在「歷史中獎紀錄」點選<strong>顯示/關閉 取消重抽按鈕</strong>後，持續長按該名旁邊的<strong>長按取消重抽</strong>直到填滿確認。前台會顯示「感謝無私奉獻」3 秒，保留取消重抽的歷史紀錄並歸還一個獎項名額，隨後自動切換至重抽 1 人的畫面！</p>
             <p>2. <strong>重新顯示名單</strong>：若不小心切到了其他畫面，可隨時在「獎項管理」分頁的獎項表格點擊<strong>👁️</strong>（顯示名單）按鈕，前台會播放預覽並顯示該獎項的得獎名單，不會再抽一次。</p>
             <p>3. <strong>大量名單</strong>：全部揭曉後，若名單超出可見範圍，舞台會稍停再往返捲動。開啟「減少動態」時不會自動捲動。</p>
             <h3>四、系統備份與還原</h3>
             <p>1. <strong>匯出備份</strong>：下載 JSON，包含活動設定、名單、獎項與圖片、背景和得獎紀錄。換電腦前請先匯出，並妥善保管檔案。</p>
             <p>2. <strong>匯入備份</strong>：選取有效的 JSON 後會覆蓋目前資料，建議先匯出現況。</p>
-            <p>3. <strong>重置系統資料</strong>：長按直到填滿確認（或短按後再按一次）會清空活動資料與設定。只想清除得獎紀錄時，請改用「抽獎控制」的「長按重置抽獎進度」。</p>
+            <p>3. <strong>重置系統資料</strong>：持續長按直到填滿確認會清空活動資料與設定。只想清除得獎紀錄時，請改用「抽獎控制」的「長按重置抽獎進度」。</p>
           </section>
         </div>
       )}

@@ -515,15 +515,14 @@ for (const [label, totalCount, expectedClass] of [
   });
 }
 
-test("hold-to-confirm: long press, drag-off abort, short-press fallback, Escape cancel, keyboard hold and guarded delete", async ({ page }) => {
+test("hold-to-confirm: repeated clicks never delete, only long press executes, drag-off and Escape abort, guarded delete blocks", async ({ page }) => {
   const state = createEmptyEventState();
   state.soundEnabled = false;
   const rosterId = state.rosters[0].id;
   const pKeep = createParticipant({ name: "已中獎保護", employeeId: "E001", rosterId });
   const pHold = createParticipant({ name: "長按刪除對象", employeeId: "E002", rosterId });
-  const pFallback = createParticipant({ name: "二次確認對象", employeeId: "E003", rosterId });
-  const pKeyboard = createParticipant({ name: "鍵盤長按對象", employeeId: "E004", rosterId });
-  state.participants = [pKeep, pHold, pFallback, pKeyboard];
+  const pKeyboard = createParticipant({ name: "鍵盤長按對象", employeeId: "E003", rosterId });
+  state.participants = [pKeep, pHold, pKeyboard];
   const prize = createPrize({ name: "測試獎項", totalCount: 2, order: 0, eligibleRosterIds: [rosterId] });
   prize.drawnCount = 1;
   state.prizes = [prize];
@@ -551,14 +550,24 @@ test("hold-to-confirm: long press, drag-off abort, short-press fallback, Escape 
   const rowButton = (name: string) =>
     page.locator(".event-lottery-table tbody tr", { hasText: name }).locator("button.event-lottery-hold");
 
-  // 1. Guarded delete (participant with winner history): shows error immediately, never arms
+  // 1. Guarded delete (participant with winner history): shows error immediately, never enters holding
   const keepBtn = rowButton("已中獎保護");
   await keepBtn.click();
   await expect(page.locator('.gantt-notice-error[role="alert"]')).toContainText("已經有得獎紀錄，無法刪除");
   await expect(keepBtn).toHaveAttribute("data-hold-state", "idle");
 
-  // 2. Dragging off mid-hold aborts cleanly without arming or deleting
+  // 2. Repeated short clicks (including spaced second click and dblclick) NEVER delete
   const holdBtn = rowButton("長按刪除對象");
+  await holdBtn.click();
+  await expect(holdBtn).toHaveAttribute("data-hold-state", "idle");
+  await expect(holdBtn.locator("+ output.event-lottery-hold-status")).toContainText("請持續長按");
+  await page.waitForTimeout(400);
+  await holdBtn.click();
+  await holdBtn.dblclick();
+  await expect(holdBtn).toHaveAttribute("data-hold-state", "idle");
+  await expect(page.locator(".event-lottery-table tbody tr", { hasText: "長按刪除對象" })).toHaveCount(1);
+
+  // 3. Dragging off mid-hold aborts cleanly without deleting
   const holdBox = (await holdBtn.boundingBox())!;
   await page.mouse.move(holdBox.x + holdBox.width / 2, holdBox.y + holdBox.height / 2);
   await page.mouse.down();
@@ -569,7 +578,16 @@ test("hold-to-confirm: long press, drag-off abort, short-press fallback, Escape 
   await expect(holdBtn).toHaveAttribute("data-hold-state", "idle");
   await expect(page.locator(".event-lottery-table tbody tr", { hasText: "長按刪除對象" })).toHaveCount(1);
 
-  // 3. Pointer hold >= 1200ms executes deletion
+  // 4. Escape mid-hold aborts cleanly without deleting
+  await page.mouse.move(holdBox.x + holdBox.width / 2, holdBox.y + holdBox.height / 2);
+  await page.mouse.down();
+  await expect(holdBtn).toHaveAttribute("data-hold-state", "holding");
+  await page.keyboard.press("Escape");
+  await expect(holdBtn).toHaveAttribute("data-hold-state", "idle");
+  await page.mouse.up();
+  await expect(page.locator(".event-lottery-table tbody tr", { hasText: "長按刪除對象" })).toHaveCount(1);
+
+  // 5. Pointer hold >= 1200ms executes deletion
   await page.mouse.move(holdBox.x + holdBox.width / 2, holdBox.y + holdBox.height / 2);
   await page.mouse.down();
   await expect(holdBtn).toHaveAttribute("data-hold-state", "holding");
@@ -577,43 +595,27 @@ test("hold-to-confirm: long press, drag-off abort, short-press fallback, Escape 
   await page.mouse.up();
   await expect(page.locator(".event-lottery-table tbody tr", { hasText: "長按刪除對象" })).toHaveCount(0);
 
-  // 4. Rapid double-click counts as one press (enters armed without shifting width, announces via <output>), Escape cancels
-  const fallbackBtn = rowButton("二次確認對象");
-  const widthBefore = await fallbackBtn.evaluate(el => (el as HTMLElement).offsetWidth);
-  await fallbackBtn.dblclick();
-  await expect(fallbackBtn).toHaveAttribute("data-hold-state", "armed");
-  await expect(page.locator(".event-lottery-table tbody tr", { hasText: "二次確認對象" })).toHaveCount(1);
-  const widthArmed = await fallbackBtn.evaluate(el => (el as HTMLElement).offsetWidth);
-  expect(widthArmed).toBe(widthBefore);
-  await expect(fallbackBtn.locator("+ output.event-lottery-hold-status")).toHaveText("再按一次刪除");
-
-  // Escape withdraws armed state
-  await page.keyboard.press("Escape");
-  await expect(fallbackBtn).toHaveAttribute("data-hold-state", "idle");
-  await expect(fallbackBtn.locator("+ output.event-lottery-hold-status")).toHaveText("");
-
-  // Short-press + pause + deliberate second click deletes
-  await fallbackBtn.click();
-  await expect(fallbackBtn).toHaveAttribute("data-hold-state", "armed");
-  await page.waitForTimeout(350);
-  await fallbackBtn.click();
-  await expect(page.locator(".event-lottery-table tbody tr", { hasText: "二次確認對象" })).toHaveCount(0);
-
-  // 5. Keyboard hold (Enter) executes deletion
+  // 6. Keyboard short presses never delete; keyboard hold (Enter >= 1200ms) executes deletion
   const kbBtn = rowButton("鍵盤長按對象");
   await kbBtn.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".event-lottery-table tbody tr", { hasText: "鍵盤長按對象" })).toHaveCount(1);
+
   await page.keyboard.down("Enter");
   await expect(kbBtn).toHaveAttribute("data-hold-state", "holding");
   await page.waitForTimeout(1300);
   await page.keyboard.up("Enter");
   await expect(page.locator(".event-lottery-table tbody tr", { hasText: "鍵盤長按對象" })).toHaveCount(0);
 
-  // 6. Header "長按重置系統資料" stays armed after mouse short-click (not blurred by onClickCapture), then resets on hold
+  // 7. Header "長按重置系統資料": short clicks never reset, holding >= 1200ms resets all data
   const resetAllBtn = page.locator(".event-lottery-admin-header button.event-lottery-hold");
   await resetAllBtn.click();
-  await expect(resetAllBtn).toHaveAttribute("data-hold-state", "armed");
-  await page.keyboard.press("Escape");
-  await expect(resetAllBtn).toHaveAttribute("data-hold-state", "idle");
+  await page.waitForTimeout(400);
+  await resetAllBtn.click();
+  const beforeReset = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), EVENT_LOTTERY_STORAGE_KEY);
+  expect(beforeReset.participants).toHaveLength(1);
 
   const resetBox = (await resetAllBtn.boundingBox())!;
   await page.mouse.move(resetBox.x + resetBox.width / 2, resetBox.y + resetBox.height / 2);

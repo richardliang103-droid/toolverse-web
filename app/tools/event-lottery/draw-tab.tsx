@@ -138,8 +138,8 @@ export function DrawTab({
               <HelpTooltip text="將舞台恢復待機畫面，或提前中止目前的動畫／歷史名單預覽（不會刪除已抽出的紀錄）。" label="說明：清除舞台顯示">
                 <button className="button button-secondary" type="button" onClick={onClearStage}>清除舞台顯示</button>
               </HelpTooltip>
-              <HelpTooltip text="清除所有已抽出的得獎紀錄並歸還全部獎項名額，保留名單與獎項設定（需長按確認，或短按後再按一次）。" label="說明：重置抽獎進度">
-                <HoldButton className="button button-danger" again="再按一次重置抽獎進度" onHold={onResetEvent}>長按重置抽獎進度</HoldButton>
+              <HelpTooltip text="清除所有已抽出的得獎紀錄並歸還全部獎項名額，保留名單與獎項設定（需長按確認）。" label="說明：重置抽獎進度">
+                <HoldButton className="button button-danger" onHold={onResetEvent}>長按重置抽獎進度</HoldButton>
               </HelpTooltip>
             </div>
           </>}

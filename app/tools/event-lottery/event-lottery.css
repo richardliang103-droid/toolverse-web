@@ -615,7 +615,7 @@ body:has(.event-import[open]) { overflow: hidden; }
 
 /* ---- 長按確認按鈕（HoldButton） ---- */
 /* 以 .button.event-lottery-hold 提高權重，確保不論 globals.css 與本檔在 Next.js 或
-   vinext 中的載入順序為何，都能穩定覆寫 .button 的 inline-flex 與按下回饋。 */
+   vinext 中的載入順序為何，都能穩定套用長按填色與按下回饋。 */
 .button.event-lottery-hold {
   --hold-duration: 1200ms;
   --hold-progress: 0;
@@ -623,10 +623,6 @@ body:has(.event-import[open]) { overflow: hidden; }
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  display: inline-grid;
-  grid-template-columns: minmax(0, auto);
-  align-items: center;
-  justify-items: center;
   -webkit-touch-callout: none;
   user-select: none;
 }
@@ -658,38 +654,12 @@ body:has(.event-import[open]) { overflow: hidden; }
   box-shadow: none;
 }
 
-.button.event-lottery-hold[data-hold-state="armed"] {
-  box-shadow: 0 0 0 2px color-mix(in oklab, currentColor 30%, transparent);
-}
-
-.button.event-lottery-hold.button-danger[data-hold-state="armed"] {
-  background: #8f1d17;
-  border-color: #6b1510;
-  box-shadow: 0 0 0 2px rgba(183, 42, 34, 0.35);
-}
-
-[data-theme="dark"] .button.event-lottery-hold.button-danger[data-hold-state="armed"] {
-  box-shadow: 0 0 0 2px rgba(255, 130, 120, 0.45);
-}
-
 .event-lottery-hold-label {
   display: inline-flex;
-  grid-area: 1 / 1;
   align-items: center;
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
-  transition: opacity 120ms ease;
-}
-
-/* 隱藏的另一段標籤仍留在同一格撐住寬度，切換文字時周圍元素完全不位移；
-   刻意使用 data-hidden 而非原生 [hidden]，避免被 Tailwind v4 Preflight 的
-   [hidden] { display: none !important } 壓扁。 */
-.event-lottery-hold-label[data-hidden="true"] {
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transition: none;
 }
 
 .event-lottery-hold-status {

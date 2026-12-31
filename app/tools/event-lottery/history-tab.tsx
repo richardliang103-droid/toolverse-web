@@ -64,8 +64,8 @@ export function HistoryTab({ active, state, commit, showNotice }: HistoryTabProp
                   <td>{winner.employeeId}</td>
                   <td>{winner.disqualified ? "已取消重抽" : "得獎"}</td>
                   <td>{showDisqualify && !winner.disqualified && (
-                    <HelpTooltip text="將此得獎者標記為已取消重抽（需長按確認，或短按後再按一次），舞台會顯示感謝畫面 3 秒並歸還 1 個名額。" label={`說明：取消重抽「${winner.participantName}」`}>
-                      <HoldButton className="button button-small button-danger" again="再按一次取消重抽" onHold={() => handleDisqualify(winner.id)}>長按取消重抽</HoldButton>
+                    <HelpTooltip text="將此得獎者標記為已取消重抽（需長按確認），舞台會顯示感謝畫面 3 秒並歸還 1 個名額。" label={`說明：取消重抽「${winner.participantName}」`}>
+                      <HoldButton className="button button-small button-danger" onHold={() => handleDisqualify(winner.id)}>長按取消重抽</HoldButton>
                     </HelpTooltip>
                   )}</td>
                 </tr>

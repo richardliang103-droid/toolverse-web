@@ -358,8 +358,8 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
                     <button className="button button-small button-secondary" type="button" onClick={() => prizeImageInputRefs.current.get(prize.id)?.click()}>{prize.imageDataUrl ? "更換圖片" : "上傳圖片"}</button>
                   </HelpTooltip>
                   <input ref={(element) => { prizeImageInputRefs.current.set(prize.id, element); }} className="file-input" type="file" accept="image/*" aria-label={`上傳「${prize.name}」的圖片`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void handlePrizeImage(prize.id, file); event.target.value = ""; }} />
-                  <HelpTooltip text="刪除此獎項（需長按確認，或短按後再按一次）；已有得獎紀錄的獎項為保留歷史無法刪除。" label={`說明：刪除「${prize.name}」`}>
-                    <HoldButton className="button button-small button-danger" again="再按一次刪除" onBeforeHold={() => checkDeletePrize(prize.id)} onHold={() => handleDeletePrize(prize.id)}>長按刪除</HoldButton>
+                  <HelpTooltip text="刪除此獎項（需長按確認）；已有得獎紀錄的獎項為保留歷史無法刪除。" label={`說明：刪除「${prize.name}」`}>
+                    <HoldButton className="button button-small button-danger" onBeforeHold={() => checkDeletePrize(prize.id)} onHold={() => handleDeletePrize(prize.id)}>長按刪除</HoldButton>
                   </HelpTooltip>
                 </div>
               </li>
