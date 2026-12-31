@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
+import { useDialogDismiss } from "@/components/use-dialog-dismiss";
 
 type DirectoryDialogProps = {
   title: string;
@@ -15,6 +16,7 @@ export function DirectoryDialog({ title, trigger, className, children, onFiles }
   const titleId = useId();
   const panel = useRef<HTMLDialogElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const dismiss = useDialogDismiss();
   const [dragging, setDragging] = useState(false);
 
   const open = useCallback((focusInput: boolean) => {
@@ -67,11 +69,7 @@ export function DirectoryDialog({ title, trigger, className, children, onFiles }
         ref={panel}
         className={`directory-dialog ${className}-dialog`}
         aria-labelledby={titleId}
-        onClick={(event) => {
-          if (event.target === panel.current || (event.target instanceof Element && event.target.closest("a"))) {
-            panel.current?.close();
-          }
-        }}
+        {...dismiss}
       >
         <div className="directory-dialog-header">
           <h2 id={titleId}>{title}</h2>

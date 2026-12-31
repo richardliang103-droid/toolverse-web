@@ -129,3 +129,32 @@ test("檔案放到首頁時開啟本機工具推薦", async ({ page }) => {
   const intake = page.getByRole("dialog", { name: /不確定要用哪個工具/ });
   await expect(intake.getByRole("button", { name: /PDF 合併與取頁/ })).toBeVisible();
 });
+
+test("在文字框反白並拖出面板不會誤關，直接點背景才關閉", async ({ page }) => {
+  await openDirectory(page);
+  for (const [trigger, field] of [
+    [page.getByRole("button", { name: /幫我找工具/ }), page.getByRole("textbox", { name: /貼上文字/ })],
+    [page.getByRole("button", { name: "搜尋工具", exact: true }), page.getByRole("combobox")],
+  ]) {
+    await trigger.click();
+    await field.fill("文字清理");
+    await field.hover({ position: { x: 48, y: 20 } });
+    await page.mouse.down();
+    await page.mouse.move(4, 4, { steps: 4 });
+    await page.mouse.up();
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue("文字清理");
+    await page.mouse.click(4, 4);
+    await expect(field).toBeHidden();
+  }
+});
+
+test("在我的工具另開分頁後仍可繼續操作原面板", async ({ page }) => {
+  await openDirectory(page);
+  await page.getByRole("button", { name: "我的工具" }).click();
+  const link = page.getByRole("dialog").getByRole("link", { name: /管理與備份/ });
+  await link.click({ modifiers: ["ControlOrMeta"] });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/workspace#backup$/);
+});

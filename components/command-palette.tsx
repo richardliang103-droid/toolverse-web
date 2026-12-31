@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { usePersonalTools } from "@/components/personal/use-personal-tools";
 import { ToolIcon } from "@/components/tool-icon";
+import { useDialogDismiss } from "@/components/use-dialog-dismiss";
 import { orderToolsForPersonal } from "@/lib/personal-tools";
 import { filterTools } from "@/lib/tools";
 
@@ -26,6 +27,7 @@ export function CommandPalette() {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dismiss = useDialogDismiss();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const shortcutLabel = useSyncExternalStore(subscribe, shortcut, () => "Ctrl K");
@@ -111,8 +113,7 @@ export function CommandPalette() {
         ref={dialogRef}
         className="palette"
         aria-label="搜尋並跳到工具"
-        // 點到 dialog 本身（也就是 backdrop 區域）才關閉，點面板內容不關。
-        onClick={(event) => { if (event.target === dialogRef.current) closePalette(); }}
+        {...dismiss}
       >
         <div className="palette-body">
           <div className="palette-search">

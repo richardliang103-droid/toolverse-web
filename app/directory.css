@@ -6,8 +6,11 @@
   font-display: swap;
 }
 
+/* 彈性捲動露出的頁面底色也沿用首頁的紙色。 */
+body:has(.directory-page) { --paper: #faf8f2; }
+[data-theme="dark"] body:has(.directory-page) { --paper: #171c24; }
+
 .directory-page {
-  --paper: #faf8f2;
   --surface: #fffefa;
   --ink: #252823;
   --muted: #61625c;
@@ -20,7 +23,6 @@
   color: var(--ink);
 }
 [data-theme="dark"] .directory-page {
-  --paper: #171c24;
   --surface: #212934;
   --ink: #f7f3e9;
   --muted: #b6c0cd;

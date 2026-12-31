@@ -156,7 +156,7 @@ const drawings: Record<string, ReactNode> = {
       <path d="m29 17 20 20m-9-23 10 10" stroke={paper} />
     </>
   ),
-"exif-cleaner": (
+  "exif-cleaner": (
     <>
       <g transform="translate(0 -4) scale(.92)">{photo}</g>
       <path d="m45 28 14 5v9q0 11-14 17-14-6-14-17v-9Z" fill={green} />
