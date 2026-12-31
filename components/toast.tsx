@@ -40,19 +40,24 @@ export function Toast({ notice, dismiss }: { notice: ToastNotice | null; dismiss
     };
   }, [id, paused, dismiss]);
 
-
   return (
     <div data-toast-region="" className={notice ? "toast" : "sr-only"} data-tone={notice?.tone}
+      role={error ? "dialog" : undefined}
+      aria-label={error ? "操作提醒" : undefined}
+      onKeyDown={event => { if (event.key === "Escape") dismiss(); }}
       onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }}
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
       {notice && <span aria-hidden="true">{error ? "!" : "i"}</span>}
       <div>
+        {error && <strong className="toast-title">操作提醒</strong>}
         <div role="status" aria-atomic="true">{!error && notice?.text}</div>
         <div role="alert" aria-atomic="true">{error && notice?.text}</div>
       </div>
       {notice && <>
-        <button type="button" aria-label="關閉提示" onClick={dismiss}>×</button>
+        <button type="button" aria-label={error ? undefined : "關閉提示"} onClick={dismiss}>
+          {error ? "知道了" : "×"}
+        </button>
         <div key={id} aria-hidden="true" className="toast-progress"
           style={{ animationDuration: duration + "ms", animationPlayState: paused ? "paused" : "running" }} />
       </>}

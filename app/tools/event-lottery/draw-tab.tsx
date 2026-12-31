@@ -128,11 +128,11 @@ export function DrawTab({
               </HelpTooltip>
               {revealReady ? (
                 <HelpTooltip text="半自動模式下名單已鎖定完成，點擊後立即在舞台揭曉得獎者。" label="說明：揭曉本輪">
-                  <button className="button button-blue draw-button" type="button" onClick={onReveal}>揭曉本輪</button>
+                  <button className="button button-blue" type="button" onClick={onReveal}>揭曉本輪</button>
                 </HelpTooltip>
               ) : (
                 <HelpTooltip text="立即依「本輪抽出人數」從符合資格名單抽出得獎者。全自動會自行揭曉，半自動請再按「揭曉本輪」。" label="說明：強制開始抽獎">
-                  <button className="button button-blue draw-button" type="button" onClick={handleStartDraw} disabled={drawLocked || !drawTargetPrize || drawRemaining === 0}>{drawLocked ? "抽選中…" : "強制開始抽獎"}</button>
+                  <button className="button button-blue" type="button" onClick={handleStartDraw} disabled={drawLocked || !drawTargetPrize || drawRemaining === 0}>{drawLocked ? "抽選中…" : "強制開始抽獎"}</button>
                 </HelpTooltip>
               )}
               <HelpTooltip text="將舞台恢復待機畫面，或提前中止目前的動畫／歷史名單預覽（不會刪除已抽出的紀錄）。" label="說明：清除舞台顯示">
