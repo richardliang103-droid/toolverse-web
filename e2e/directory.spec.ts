@@ -65,6 +65,15 @@ test("文具隨游標移動，鍵盤選取時與文字分類同步", async ({ pa
   await chip.click();
   await expect(picture).toHaveAttribute("aria-pressed", "false");
   await expect(tools).toHaveCount(total);
+
+  // 換選另一件文具後，游標還在上方時應繼續跟隨傾斜。
+  const ticket = page.getByRole("button", { name: "選擇抽選分組工具" });
+  await picture.click();
+  await ticket.click();
+  await expect(ticket).toHaveAttribute("aria-pressed", "true");
+  await ticket.hover({ position: { x: 8, y: 40 } });
+  await expect(page.locator(".stationery.lifted")).toHaveCount(1);
+  await expect.poll(tilt).toBeLessThan(0);
 });
 
 test.describe("觸控與減少動態效果", () => {

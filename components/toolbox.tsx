@@ -61,7 +61,8 @@ export function Toolbox({ category, onChoose }: ToolboxProps) {
               drawing.current?.style.removeProperty("--lean");
             }}
             onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setPreview(id); }}
-            onBlur={() => setPreview(null)}
+            // 連續點選時，上一個按鈕失焦會晚於游標進入下一個按鈕。
+            onBlur={() => setPreview((current) => current === id ? null : current)}
             onClick={() => onChoose(id)}
           />
         ))}

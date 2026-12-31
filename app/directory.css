@@ -143,7 +143,7 @@
 }
 .compact-tool-arrow { color: var(--muted); margin-top: 5px; }
 .compact-tool:hover .compact-tool-arrow { color: var(--seal); }
-.compact-tool-grid.is-list { grid-template-columns: 1fr; gap: 0; }
+.compact-tool-grid.is-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .is-list .compact-tool {
   grid-template-columns: 50px minmax(0, 1fr) auto;
   gap: 20px;
