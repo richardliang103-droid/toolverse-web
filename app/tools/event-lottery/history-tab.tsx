@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { disqualifyWinner, formatLotteryTimestamp, winnersToRows, type LotteryEventState } from "@/lib/event-lottery";
 import { downloadXlsx, type Notice } from "./console-shared";
 import { HelpTooltip } from "./help-tooltip";
+import { HoldButton } from "./hold-button";
 import type { EventLotterySyncMessage } from "./sync";
-import { useArmedConfirm } from "./use-armed-confirm";
 
 type HistoryTabProps = {
   /** 見 prizes-tab.tsx 的說明：元件保持掛載、只是不輸出 DOM，
@@ -18,19 +18,16 @@ type HistoryTabProps = {
 
 export function HistoryTab({ active, state, commit, showNotice }: HistoryTabProps) {
   const [showDisqualify, setShowDisqualify] = useState(false);
-  const winnerConfirm = useArmedConfirm();
 
   const prizeNameById = useMemo(() => new Map(state.prizes.map((prize) => [prize.id, prize.name])), [state.prizes]);
   const sortedWinners = useMemo(() => [...state.winners].sort((a, b) => b.drawnAt.localeCompare(a.drawnAt)), [state.winners]);
 
   function handleDisqualify(winnerId: string) {
-    winnerConfirm.confirm(winnerId, () => {
-      try {
-        commit(disqualifyWinner(state, winnerId), { type: "DISQUALIFY_WINNER", winnerId });
-      } catch (error) {
-        showNotice(error instanceof Error ? error.message : "操作失敗", "error");
-      }
-    });
+    try {
+      commit(disqualifyWinner(state, winnerId), { type: "DISQUALIFY_WINNER", winnerId });
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : "操作失敗", "error");
+    }
   }
 
   function handleExportWinnersCsv() {
@@ -67,8 +64,8 @@ export function HistoryTab({ active, state, commit, showNotice }: HistoryTabProp
                   <td>{winner.employeeId}</td>
                   <td>{winner.disqualified ? "已取消重抽" : "得獎"}</td>
                   <td>{showDisqualify && !winner.disqualified && (
-                    <HelpTooltip text="將此得獎者標記為已取消重抽（需按兩次確認），舞台會顯示感謝畫面 3 秒並歸還 1 個名額。" label={`說明：取消重抽「${winner.participantName}」`}>
-                      <button className="button button-small button-danger" type="button" onClick={() => handleDisqualify(winner.id)}>{winnerConfirm.armedId === winner.id ? "確定？" : "取消重抽"}</button>
+                    <HelpTooltip text="將此得獎者標記為已取消重抽（需長按確認，或短按後再按一次），舞台會顯示感謝畫面 3 秒並歸還 1 個名額。" label={`說明：取消重抽「${winner.participantName}」`}>
+                      <HoldButton className="button button-small button-danger" again="再按一次取消重抽" onHold={() => handleDisqualify(winner.id)}>長按取消重抽</HoldButton>
                     </HelpTooltip>
                   )}</td>
                 </tr>

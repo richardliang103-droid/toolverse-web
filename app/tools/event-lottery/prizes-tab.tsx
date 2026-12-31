@@ -21,7 +21,7 @@ import {
 } from "@/lib/event-lottery";
 import { encodingLabel, type DetectedTextEncoding, type TextEncodingPreference } from "@/lib/text-encoding";
 import { downloadXlsx, PRIZE_TEMPLATE_COLUMNS, PRIZE_TEMPLATE_ROWS, readTableFile, resizeImageToDataUrl, type Notice } from "./console-shared";
-import { useArmedConfirm } from "./use-armed-confirm";
+import { HoldButton } from "./hold-button";
 
 type PrizesTabProps = {
   /** 非目前分頁時回傳 null，但元件本身仍然掛載——這樣新增獎項表單打到一半的
@@ -64,7 +64,6 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
   const prizeImageInputRefs = useRef(new Map<string, HTMLInputElement | null>());
   const dragPrizeIdRef = useRef<string | null>(null);
   const [dragOverPrizeId, setDragOverPrizeId] = useState<string | null>(null);
-  const prizeConfirm = useArmedConfirm();
 
   const firstRosterId = state.rosters[0]?.id ?? "";
   const orderedPrizes = useMemo(() => [...state.prizes].sort((a, b) => a.order - b.order), [state.prizes]);
@@ -117,14 +116,17 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
     }
   }
 
-  function handleDeletePrize(id: string) {
+  function checkDeletePrize(id: string) {
     if (!canDeletePrize(state, id)) {
       showNotice("這個獎項已經有得獎紀錄（含已取消重抽的紀錄），無法刪除，避免紀錄出現懸空引用", "error");
-      return;
+      return false;
     }
-    prizeConfirm.confirm(id, () => {
-      commit({ ...state, prizes: state.prizes.filter((prize) => prize.id !== id) });
-    });
+    return true;
+  }
+
+  function handleDeletePrize(id: string) {
+    if (!checkDeletePrize(id)) return;
+    commit({ ...state, prizes: state.prizes.filter((prize) => prize.id !== id) });
   }
 
   function reorderPrizes(nextOrdered: EventPrize[]) {
@@ -356,8 +358,8 @@ export function PrizesTab({ active, state, commit, showNotice, drawLocked, onEdi
                     <button className="button button-small button-secondary" type="button" onClick={() => prizeImageInputRefs.current.get(prize.id)?.click()}>{prize.imageDataUrl ? "更換圖片" : "上傳圖片"}</button>
                   </HelpTooltip>
                   <input ref={(element) => { prizeImageInputRefs.current.set(prize.id, element); }} className="file-input" type="file" accept="image/*" aria-label={`上傳「${prize.name}」的圖片`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void handlePrizeImage(prize.id, file); event.target.value = ""; }} />
-                  <HelpTooltip text="刪除此獎項（需按兩次確認）；已有得獎紀錄的獎項為保留歷史無法刪除。" label={`說明：刪除「${prize.name}」`}>
-                    <button className="button button-small button-danger" type="button" onClick={() => handleDeletePrize(prize.id)}>{prizeConfirm.armedId === prize.id ? "確定？" : "刪除"}</button>
+                  <HelpTooltip text="刪除此獎項（需長按確認，或短按後再按一次）；已有得獎紀錄的獎項為保留歷史無法刪除。" label={`說明：刪除「${prize.name}」`}>
+                    <HoldButton className="button button-small button-danger" again="再按一次刪除" onBeforeHold={() => checkDeletePrize(prize.id)} onHold={() => handleDeletePrize(prize.id)}>長按刪除</HoldButton>
                   </HelpTooltip>
                 </div>
               </li>
