@@ -86,6 +86,86 @@
 
 /* 分頁切換：同一時間只渲染一個分頁的內容，取代原本全部攤開的長捲動版面。 */
 .event-lottery-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+/* 控制台共用元件 */
+.event-lottery-console {
+  --console-shadow: 0 2px 4px #10162808, 0 8px 24px #1016280a;
+  --console-tray: color-mix(in srgb, var(--ink) 5%, var(--white));
+  min-width: 0;
+}
+.event-lottery-console .panel,
+.event-lottery-console .event-lottery-status-bar {
+  background: var(--white);
+  box-shadow: var(--console-shadow);
+}
+.event-lottery-console .button { border-radius: 10px; }
+.event-lottery-console .button-secondary { border-color: var(--line); background: var(--white); }
+.event-lottery-console .button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 3px 8px #10162820; }
+.event-lottery-console .button:active:not(:disabled) { transform: scale(.97); box-shadow: none; }
+.event-lottery-console :is(button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.event-lottery-console .event-lottery-tabs {
+  min-width: 0;
+  padding: 6px;
+  gap: 4px;
+  background: var(--console-tray);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.event-lottery-tabs .button { flex: 1 0 auto; border-color: transparent; }
+.event-lottery-tabs .button[aria-selected="false"] { background: transparent; color: var(--muted); }
+.event-lottery-tabs .button[aria-selected="false"]:hover { background: var(--white); color: var(--ink); }
+.event-lottery-tabs .button[aria-selected="true"] { background: var(--white); color: var(--blue); box-shadow: 0 1px 5px #10162826; }
+.event-lottery-toast {
+  --accent: var(--blue);
+  position: fixed;
+  z-index: 1300;
+  top: calc(16px + env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: min(390px, 100% - 32px);
+  max-height: 50dvh;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px 12px 16px;
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--white));
+  border-radius: 16px;
+  box-shadow: 0 8px 32px #10162829;
+}
+.event-lottery-toast[data-tone="error"] { --accent: #c2382a; }
+[data-theme="dark"] .event-lottery-toast[data-tone="error"] { --accent: #ffa391; }
+.event-lottery-toast p { margin: 0; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.event-lottery-toast span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 12%, var(--white));
+  color: var(--accent);
+  font-weight: 800;
+}
+.event-lottery-toast button {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 22px;
+  cursor: pointer;
+}
+.event-lottery-toast button:hover { background: var(--console-tray); color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .event-lottery-toast { animation: console-toast-in .2s ease-out; }
+}
+@keyframes console-toast-in {
+  from { opacity: 0; transform: translateY(-10px); }
+}
+
 
 .event-lottery-inline-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 12px 0; }
 .event-lottery-inline-form .key-input { min-width: 160px; flex: 1 1 160px; }

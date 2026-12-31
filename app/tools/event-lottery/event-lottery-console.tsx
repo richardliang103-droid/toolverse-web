@@ -70,6 +70,28 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "history", label: "得獎紀錄" },
 ];
 
+function ConsoleToast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const error = notice.tone === "error";
+
+  useEffect(() => {
+    if (hovered || focused) return;
+    const timer = window.setTimeout(dismiss, error ? 8000 : 4000);
+    return () => window.clearTimeout(timer);
+  }, [dismiss, error, hovered, focused]);
+
+  return (
+    <div className="event-lottery-toast" data-tone={notice.tone}
+      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
+      <span aria-hidden="true">{error ? "!" : "i"}</span>
+      <p role={error ? "alert" : "status"}>{notice.text}</p>
+      <button type="button" aria-label="關閉提示" onClick={dismiss}>×</button>
+    </div>
+  );
+}
+
 function ConsoleFocus({ dialogOpen }: { dialogOpen: boolean }) {
   const [focus, setFocus] = useState<"away" | "paused" | "button" | "active">("away");
   useEffect(() => {
@@ -107,7 +129,9 @@ export function EventLotteryConsole() {
   const [state, setState] = useState<LotteryEventState>(() => createEmptyEventState());
   const [hydrated, setHydrated] = useState(false);
   const [eventTitleDraft, setEventTitleDraft] = useState(() => createEmptyEventState().eventTitle);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const noticeId = useRef(0);
+  const [notice, setNotice] = useState<(Notice & { id: number }) | null>(null);
+  const dismissNotice = useCallback(() => setNotice(null), []);
 
   // 控制台改回分頁切換：同一時間只渲染一個分頁的內容，避免單頁把所有面板都
   // 攤開造成又長又亂的捲動；上次停留的分頁存在 localStorage，重新整理後不用
@@ -225,7 +249,7 @@ export function EventLotteryConsole() {
   }, [hydrated, state.eventTitle]);
 
   function showNotice(text: string, tone: Notice["tone"] = "info") {
-    setNotice({ text, tone });
+    setNotice({ text, tone, id: ++noticeId.current });
   }
 
   function handleUpdateEventTitle() {
@@ -741,7 +765,7 @@ export function EventLotteryConsole() {
         </div>
       </header>
 
-      {notice && <p className={`gantt-notice gantt-notice-${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>{notice.text}</p>}
+      {notice && <ConsoleToast key={notice.id} notice={notice} dismiss={dismissNotice} />}
 
       {renderStatusBar()}
 
