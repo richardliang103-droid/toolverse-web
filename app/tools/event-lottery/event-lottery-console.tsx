@@ -1,5 +1,6 @@
 "use client";
 
+import { Toast, useToast } from "@/components/toast";
 import { ImportDialog, useImportDialog } from "./import-dialog";
 
 import { PresentationControls } from "./presentation-controls";
@@ -39,7 +40,7 @@ import {
 import { downloadBlob } from "@/lib/download";
 import { encodingLabel, type DetectedTextEncoding, type TextEncodingPreference } from "@/lib/text-encoding";
 import { clearStageAction, prepareStage, previewPrizeWinnersAction, revealDraw, startDraw } from "./actions";
-import { downloadXlsx, PARTICIPANT_TEMPLATE_COLUMNS, PARTICIPANT_TEMPLATE_ROWS, readTableFile, type Notice } from "./console-shared";
+import { downloadXlsx, PARTICIPANT_TEMPLATE_COLUMNS, PARTICIPANT_TEMPLATE_ROWS, readTableFile } from "./console-shared";
 import { DrawTab } from "./draw-tab";
 import { HelpTooltip } from "./help-tooltip";
 import { HoldButton } from "./hold-button";
@@ -69,28 +70,6 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "draw", label: "抽獎控制" },
   { id: "history", label: "得獎紀錄" },
 ];
-
-function ConsoleToast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const error = notice.tone === "error";
-
-  useEffect(() => {
-    if (hovered || focused) return;
-    const timer = window.setTimeout(dismiss, error ? 8000 : 4000);
-    return () => window.clearTimeout(timer);
-  }, [dismiss, error, hovered, focused]);
-
-  return (
-    <div className="event-lottery-toast" data-tone={notice.tone}
-      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
-      <span aria-hidden="true">{error ? "!" : "i"}</span>
-      <p role={error ? "alert" : "status"}>{notice.text}</p>
-      <button type="button" aria-label="關閉提示" onClick={dismiss}>×</button>
-    </div>
-  );
-}
 
 function ConsoleFocus({ dialogOpen }: { dialogOpen: boolean }) {
   const [focus, setFocus] = useState<"away" | "paused" | "button" | "active">("away");
@@ -129,9 +108,7 @@ export function EventLotteryConsole() {
   const [state, setState] = useState<LotteryEventState>(() => createEmptyEventState());
   const [hydrated, setHydrated] = useState(false);
   const [eventTitleDraft, setEventTitleDraft] = useState(() => createEmptyEventState().eventTitle);
-  const noticeId = useRef(0);
-  const [notice, setNotice] = useState<(Notice & { id: number }) | null>(null);
-  const dismissNotice = useCallback(() => setNotice(null), []);
+  const { notice, showNotice, dismissNotice } = useToast();
 
   // 控制台改回分頁切換：同一時間只渲染一個分頁的內容，避免單頁把所有面板都
   // 攤開造成又長又亂的捲動；上次停留的分頁存在 localStorage，重新整理後不用
@@ -248,10 +225,6 @@ export function EventLotteryConsole() {
     }
   }, [hydrated, state.eventTitle]);
 
-  function showNotice(text: string, tone: Notice["tone"] = "info") {
-    setNotice({ text, tone, id: ++noticeId.current });
-  }
-
   function handleUpdateEventTitle() {
     const title = eventTitleDraft.trim().slice(0, MAX_TITLE_LENGTH) || "🎊 歡樂公司尾牙 🎊";
     setEventTitleDraft(title);
@@ -289,7 +262,7 @@ export function EventLotteryConsole() {
   // ---- 手機遙控（optional enhancement，Supabase 沒設定或連不上都不影響上面的本機抽獎） ----
   // 整段配對邏輯在 ./use-remote-session，面板 UI 在 ./settings-tab（直接吃整個
   // remote 物件）；控制台這裡只取狀態列與「重置系統資料」會用到的幾個值。
-  const remote = useRemoteSession();
+  const remote = useRemoteSession(showNotice);
   const {
     supabaseConfigured,
     session: remoteSession,
@@ -606,7 +579,7 @@ export function EventLotteryConsole() {
     if (drawLocked) return;
     const result = await startDraw(prize.id, state.stageDrawCount, post);
     if (!result.ok) { showNotice(result.reason, "error"); return; }
-    setNotice(null);
+    dismissNotice();
     setState(result.state);
   }
 
@@ -765,11 +738,11 @@ export function EventLotteryConsole() {
         </div>
       </header>
 
-      {notice && <ConsoleToast key={notice.id} notice={notice} dismiss={dismissNotice} />}
+      <Toast notice={notice} dismiss={dismissNotice} />
 
       {renderStatusBar()}
 
-      <div className="event-lottery-tabs" role="tablist" aria-label="控制台分頁">
+      <div className="event-lottery-tabs segmented-tabs" role="tablist" aria-label="控制台分頁">
         {TABS.map((tab) => (
           <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} className={`button button-small ${activeTab === tab.id ? "button-blue" : "button-secondary"}`} onClick={() => setActiveTab(tab.id)}>{tab.label}</button>
         ))}

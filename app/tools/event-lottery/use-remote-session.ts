@@ -13,7 +13,6 @@ import {
 import { connectRemoteChannel, ensureAnonymousSession, type RemoteChannelHandle } from "@/lib/event-lottery-remote-channel";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase-browser";
 
-export type RemoteNotice = { text: string; tone: "info" | "error" };
 
 /**
  * 控制台的「手機遙控」配對狀態。這是一個完全選填的加值功能：沒有設定 Supabase
@@ -24,18 +23,13 @@ export type RemoteNotice = { text: string; tone: "info" | "error" };
  * 實際的遙控指令一律由舞台頁處理（見 stage/event-lottery-stage.tsx），避免控制台
  * 與舞台同時處理同一個手機命令而抽兩次。
  */
-export function useRemoteSession() {
+export function useRemoteSession(showNotice: (text: string, tone?: "info" | "error") => void) {
   const supabaseConfigured = useMemo(() => isSupabaseConfigured(), []);
   const [session, setSession] = useState<StoredRemoteSessionPointer | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<RemoteNotice | null>(null);
   const [pairedAt, setPairedAt] = useState<number | null>(null);
   const channelRef = useRef<RemoteChannelHandle | null>(null);
-
-  function showNotice(text: string, tone: RemoteNotice["tone"] = "info") {
-    setNotice({ text, tone });
-  }
 
   async function subscribeChannel(sessionId: string) {
     const supabase = getSupabaseBrowserClient();
@@ -89,7 +83,6 @@ export function useRemoteSession() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { showNotice("尚未設定手機遙控服務", "error"); return; }
     setBusy(true);
-    setNotice(null);
     try {
       await ensureAnonymousSession(supabase);
       const token = generatePairingToken();
@@ -158,7 +151,6 @@ export function useRemoteSession() {
     session,
     qrDataUrl,
     busy,
-    notice,
     paired: pairedAt !== null,
     pairedStale: pairedAt !== null && nowTick - pairedAt > 30_000,
     enable,

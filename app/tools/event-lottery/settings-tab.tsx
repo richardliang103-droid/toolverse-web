@@ -120,7 +120,6 @@ export function SettingsTab({
             </div>
           </div>
         )}
-        {remote.notice && <p className={`gantt-notice gantt-notice-${remote.notice.tone}`} role={remote.notice.tone === "error" ? "alert" : "status"}>{remote.notice.text}</p>}
       </div>
       )}
       </>
