@@ -18,7 +18,8 @@ const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem("toolverse
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
   const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "localhost:3000";
-  const protocol = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const isLoopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
+  const protocol = requestHeaders.get("x-forwarded-proto") ?? (isLoopback ? "http" : "https");
   const base = new URL(`${protocol}://${host}`);
   const image = new URL("/og.png", base).toString();
 
@@ -26,12 +27,15 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: base,
     title: { default: "ToolVerse｜網頁工具", template: "%s｜ToolVerse" },
     description: "免登入的網頁工具箱：圖表、抽獎與分組、圖片與 PDF 處理、計時與文字工具。",
-    manifest: "/manifest.webmanifest",
+    manifest: "/manifest.webmanifest?v=2",
     appleWebApp: { capable: true, statusBarStyle: "default", title: "ToolVerse" },
     icons: {
-      icon: "/favicon.png",
-      shortcut: "/favicon.png",
-      apple: "/apple-touch-icon.png",
+      icon: [
+        { url: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48" },
+        { url: "/favicon.png?v=2", type: "image/png", sizes: "64x64" },
+        { url: "/favicon.svg?v=2", type: "image/svg+xml", sizes: "any" },
+      ],
+      apple: { url: "/apple-touch-icon.png?v=2", type: "image/png", sizes: "180x180" },
     },
     // 不寫死 openGraph/twitter 的 title 與 description：留空時 Next 會回退到各頁自己的
     // title（含「%s｜ToolVerse」模板）與 description，讓每個工具分享時顯示自己的名稱。
