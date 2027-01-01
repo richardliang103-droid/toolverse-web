@@ -160,6 +160,8 @@ npm test
 
 首頁插圖和篩選互動分別放在 `components/toolbox-art.tsx` 與 `components/toolbox.tsx`。新增工具時可以在 manifest 填入 `summary` 短說明，並在 `components/tool-icon.tsx` 補圖示。省略時會沿用 `description` 和 `symbol`。首頁標題只載入「你的日常工具箱」七個字的 Noto Serif CJK TC Bold 子集，授權見 [OFL.txt](public/fonts/OFL.txt)。更換標題時請同步更新字型子集與 `public/og.png` 分享圖。
 
+書籤與主畫面圖示共用 `public/favicon.svg`。修改後執行 `npm run build:icons`，一併提交產生的 ICO 和 PNG。要讓瀏覽器重新抓取圖示，請同步更新 `app/layout.tsx` 與 `public/manifest.webmanifest` 內的圖示版本參數。
+
 ## 驗證
 
 ```bash

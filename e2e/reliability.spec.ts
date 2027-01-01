@@ -1,6 +1,37 @@
 import { createServer } from "node:http";
 import { test, expect } from "@playwright/test";
 
+test("從工具頁加入書籤可取得各尺寸圖示與主畫面圖示", async ({ page, request }) => {
+  await page.goto("/tools/qr-code");
+  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("sizes", "any");
+  await expect(page.locator('link[rel="icon"][type="image/x-icon"]')).toHaveAttribute("href", /\/favicon\.ico$/);
+
+  // 有些書籤管理器直接讀取根目錄的 ICO，略過 HTML 的圖示宣告。
+  const response = await request.get("/favicon.ico");
+  expect(response.ok()).toBe(true);
+  const ico = await response.body();
+  expect(ico.readUInt16LE(2)).toBe(1);
+  const count = ico.readUInt16LE(4);
+  expect(Array.from({ length: count }, (_, i) => ico[6 + i * 16])).toEqual([16, 32, 48]);
+
+  const images = await page.evaluate(async () => {
+    const links = document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]');
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!;
+    const { icons } = await (await fetch(manifest.href)).json();
+    const urls = [...Array.from(links, link => link.href), ...icons.map((icon: { src: string }) => icon.src)];
+    return Promise.all(urls.map(async url => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return [new URL(image.src).pathname, image.naturalWidth, image.naturalHeight];
+    }));
+  });
+  expect(images).toEqual(expect.arrayContaining([
+    ["/favicon.png", 64, 64], ["/apple-touch-icon.png", 180, 180],
+    ["/icon-192.png", 192, 192], ["/icon-512.png", 512, 512],
+  ]));
+});
+
 test("窄螢幕的搜尋面板會捲動到所選項目，中文選字不會跳頁", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
