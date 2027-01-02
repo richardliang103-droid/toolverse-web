@@ -248,3 +248,51 @@ test("normalizeProject imports spec JSON schema with milestones, 0..1 progress, 
   assert.ok(GANTT_PHASE_ORDER.includes(taskPhaseColor(t1, normalized.project.groups)));
 });
 
+test("regression: cascading move detects conflicts on shifted dependents against other predecessors", () => {
+  // 重現：將範例「設計評審」提前兩天，「頁面實作」會早於另一個前置「元件庫」完成日
+  const project = createSampleProject("2027-01-15");
+  const designMilestone = project.tasks.find((t) => t.id === "m-design");
+  assert.ok(designMilestone);
+  const shifted = applyTaskScheduleChange(
+    project.tasks,
+    "m-design",
+    { start: addDays(designMilestone.start, -2) },
+    { autoShift: true },
+  );
+  assert.ok(shifted.shiftedCount >= 1);
+  assert.ok(
+    shifted.conflicts.some((msg) => msg.includes("頁面實作") && msg.includes("元件庫")),
+    `預期偵測到「頁面實作」與「元件庫」衝突，實際：${shifted.conflicts.join("; ")}`,
+  );
+  assert.equal(detectDependencyConflicts(shifted.tasks).has("t-components->t-pages"), true);
+});
+
+test("regression: spec JSON with both durationDays and progress=1 imports as 100%, while native progress=1 stays 1%", () => {
+  const spec = normalizeProject({
+    title: "Spec with durationDays",
+    tasks: [
+      { id: "t1", title: "已完成任務", start: "2027-01-05", durationDays: 4, progress: 1, phase: "planning" },
+      { id: "t2", title: "進行中任務", start: "2027-01-09", durationDays: 3, progress: 0.5, phase: "planning" },
+    ],
+    milestones: [
+      { id: "m1", title: "交付", date: "2027-01-15", done: true, phase: "planning" },
+    ],
+  });
+  assert.ok(spec);
+  assert.equal(spec.project.tasks.find((t) => t.id === "t1")?.progress, 100);
+  assert.equal(spec.project.tasks.find((t) => t.id === "t2")?.progress, 50);
+
+  const native = normalizeProject({
+    version: 1,
+    title: "Native format",
+    view: "day",
+    groups: [],
+    tasks: [
+      { id: "n1", name: "剛開始", start: "2027-01-05", durationDays: 4, progress: 1, color: "hanada", dependsOn: [] },
+    ],
+  });
+  assert.ok(native);
+  assert.equal(native.project.tasks.find((t) => t.id === "n1")?.progress, 1);
+});
+
+

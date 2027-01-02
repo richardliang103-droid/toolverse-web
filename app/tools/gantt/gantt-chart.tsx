@@ -34,11 +34,13 @@ export type GanttRow =
 
 export function buildRows(project: GanttProject, options?: { summaryOnly?: boolean }): GanttRow[] {
   const scheduled = project.tasks.filter(isScheduled);
+  const validGroupIds = new Set(project.groups.map((group) => group.id));
   const summaryOnly = options?.summaryOnly === true;
   const rows: GanttRow[] = [];
 
   for (const task of scheduled) {
-    if (!task.groupId && (!summaryOnly || task.milestone)) {
+    const isUngrouped = !task.groupId || !validGroupIds.has(task.groupId);
+    if (isUngrouped && (!summaryOnly || task.milestone)) {
       rows.push({ kind: "task", task });
     }
   }
@@ -60,6 +62,8 @@ type DragState =
   | {
       kind: "move" | "resize-start" | "resize-end";
       taskId: string;
+      pointerId: number;
+      captured: boolean;
       startX: number;
       originStart: string;
       originDuration: number;
@@ -68,7 +72,7 @@ type DragState =
       clientY: number;
     }
   | { kind: "link"; taskId: string; x: number; y: number }
-  | { kind: "pan"; startX: number; startScrollLeft: number };
+  | { kind: "pan"; pointerId: number; captured: boolean; startX: number; startScrollLeft: number };
 
 type HoverState = {
   task: GanttTask;
@@ -167,9 +171,24 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
   const [hoveredLinkTargetId, setHoveredLinkTargetId] = useState<string | null>(null);
   const [dropPreview, setDropPreview] = useState<DropPreview | null>(null);
   const [quickName, setQuickName] = useState("");
+  const [isPrintMedia, setIsPrintMedia] = useState(false);
+
+  useEffect(() => {
+    const mql = window.matchMedia("print");
+    const syncMedia = (event: MediaQueryListEvent) => setIsPrintMedia(event.matches);
+    const onBeforePrint = () => setIsPrintMedia(true);
+    const onAfterPrint = () => setIsPrintMedia(false);
+    mql.addEventListener("change", syncMedia);
+    window.addEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      mql.removeEventListener("change", syncMedia);
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+    };
+  }, []);
 
   const view = project.view;
-  const pxPerDay = PX_PER_DAY[view];
 
   // 拖拉中即時計算相依連動預覽，讓今天線遲延判斷與後續任務同步更新。
   const displayTasks = useMemo(() => {
@@ -190,25 +209,40 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
 
   const rows = useMemo(() => buildRows(displayProject, { summaryOnly }), [displayProject, summaryOnly]);
 
-  // 時間軸邊界以已提交的 project.tasks 計算（拖拉過程鎖定原點，避免畫面跳動；確保月檢視也能鋪滿視窗）。
-  const { startDay, endDay, width, activeRange } = useMemo(() => {
+  // 時間軸邊界以已提交的 project.tasks 計算（拖拉過程鎖定原點；列印時自動縮放至頁面寬度內避免裁切）。
+  const { startDay, endDay, width, pxPerDay, activeRange } = useMemo(() => {
     const range = projectRangeDays(project.tasks);
     const todayNum = dayNumber(todayIso);
+    if (isPrintMedia) {
+      const s = Math.min(range.startDay, todayNum) - 2;
+      const e = Math.max(range.endDay, todayNum) + 6;
+      const totalDays = Math.max(e - s, 14);
+      const printPxPerDay = Math.min(PX_PER_DAY[view], 500 / totalDays);
+      return {
+        startDay: s,
+        endDay: s + totalDays,
+        width: Math.ceil(totalDays * printPxPerDay),
+        pxPerDay: printPxPerDay,
+        activeRange: { minDay: Math.min(range.startDay, todayNum), maxDay: Math.max(range.endDay, todayNum) },
+      };
+    }
+    const basePx = PX_PER_DAY[view];
     let s = Math.min(range.startDay, todayNum) - 14;
     s -= (weekdayOfDay(s) + 6) % 7; // 對齊週一
     const e = Math.max(range.endDay + 28, todayNum + 28);
-    const minDays = Math.ceil(920 / pxPerDay);
+    const minDays = Math.ceil(920 / basePx);
     const totalDays = Math.max(e - s, minDays);
     return {
       startDay: s,
       endDay: s + totalDays,
-      width: Math.ceil(totalDays * pxPerDay),
+      width: Math.ceil(totalDays * basePx),
+      pxPerDay: basePx,
       activeRange: {
         minDay: Math.min(range.startDay, todayNum),
         maxDay: Math.max(range.endDay, todayNum),
       },
     };
-  }, [project.tasks, todayIso, pxPerDay]);
+  }, [project.tasks, todayIso, view, isPrintMedia]);
 
   const bodyHeight = Math.max(rows.length * GANTT_ROW_HEIGHT + (summaryOnly ? 8 : 36), GANTT_ROW_HEIGHT * 4);
   const xOf = (day: number) => (day - startDay) * pxPerDay;
@@ -307,16 +341,45 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
       if (!headSvg || !bodySvg) return null;
       const workspace = viewportRef.current?.closest(".gantt-workspace") as HTMLElement | null;
       const styles = workspace ? getComputedStyle(workspace) : null;
+      const cssVar = (name: string, fallback: string) => styles?.getPropertyValue(name).trim() || fallback;
       const resolveVars = (markup: string) =>
         styles
           ? markup.replace(/var\((--gantt-[a-z0-9-]+)\)/gi, (_, name: string) => styles.getPropertyValue(name).trim() || "#64748b")
           : markup;
+      const esc = (text: string) =>
+        text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
+      const sidebarW = 224;
+      const totalWidth = sidebarW + width;
       const totalHeight = GANTT_HEADER_HEIGHT + bodyHeight;
+      const bg = cssVar("--gantt-bg", "#ffffff");
+      const surface = cssVar("--gantt-surface", "#fafafa");
+      const bandBg = cssVar("--gantt-band-bg", "#f5f5f7");
+      const borderStrong = cssVar("--gantt-border-strong", "#d4d4d8");
+      const gridLine = cssVar("--gantt-grid-line", "#ededf0");
+      const ink = cssVar("--gantt-ink", "#18181b");
+      const muted = cssVar("--gantt-muted", "#71717a");
+
+      const sidebarRows = rows
+        .map((row, index) => {
+          const y = GANTT_HEADER_HEIGHT + index * GANTT_ROW_HEIGHT;
+          const midY = y + GANTT_ROW_HEIGHT / 2 + 4;
+          if (row.kind === "group") {
+            const pColor = cssVar(GANTT_PHASE_COLORS[resolveGroupColor(row.group, row.groupIndex)].cssVar, "#64748b");
+            const sColor = cssVar(GANTT_STATUS_META[row.group.status ?? "none"].cssVar, "#a1a1aa");
+            return `<g><rect x="0" y="${y}" width="${sidebarW}" height="${GANTT_ROW_HEIGHT}" fill="${bandBg}"/><rect x="12" y="${y + 15}" width="8" height="8" rx="2" fill="${pColor}"/><text x="26" y="${midY}" font-size="12.5" font-weight="650" fill="${ink}">${esc(row.group.name)}</text><circle cx="${sidebarW - 16}" cy="${y + GANTT_ROW_HEIGHT / 2}" r="4" fill="${sColor}"/><line x1="0" y1="${y + GANTT_ROW_HEIGHT}" x2="${sidebarW}" y2="${y + GANTT_ROW_HEIGHT}" stroke="${gridLine}"/></g>`;
+          }
+          const prefix = row.task.milestone ? (row.task.progress >= 100 ? "◆ " : "◇ ") : "";
+          const meta = row.task.milestone ? formatShortDate(row.task.start) : `${row.task.progress}%`;
+          return `<g><rect x="0" y="${y}" width="${sidebarW}" height="${GANTT_ROW_HEIGHT}" fill="${bg}"/><text x="14" y="${midY}" font-size="12" font-weight="500" fill="${ink}">${esc(prefix + row.task.name)}</text><text x="${sidebarW - 10}" y="${midY}" text-anchor="end" font-size="11" fill="${muted}">${esc(meta)}</text><line x1="0" y1="${y + GANTT_ROW_HEIGHT}" x2="${sidebarW}" y2="${y + GANTT_ROW_HEIGHT}" stroke="${gridLine}"/></g>`;
+        })
+        .join("");
+
+      const sidebarMarkup = `<g><rect x="0" y="0" width="${sidebarW}" height="${GANTT_HEADER_HEIGHT}" fill="${surface}"/><text x="12" y="31" font-size="11.5" font-weight="650" fill="${muted}">任務／階段</text><line x1="0" y1="${GANTT_HEADER_HEIGHT}" x2="${sidebarW}" y2="${GANTT_HEADER_HEIGHT}" stroke="${borderStrong}"/>${sidebarRows}<line x1="${sidebarW}" y1="0" x2="${sidebarW}" y2="${totalHeight}" stroke="${borderStrong}"/></g>`;
+
       const headInner = resolveVars(headSvg.innerHTML);
       const bodyInner = resolveVars(bodySvg.innerHTML);
-      const bg = styles?.getPropertyValue("--gantt-bg").trim() || "#ffffff";
-      return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${totalHeight}" viewBox="0 0 ${width} ${totalHeight}" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif'><rect x="0" y="0" width="${width}" height="${totalHeight}" fill="${bg}"/><g>${headInner}</g><g transform="translate(0 ${GANTT_HEADER_HEIGHT})">${bodyInner}</g></svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="${totalHeight}" viewBox="0 0 ${totalWidth} ${totalHeight}" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif'><rect x="0" y="0" width="${totalWidth}" height="${totalHeight}" fill="${bg}"/>${sidebarMarkup}<g transform="translate(${sidebarW} 0)">${headInner}</g><g transform="translate(${sidebarW} ${GANTT_HEADER_HEIGHT})">${bodyInner}</g></svg>`;
     },
   }));
 
@@ -327,27 +390,38 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
   function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
     if (event.button !== 0) return;
     setHover(null);
-    const target = (event.target as Element).closest<SVGElement>("[data-drag]");
+    const el = event.target as Element;
+    // 點擊相依折線時交給 path 自己的 onClick，不攔截成拖動畫布或捕捉指標
+    if (el.closest("[data-dep-edge]")) return;
+
+    const target = el.closest<SVGElement>("[data-drag]");
     if (!target) {
       if (event.pointerType === "touch" || !viewportRef.current) return;
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setDrag({ kind: "pan", startX: event.clientX, startScrollLeft: viewportRef.current.scrollLeft });
+      setDrag({
+        kind: "pan",
+        pointerId: event.pointerId,
+        captured: false,
+        startX: event.clientX,
+        startScrollLeft: viewportRef.current.scrollLeft,
+      });
       return;
     }
     const taskId = target.dataset.taskId!;
     const task = project.tasks.find((item) => item.id === taskId);
     if (!task || !isScheduled(task)) return;
     onSelect(taskId);
-    event.currentTarget.setPointerCapture(event.pointerId);
     const kind = target.dataset.drag as "move" | "resize-start" | "resize-end" | "link";
     if (kind === "link") {
+      event.currentTarget.setPointerCapture(event.pointerId);
       const bounds = event.currentTarget.getBoundingClientRect();
       setDrag({ kind: "link", taskId, x: event.clientX - bounds.left, y: event.clientY - bounds.top });
     } else {
+      // 延後至實際移動 ≥ 3px 再 setPointerCapture，避免截斷雙擊（dblclick）事件
       setDrag({
         kind,
         taskId,
+        pointerId: event.pointerId,
+        captured: false,
         startX: event.clientX,
         originStart: task.start,
         originDuration: task.durationDays,
@@ -361,8 +435,14 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
     if (!drag) return;
     if (drag.kind === "pan") {
+      const dx = event.clientX - drag.startX;
+      if (!drag.captured && Math.abs(dx) < 3) return;
+      if (!drag.captured) {
+        try { event.currentTarget.setPointerCapture(drag.pointerId); } catch { /* ignore */ }
+        setDrag({ ...drag, captured: true });
+      }
       if (viewportRef.current) {
-        viewportRef.current.scrollLeft = drag.startScrollLeft - (event.clientX - drag.startX);
+        viewportRef.current.scrollLeft = drag.startScrollLeft - dx;
         recordViewportCenter();
       }
       return;
@@ -376,10 +456,17 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
       return;
     }
 
+    const dx = Math.abs(event.clientX - drag.startX);
     const days = daysFromDrag(event.clientX, drag.startX);
-    if (days === 0 && !drag.moved) return;
+    if (!drag.captured && dx >= 3) {
+      try { event.currentTarget.setPointerCapture(drag.pointerId); } catch { /* ignore */ }
+    }
+    if (days === 0 && !drag.moved) {
+      if (!drag.captured && dx >= 3) setDrag({ ...drag, captured: true });
+      return;
+    }
 
-    setDrag({ ...drag, moved: true, clientX: event.clientX, clientY: event.clientY });
+    setDrag({ ...drag, captured: true, moved: true, clientX: event.clientX, clientY: event.clientY });
 
     if (drag.kind === "move") {
       setPreviewPatch({
@@ -694,6 +781,7 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
           />
           <path
             d={d}
+            data-dep-edge={edgeKey}
             fill="none"
             stroke="transparent"
             strokeWidth={10}
@@ -1029,7 +1117,7 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
                         fill={summary.hasOverdue ? "var(--gantt-overdue)" : colorVar}
                       />
                       <text x={x + w + 7} y={barY + 7} fontSize={10.5} fontWeight={600} fill="var(--gantt-muted)">
-                        {`${summary.progress}%${summary.hasOverdue ? " · 有遲延" : ""}`}
+                        {`${summaryOnly ? `${row.group.name} · ` : ""}${summary.progress}%${summary.hasOverdue ? " · 有遲延" : ""}`}
                       </text>
                     </g>
                   );
@@ -1277,23 +1365,25 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
                         </text>
                       )}
 
-                      {/* 左緣與右緣拖曳改工期把手 */}
-                      <rect
-                        data-drag="resize-start"
-                        data-task-id={task.id}
-                        x={x - 4}
-                        y={barY}
-                        width={8}
-                        height={barHeight}
-                        fill="transparent"
-                        style={{ cursor: "ew-resize" }}
-                      />
+                      {/* 左緣與右緣拖曳改工期把手（短條 < 24px 保留完整條身可移動，右緣把手移至條外側） */}
+                      {barWidth >= 24 && (
+                        <rect
+                          data-drag="resize-start"
+                          data-task-id={task.id}
+                          x={x - 3}
+                          y={barY}
+                          width={6}
+                          height={barHeight}
+                          fill="transparent"
+                          style={{ cursor: "ew-resize" }}
+                        />
+                      )}
                       <rect
                         data-drag="resize-end"
                         data-task-id={task.id}
-                        x={x + barWidth - 4}
+                        x={barWidth >= 24 ? x + barWidth - 3 : x + barWidth + 1}
                         y={barY}
-                        width={10}
+                        width={barWidth >= 24 ? 7 : 5}
                         height={barHeight}
                         fill="transparent"
                         style={{ cursor: "ew-resize" }}

@@ -158,12 +158,25 @@ export function GanttTool() {
     setProject((previous) => (previous ? updater(previous) : previous));
   }
 
+  function reconcileUiState(snapshot: GanttProject) {
+    if (activePhaseId && activePhaseId !== "__ungrouped__" && !snapshot.groups.some((g) => g.id === activePhaseId)) {
+      setActivePhaseId(null);
+    }
+    if (selectedId && !snapshot.tasks.some((t) => t.id === selectedId)) {
+      setSelectedId(null);
+    }
+    if (editorId && !snapshot.tasks.some((t) => t.id === editorId)) {
+      setEditorId(null);
+    }
+  }
+
   function undo() {
     const snapshot = undoRef.current.at(-1);
     if (!project || !snapshot) return;
     undoRef.current = undoRef.current.slice(0, -1);
     redoRef.current = [...redoRef.current, project];
     setProject(snapshot);
+    reconcileUiState(snapshot);
     syncHistoryDepth();
   }
 
@@ -173,6 +186,7 @@ export function GanttTool() {
     redoRef.current = redoRef.current.slice(0, -1);
     undoRef.current = [...undoRef.current, project];
     setProject(snapshot);
+    reconcileUiState(snapshot);
     syncHistoryDepth();
   }
 
@@ -272,10 +286,36 @@ export function GanttTool() {
     setActivePhaseId((current) => (current === targetPhase && selectedId === taskId ? null : targetPhase));
   }
 
+  function resolveValidGroupId(candidate: string | null | undefined, currentProject: GanttProject): string | undefined {
+    if (candidate && candidate !== "__ungrouped__" && currentProject.groups.some((group) => group.id === candidate)) {
+      return candidate;
+    }
+    return currentProject.groups.at(-1)?.id;
+  }
+
+  function focusTask(task: GanttTask) {
+    if (!project) return;
+    if (task.groupId) {
+      const group = project.groups.find((item) => item.id === task.groupId);
+      if (group?.collapsed) {
+        updateDirect((previous) => ({
+          ...previous,
+          groups: previous.groups.map((item) => (item.id === task.groupId ? { ...item, collapsed: false } : item)),
+        }));
+      }
+    }
+    if (activePhaseId !== null && activePhaseId !== (task.groupId ?? "__ungrouped__")) {
+      setActivePhaseId(null);
+    }
+    setSelectedId(task.id);
+    if (isScheduled(task)) chartRef.current?.scrollToDate(task.start);
+  }
+
   function addTask(milestone: boolean) {
     if (!project) return;
     const id = newId();
-    const groupId = project.tasks.find((task) => task.id === selectedId)?.groupId ?? project.groups.at(-1)?.id;
+    const selectedGroupId = project.tasks.find((task) => task.id === selectedId)?.groupId;
+    const groupId = resolveValidGroupId(selectedGroupId, project);
     const task: GanttTask = {
       id,
       name: milestone ? "新里程碑" : "新任務",
@@ -297,9 +337,10 @@ export function GanttTool() {
     if (!project) return;
     const id = newId();
     const selectedTask = project.tasks.find((item) => item.id === selectedId);
-    const groupId = activePhaseId && activePhaseId !== "__ungrouped__"
-      ? activePhaseId
-      : selectedTask?.groupId ?? project.groups.at(-1)?.id;
+    const groupId = resolveValidGroupId(
+      activePhaseId && activePhaseId !== "__ungrouped__" ? activePhaseId : selectedTask?.groupId,
+      project,
+    );
     const sameGroupScheduled = project.tasks.filter((item) => item.groupId === groupId && isScheduled(item));
     const lastTask = sameGroupScheduled.at(-1);
     const start = lastTask ? addDays(taskEndIso(lastTask), 1) : today;
@@ -323,7 +364,7 @@ export function GanttTool() {
     const trimmed = name.trim();
     if (!trimmed) return;
     const id = newId();
-    const groupId = activePhaseId && activePhaseId !== "__ungrouped__" ? activePhaseId : project.groups.at(-1)?.id;
+    const groupId = resolveValidGroupId(activePhaseId, project);
     const task: GanttTask = {
       id,
       name: trimmed,
@@ -675,10 +716,7 @@ export function GanttTool() {
                 title={`點擊定位延遲項目：${summary.overdue.map((t) => t.name).join("、")}`}
                 onClick={() => {
                   const first = summary.overdue[0];
-                  if (first) {
-                    setSelectedId(first.id);
-                    chartRef.current?.scrollToDate(first.start);
-                  }
+                  if (first) focusTask(first);
                 }}
               >
                 已延遲 <strong>{summary.overdue.length}</strong>
@@ -698,10 +736,7 @@ export function GanttTool() {
                 type="button"
                 className="gantt-kpi"
                 title="點擊定位下一個里程碑"
-                onClick={() => {
-                  setSelectedId(summary.nextMilestone!.id);
-                  chartRef.current?.scrollToDate(summary.nextMilestone!.start);
-                }}
+                onClick={() => focusTask(summary.nextMilestone!)}
               >
                 下個里程碑 <strong>{`◆ ${summary.nextMilestone.name} · ${formatShortDate(summary.nextMilestone.start)}`}</strong>
               </button>

@@ -326,6 +326,7 @@ export function applyTaskScheduleChange(
 
   const wasScheduled = isScheduled(original);
   const nowScheduled = isScheduled(updated);
+  const shiftedIds = new Set<string>();
 
   if (options.autoShift && wasScheduled && nowScheduled) {
     const startDelta = diffDays(original.start, updated.start);
@@ -336,13 +337,13 @@ export function applyTaskScheduleChange(
       // 整條平移：同步平移所有已排程的後續相依任務
       nextTasks = nextTasks.map((item) => {
         if (!dependents.has(item.id) || !isScheduled(item)) return item;
-        shiftedCount += 1;
+        shiftedIds.add(item.id);
         return { ...item, start: addDays(item.start, startDelta) };
       });
+      shiftedCount = shiftedIds.size;
     } else if (endDelta > 0) {
       // 工期拉長（或左縮右延導致結束日延後）：推擠撞期的後續任務以維持 Finish-to-Start
       const byId = new Map(nextTasks.map((item) => [item.id, { ...item }]));
-      const shiftedIds = new Set<string>();
       let changed = true;
       let guard = 0;
       while (changed && guard < nextTasks.length + 2) {
@@ -368,22 +369,26 @@ export function applyTaskScheduleChange(
     }
   }
 
-  // 檢查移動後的直接前置／後續衝突
+  // 檢查本次移動（含所有連動平移的後續任務）是否與任一前置／後續任務產生 FS 衝突
   const conflicts: string[] = [];
   if (nowScheduled) {
+    const affectedIds = new Set<string>([taskId, ...shiftedIds]);
     const byId = new Map(nextTasks.map((item) => [item.id, item]));
-    const updatedStart = dayNumber(updated.start);
-    const updatedEnd = taskEndDay(updated);
-    for (const depId of updated.dependsOn) {
-      const pred = byId.get(depId);
-      if (pred && isScheduled(pred) && updatedStart < taskEndDay(pred)) {
-        conflicts.push(`「${updated.name}」早於前置任務「${pred.name}」完成日`);
-      }
-    }
+    const seenEdges = new Set<string>();
     for (const item of nextTasks) {
-      if (item.id === taskId || !isScheduled(item)) continue;
-      if (item.dependsOn.includes(taskId) && dayNumber(item.start) < updatedEnd) {
-        conflicts.push(`「${updated.name}」晚於後續任務「${item.name}」開始日`);
+      if (!isScheduled(item)) continue;
+      const itemStart = dayNumber(item.start);
+      for (const depId of item.dependsOn) {
+        if (!affectedIds.has(item.id) && !affectedIds.has(depId)) continue;
+        const pred = byId.get(depId);
+        if (!pred || !isScheduled(pred)) continue;
+        if (itemStart < taskEndDay(pred)) {
+          const edgeKey = `${depId}->${item.id}`;
+          if (!seenEdges.has(edgeKey)) {
+            seenEdges.add(edgeKey);
+            conflicts.push(`「${item.name}」早於前置任務「${pred.name}」完成日`);
+          }
+        }
       }
     }
   }
@@ -441,7 +446,8 @@ export function normalizeProject(raw: unknown): { project: GanttProject; repairs
     return id;
   }
 
-  const rawTasks: unknown[] = Array.isArray(raw.tasks) ? [...raw.tasks] : [];
+  const originalRawTasks: unknown[] = Array.isArray(raw.tasks) ? raw.tasks : [];
+  const rawTasks: unknown[] = [...originalRawTasks];
   if (Array.isArray(raw.milestones)) {
     for (const ms of raw.milestones) {
       if (!isRecord(ms)) continue;
@@ -463,7 +469,12 @@ export function normalizeProject(raw: unknown): { project: GanttProject; repairs
 
   const tasks: GanttTask[] = [];
   const taskIds = new Set<string>();
-  const isSpecFormat = Array.isArray(raw.milestones) || rawTasks.some((t) => isRecord(t) && ("title" in t || "end" in t || "phase" in t));
+  const isSpecFormat =
+    Array.isArray(raw.milestones) ||
+    originalRawTasks.some((t) => isRecord(t) && ("title" in t || "end" in t || "phase" in t));
+  const usesUnitProgress =
+    isSpecFormat &&
+    originalRawTasks.every((t) => !isRecord(t) || typeof t.progress !== "number" || t.progress <= 1);
 
   for (const item of rawTasks) {
     if (!isRecord(item) || typeof item.id !== "string" || item.id === "") continue;
@@ -493,7 +504,7 @@ export function normalizeProject(raw: unknown): { project: GanttProject; repairs
     let rawProgress = typeof item.progress === "number" && Number.isFinite(item.progress) ? item.progress : 0;
     if (rawProgress > 0 && rawProgress < 1) {
       rawProgress = Math.round(rawProgress * 100);
-    } else if (isSpecFormat && rawProgress === 1 && typeof item.durationDays !== "number") {
+    } else if (usesUnitProgress && rawProgress === 1) {
       rawProgress = 100;
     } else {
       rawProgress = Math.round(rawProgress);
