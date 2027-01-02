@@ -232,14 +232,15 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
       const rawEnd = Math.max(range.endDay, todayNum) + 2;
       const spanDays = Math.max(rawEnd - s, 14);
       const targetPrintWidth = 780; // A4 橫式可印寬度約 1047px，扣除左側欄 184px 與邊距後仍留餘裕
-      const dateAreaPx = Math.max(320, targetPrintWidth - rightReservePx);
-      const printPxPerDay = Math.min(PX_PER_DAY[view], Math.max(1.5, dateAreaPx / spanDays));
+      const dateAreaPx = Math.max(360, targetPrintWidth - rightReservePx);
+      // 不設 1.5px 下限：跨多年度時仍維持總寬 <= 780px，避免 CSS max-width 等比縮小造成 SVG 與左欄垂直錯位
+      const printPxPerDay = Math.min(PX_PER_DAY[view], Math.max(0.1, dateAreaPx / spanDays));
       const extraRightDays = Math.ceil(rightReservePx / printPxPerDay);
       const totalDays = spanDays + extraRightDays;
       return {
         startDay: s,
         endDay: s + totalDays,
-        width: Math.ceil(totalDays * printPxPerDay),
+        width: Math.min(targetPrintWidth + 16, Math.ceil(totalDays * printPxPerDay)),
         pxPerDay: printPxPerDay,
         activeRange: { minDay: Math.min(range.startDay, todayNum), maxDay: Math.max(range.endDay, todayNum) },
       };
@@ -716,11 +717,40 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
     }
   }
 
-  // 上層標頭：日／週刻度顯示「YYYY年M月」，月刻度顯示「YYYY Q1..Q4」
+  // 上層標頭：日／週刻度顯示「YYYY年M月」，月刻度顯示「YYYY Q1..Q4」，超長跨多年度顯示「YYYY年」
   {
     const first = new Date(startDay * 86_400_000);
     let lastTopLabelRight = -Infinity;
-    if (headerScale === "month") {
+    if (headerScale === "month" && pxPerDay < 1.2) {
+      let year = first.getUTCFullYear();
+      for (;;) {
+        const yStart = Math.floor(Date.UTC(year, 0, 1, 12) / 86_400_000);
+        if (yStart >= endDay) break;
+        const yEnd = Math.floor(Date.UTC(year + 1, 0, 1, 12) / 86_400_000);
+        const spanStart = Math.max(yStart, startDay);
+        const spanEnd = Math.min(yEnd, endDay);
+        const text = `${year}年`;
+        const labelW = estimateLabelWidth(text, 11.5);
+        const labelX = xOf(spanStart) + 6;
+        if ((spanEnd - spanStart) * pxPerDay > labelW + 8 && labelX >= lastTopLabelRight + 10) {
+          lastTopLabelRight = labelX + labelW;
+          headerTopLabels.push(
+            <text
+              key={`y-${year}`}
+              x={labelX}
+              y={18}
+              textAnchor="start"
+              fontSize={11.5}
+              fontWeight={650}
+              fill="var(--gantt-ink-secondary)"
+            >
+              {text}
+            </text>,
+          );
+        }
+        year += 1;
+      }
+    } else if (headerScale === "month") {
       let year = first.getUTCFullYear();
       let quarter = Math.floor(first.getUTCMonth() / 3);
       for (;;) {
@@ -1188,9 +1218,23 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
                         d={`M${x} ${barY + barH} L${x} ${barY + barH + 4} L${x + 4} ${barY + barH} Z M${x + w} ${barY + barH} L${x + w} ${barY + barH + 4} L${x + w - 4} ${barY + barH} Z`}
                         fill={summary.hasOverdue ? "var(--gantt-overdue)" : colorVar}
                       />
-                      <text x={x + w + 7} y={barY + 7} fontSize={10.5} fontWeight={600} fill="var(--gantt-muted)">
-                        {`${summaryOnly ? `${row.group.name} · ` : ""}${summary.progress}%${summary.hasOverdue ? " · 有遲延" : ""}`}
-                      </text>
+                      {(() => {
+                        const sumText = `${summaryOnly ? `${row.group.name} · ` : ""}${summary.progress}%${summary.hasOverdue ? " · 有遲延" : ""}`;
+                        const sumW = Math.ceil(estimateLabelWidth(sumText, 10.5) * 1.15) + 10;
+                        const flipLeft = x + w + 7 + sumW > width - 6 && x > width * 0.45;
+                        return (
+                          <text
+                            x={flipLeft ? x - 7 : x + w + 7}
+                            y={barY + 7}
+                            textAnchor={flipLeft ? "end" : "start"}
+                            fontSize={10.5}
+                            fontWeight={600}
+                            fill="var(--gantt-muted)"
+                          >
+                            {sumText}
+                          </text>
+                        );
+                      })()}
                     </g>
                   );
                 })}
@@ -1221,6 +1265,9 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
                       : overdue
                         ? "var(--gantt-overdue)"
                         : colorVar;
+                    const msDateText = formatShortDate(task.start);
+                    const msLabelW = Math.ceil(estimateLabelWidth(`${task.name}  ${msDateText}`, 12.5) * 1.18) + 14;
+                    const msFlipLeft = cx + 22 + msLabelW > width - 6 && cx > width * 0.35;
                     return (
                       <g
                         key={task.id}
@@ -1270,9 +1317,17 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
                           strokeWidth={1.2}
                           style={{ cursor: "crosshair" }}
                         />
-                        <text x={cx + 22} y={cy + 4} fontSize={12.5} fontWeight={600} fill={overdue ? "var(--gantt-overdue)" : "var(--gantt-ink)"} pointerEvents="none">
+                        <text
+                          x={msFlipLeft ? cx - 14 : cx + 22}
+                          y={cy + 4}
+                          textAnchor={msFlipLeft ? "end" : "start"}
+                          fontSize={12.5}
+                          fontWeight={600}
+                          fill={overdue ? "var(--gantt-overdue)" : "var(--gantt-ink)"}
+                          pointerEvents="none"
+                        >
                           {task.name}
-                          <tspan fill="var(--gantt-muted)" fontSize={11} fontWeight={500}>{`  ${formatShortDate(task.start)}`}</tspan>
+                          <tspan fill="var(--gantt-muted)" fontSize={11} fontWeight={500}>{`  ${msDateText}`}</tspan>
                         </text>
                       </g>
                     );
@@ -1285,7 +1340,8 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
                   const progressWidth = (barWidth * task.progress) / 100;
                   const estWidth = estimateLabelWidth(task.name, 12.5);
                   const labelInside = barWidth >= estWidth + 18;
-                  const linkCx = x + barWidth + (labelInside ? 9 : estWidth + 18);
+                  const taskFlipLeft = !labelInside && x + barWidth + 8 + Math.ceil(estWidth * 1.18) + 10 > width - 6 && x > width * 0.35;
+                  const linkCx = x + barWidth + (labelInside || taskFlipLeft ? 9 : estWidth + 18);
                   const showHandle = selected || hoveredRowId === task.id;
                   const borderStroke = isCritical
                     ? "var(--gantt-critical)"
@@ -1398,7 +1454,7 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
                         />
                       )}
 
-                      {/* 任務標籤：放得下放條內（雙 clipPath 保持高對比），放不下放右側 */}
+                      {/* 任務標籤：放得下放條內（雙 clipPath 保持高對比），放不下放右側（超界則自動翻至左側） */}
                       {labelInside ? (
                         <>
                           <text
@@ -1426,8 +1482,9 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
                         </>
                       ) : (
                         <text
-                          x={x + barWidth + 8}
+                          x={taskFlipLeft ? x - 8 : x + barWidth + 8}
                           y={barY + barHeight / 2 + 4}
+                          textAnchor={taskFlipLeft ? "end" : "start"}
                           fontSize={12.5}
                           fontWeight={550}
                           fill={overdue ? "var(--gantt-overdue)" : "var(--gantt-ink)"}
