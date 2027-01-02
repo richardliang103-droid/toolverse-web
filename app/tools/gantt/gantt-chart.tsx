@@ -209,15 +209,33 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
 
   const rows = useMemo(() => buildRows(displayProject, { summaryOnly }), [displayProject, summaryOnly]);
 
-  // 時間軸邊界以已提交的 project.tasks 計算（拖拉過程鎖定原點；列印時自動縮放至頁面寬度內避免裁切）。
+  // 時間軸邊界以已提交的 project.tasks 計算（拖拉過程鎖定原點；列印時自動預留右側標籤寬度並縮放至 A4 寬度內避免裁切）。
   const { startDay, endDay, width, pxPerDay, activeRange } = useMemo(() => {
     const range = projectRangeDays(project.tasks);
     const todayNum = dayNumber(todayIso);
+
+    // 預估最右側任務／里程碑／摘要條標籤所需的額外像素寬度，避免文字超出 SVG 右緣
+    let maxRightLabelPx = 110;
+    for (const task of project.tasks) {
+      if (!isScheduled(task)) continue;
+      if (task.milestone) {
+        const label = `${task.name}  ${formatShortDate(task.start)}`;
+        maxRightLabelPx = Math.max(maxRightLabelPx, 28 + estimateLabelWidth(label, 12.5) + 16);
+      } else {
+        maxRightLabelPx = Math.max(maxRightLabelPx, 12 + estimateLabelWidth(task.name, 12.5) + 16);
+      }
+    }
+    const rightReservePx = Math.min(Math.max(maxRightLabelPx, 110), 210);
+
     if (isPrintMedia) {
       const s = Math.min(range.startDay, todayNum) - 2;
-      const e = Math.max(range.endDay, todayNum) + 6;
-      const totalDays = Math.max(e - s, 14);
-      const printPxPerDay = Math.min(PX_PER_DAY[view], 500 / totalDays);
+      const rawEnd = Math.max(range.endDay, todayNum) + 2;
+      const spanDays = Math.max(rawEnd - s, 14);
+      const targetPrintWidth = 780; // A4 橫式可印寬度約 1047px，扣除左側欄 184px 與邊距後仍留餘裕
+      const dateAreaPx = Math.max(320, targetPrintWidth - rightReservePx);
+      const printPxPerDay = Math.min(PX_PER_DAY[view], Math.max(1.5, dateAreaPx / spanDays));
+      const extraRightDays = Math.ceil(rightReservePx / printPxPerDay);
+      const totalDays = spanDays + extraRightDays;
       return {
         startDay: s,
         endDay: s + totalDays,
@@ -226,10 +244,12 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
         activeRange: { minDay: Math.min(range.startDay, todayNum), maxDay: Math.max(range.endDay, todayNum) },
       };
     }
+
     const basePx = PX_PER_DAY[view];
     let s = Math.min(range.startDay, todayNum) - 14;
     s -= (weekdayOfDay(s) + 6) % 7; // 對齊週一
-    const e = Math.max(range.endDay + 28, todayNum + 28);
+    const extraRightDays = Math.max(28, Math.ceil(rightReservePx / basePx) + 4);
+    const e = Math.max(range.endDay + extraRightDays, todayNum + 28);
     const minDays = Math.ceil(920 / basePx);
     const totalDays = Math.max(e - s, minDays);
     return {
@@ -259,20 +279,35 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
   const taskById = useMemo(() => new Map(displayTasks.map((t) => [t.id, t])), [displayTasks]);
   const groupById = useMemo(() => new Map(project.groups.map((g) => [g.id, g])), [project.groups]);
 
-  // Esc 取消進行中的拖拉（Linear 速度感）
+  // Esc 取消進行中的拖拉 + 全域 pointerup/pointercancel/blur 清理（防止在表頭或畫布外放開造成拖曳狀態殘留）
   useEffect(() => {
     if (!drag) return;
+    function clearDragState() {
+      setDrag(null);
+      setPreviewPatch(null);
+      setHoveredLinkTargetId(null);
+    }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        setDrag(null);
-        setPreviewPatch(null);
-        setHoveredLinkTargetId(null);
+        clearDragState();
         onCancelDragNotice?.("已取消拖曳");
       }
     }
+    function onWindowPointerUp(event: PointerEvent) {
+      if (bodySvgRef.current && bodySvgRef.current.contains(event.target as Node)) return;
+      clearDragState();
+    }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("pointerup", onWindowPointerUp, true);
+    window.addEventListener("pointercancel", clearDragState, true);
+    window.addEventListener("blur", clearDragState);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("pointerup", onWindowPointerUp, true);
+      window.removeEventListener("pointercancel", clearDragState, true);
+      window.removeEventListener("blur", clearDragState);
+    };
   }, [drag, onCancelDragNotice]);
 
   // 初次載入捲到今天；切換日／週／月檢視時維持視窗中央日期不動
@@ -390,9 +425,14 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
   function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
     if (event.button !== 0) return;
     setHover(null);
+    setPreviewPatch(null);
+    setHoveredLinkTargetId(null);
     const el = event.target as Element;
     // 點擊相依折線時交給 path 自己的 onClick，不攔截成拖動畫布或捕捉指標
-    if (el.closest("[data-dep-edge]")) return;
+    if (el.closest("[data-dep-edge]")) {
+      setDrag(null);
+      return;
+    }
 
     const target = el.closest<SVGElement>("[data-drag]");
     if (!target) {
@@ -434,6 +474,13 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
 
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
     if (!drag) return;
+    // 若主按鍵已放開（例如游標移到視窗外才放開），立即清除殘留拖曳狀態
+    if (event.pointerType === "mouse" && (event.buttons & 1) === 0) {
+      setDrag(null);
+      setPreviewPatch(null);
+      setHoveredLinkTargetId(null);
+      return;
+    }
     if (drag.kind === "pan") {
       const dx = event.clientX - drag.startX;
       if (!drag.captured && Math.abs(dx) < 3) return;
@@ -496,6 +543,7 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
     if (drag.kind === "pan") {
       if (Math.abs(event.clientX - drag.startX) < 4) onClearFilter?.();
       setDrag(null);
+      setPreviewPatch(null);
       return;
     }
     if (drag.kind === "link") {
@@ -505,7 +553,7 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
       setHoveredLinkTargetId(null);
     } else if (!drag.moved && drag.kind === "move") {
       onBarClick?.(drag.taskId);
-    } else if (previewPatch) {
+    } else if (drag.moved && previewPatch && previewPatch.taskId === drag.taskId) {
       const original = project.tasks.find((t) => t.id === drag.taskId);
       if (original && (previewPatch.start !== original.start || previewPatch.durationDays !== original.durationDays)) {
         onCommitTask(drag.taskId, {
@@ -567,19 +615,21 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
     if (computed) onScheduleTaskOnDate(taskId, computed.iso);
   }
 
-  // 構建時間軸雙層標頭與背景格線（每格寬度 < 5px 不畫週末底紋）
-  const showWeekendShading = pxPerDay >= 5;
+  // 構建時間軸雙層標頭與背景格線（依實際 pxPerDay 自動切換刻度密度，且每格 < 5px 不畫週末底紋，避免長跨度列印刻度重疊）
+  const headerScale: GanttView = pxPerDay >= 20 ? "day" : pxPerDay >= 7 ? "week" : "month";
+  const showWeekendShading = pxPerDay >= 5 && headerScale !== "month";
   const todayX = xOf(dayNumber(todayIso));
   const headerTopLabels: React.ReactNode[] = [];
   const headerBottomLabels: React.ReactNode[] = [];
   const weekendRects: React.ReactNode[] = [];
   const gridLines: React.ReactNode[] = [];
+  let lastBottomLabelRight = -Infinity;
 
   for (let day = startDay; day <= endDay; day += 1) {
     const x = xOf(day);
     const weekday = weekdayOfDay(day);
     const date = new Date(day * 86_400_000);
-    const isUnitStart = view === "day" ? true : view === "week" ? weekday === 1 : date.getUTCDate() === 1;
+    const isUnitStart = headerScale === "day" ? true : headerScale === "week" ? weekday === 1 : date.getUTCDate() === 1;
 
     if (showWeekendShading && day < endDay && isWeekend(day)) {
       weekendRects.push(
@@ -601,9 +651,14 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
     );
     if (day >= endDay) continue;
 
-    if (view === "day") {
+    if (headerScale === "day") {
+      const text = String(date.getUTCDate());
+      const labelW = estimateLabelWidth(text, 11);
       const labelX = x + pxPerDay / 2;
+      const labelLeft = labelX - labelW / 2;
       if (Math.abs(labelX - todayX) < 25) continue;
+      if (labelLeft < lastBottomLabelRight + 6) continue;
+      lastBottomLabelRight = labelLeft + labelW;
       const weekend = isWeekend(day);
       headerBottomLabels.push(
         <text
@@ -615,12 +670,16 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
           fontWeight={weekend ? 500 : 550}
           fill={weekend ? "var(--gantt-muted)" : "var(--gantt-ink-secondary)"}
         >
-          {date.getUTCDate()}
+          {text}
         </text>,
       );
-    } else if (view === "week") {
+    } else if (headerScale === "week") {
+      const text = `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
+      const labelW = estimateLabelWidth(text, 11);
       const labelX = x + 6;
-      if (labelX + 26 > todayX - 24 && labelX < todayX + 24) continue;
+      if (labelX + labelW > todayX - 24 && labelX < todayX + 24) continue;
+      if (labelX < lastBottomLabelRight + 8) continue;
+      lastBottomLabelRight = labelX + labelW;
       headerBottomLabels.push(
         <text
           key={`u-${day}`}
@@ -631,12 +690,16 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
           fontWeight={550}
           fill="var(--gantt-muted)"
         >
-          {`${date.getUTCMonth() + 1}/${date.getUTCDate()}`}
+          {text}
         </text>,
       );
     } else {
+      const text = `${date.getUTCMonth() + 1}月`;
+      const labelW = estimateLabelWidth(text, 11);
       const labelX = x + 6;
-      if (labelX + 22 > todayX - 24 && labelX < todayX + 24) continue;
+      if (labelX + labelW > todayX - 24 && labelX < todayX + 24) continue;
+      if (labelX < lastBottomLabelRight + 8) continue;
+      lastBottomLabelRight = labelX + labelW;
       headerBottomLabels.push(
         <text
           key={`u-${day}`}
@@ -647,16 +710,17 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
           fontWeight={550}
           fill="var(--gantt-muted)"
         >
-          {`${date.getUTCMonth() + 1}月`}
+          {text}
         </text>,
       );
     }
   }
 
-  // 上層標頭：日／週檢視顯示「YYYY年M月」，月檢視顯示「YYYY Q1..Q4」
+  // 上層標頭：日／週刻度顯示「YYYY年M月」，月刻度顯示「YYYY Q1..Q4」
   {
     const first = new Date(startDay * 86_400_000);
-    if (view === "month") {
+    let lastTopLabelRight = -Infinity;
+    if (headerScale === "month") {
       let year = first.getUTCFullYear();
       let quarter = Math.floor(first.getUTCMonth() / 3);
       for (;;) {
@@ -667,18 +731,22 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
         const qEnd = Math.floor(Date.UTC(nextYear, nextQuarter * 3, 1, 12) / 86_400_000);
         const spanStart = Math.max(qStart, startDay);
         const spanEnd = Math.min(qEnd, endDay);
-        if ((spanEnd - spanStart) * pxPerDay > 48) {
+        const text = `${year} Q${quarter + 1}`;
+        const labelW = estimateLabelWidth(text, 11.5);
+        const labelX = xOf(spanStart) + 6;
+        if ((spanEnd - spanStart) * pxPerDay > labelW + 10 && labelX >= lastTopLabelRight + 10) {
+          lastTopLabelRight = labelX + labelW;
           headerTopLabels.push(
             <text
               key={`q-${year}-${quarter}`}
-              x={xOf(spanStart) + 6}
+              x={labelX}
               y={18}
               textAnchor="start"
               fontSize={11.5}
               fontWeight={650}
               fill="var(--gantt-ink-secondary)"
             >
-              {`${year} Q${quarter + 1}`}
+              {text}
             </text>,
           );
         }
@@ -693,15 +761,19 @@ export const GanttChart = forwardRef<GanttChartHandle, GanttChartProps>(function
         const spanStart = Math.max(Math.floor(cursor / 86_400_000), startDay);
         const spanEnd = Math.min(Math.floor(nextMonth / 86_400_000), endDay);
         const spanPx = (spanEnd - spanStart) * pxPerDay;
-        if (spanPx > 58) {
-          const monthText = `${monthStart.getUTCFullYear()}年${monthStart.getUTCMonth() + 1}月`;
+        const monthText = `${monthStart.getUTCFullYear()}年${monthStart.getUTCMonth() + 1}月`;
+        const labelW = estimateLabelWidth(monthText, 11.5);
+        if (spanPx > labelW + 10) {
           const stepPx = 460;
           const repeats = spanPx > 560 ? Math.floor((spanPx - 120) / stepPx) + 1 : 1;
           for (let r = 0; r < repeats; r += 1) {
+            const labelX = xOf(spanStart) + 6 + r * stepPx;
+            if (labelX < lastTopLabelRight + 10) continue;
+            lastTopLabelRight = labelX + labelW;
             headerTopLabels.push(
               <text
                 key={`m-${cursor}-${r}`}
-                x={xOf(spanStart) + 6 + r * stepPx}
+                x={labelX}
                 y={18}
                 textAnchor="start"
                 fontSize={11.5}
