@@ -1,6 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, collectDependents, createSampleProject, criticalPathIds, diffDays, fromCsv, isValidIsoDate, isWeekend, dayNumber, normalizeProject, toCsv, toMermaid, weekdayOfDay, wouldCreateCycle } from "../lib/gantt.ts";
+import {
+  GANTT_PHASE_ORDER,
+  addDays,
+  applyTaskScheduleChange,
+  collectDependents,
+  computeGroupSummary,
+  computeProjectSummary,
+  createSampleProject,
+  criticalPathIds,
+  dayNumber,
+  detectDependencyConflicts,
+  diffDays,
+  fromCsv,
+  isScheduled,
+  isTaskOverdue,
+  isValidIsoDate,
+  isWeekend,
+  normalizeProject,
+  taskPhaseColor,
+  toCsv,
+  toMermaid,
+  weekdayOfDay,
+  wouldCreateCycle,
+} from "../lib/gantt.ts";
 
 test("date math crosses months, years and leap days without timezone drift", () => {
   assert.equal(addDays("2026-07-31", 1), "2026-08-01");
@@ -152,3 +175,124 @@ test("fromCsv：欄內逗號與引號、無效輸入", () => {
   assert.equal(fromCsv("亂七八糟", "x"), null);
   assert.equal(fromCsv("a,b,c\n1,2,3", "x"), null);
 });
+
+test("overdue detection flags unfinished bars/milestones ending left of today", () => {
+  const today = "2027-01-10";
+  assert.equal(isTaskOverdue({ start: "2027-01-05", durationDays: 5, progress: 80 }, today), true); // ends at Jan 10 boundary, unfinished
+  assert.equal(isTaskOverdue({ start: "2027-01-05", durationDays: 5, progress: 100 }, today), false); // completed
+  assert.equal(isTaskOverdue({ start: "2027-01-08", durationDays: 5, progress: 20 }, today), false); // still spanning today
+  assert.equal(isTaskOverdue({ start: "2027-01-09", durationDays: 0, progress: 0, milestone: true }, today), true);
+  assert.equal(isTaskOverdue({ start: "2027-01-09", durationDays: 0, progress: 100, milestone: true }, today), false);
+  assert.equal(isTaskOverdue({ start: "", durationDays: 3, progress: 0 }, today), false); // unscheduled
+});
+
+test("Finish-to-Start cascading shifts dependents on move and duration extension, and reports conflicts", () => {
+  const tasks = [
+    { id: "a", name: "前置", start: "2027-01-01", durationDays: 4, progress: 0, color: "hanada", dependsOn: [] },
+    { id: "b", name: "後續", start: "2027-01-05", durationDays: 3, progress: 0, color: "hanada", dependsOn: ["a"] },
+    { id: "c", name: "收尾", start: "2027-01-08", durationDays: 2, progress: 0, color: "hanada", dependsOn: ["b"] },
+  ];
+
+  // 拉長前置任務工期：應推擠 b 與 c
+  const stretched = applyTaskScheduleChange(tasks, "a", { durationDays: 7 }, { autoShift: true });
+  assert.equal(stretched.shiftedCount, 2);
+  assert.equal(stretched.conflicts.length, 0);
+  assert.equal(stretched.tasks.find((t) => t.id === "b")?.start, "2027-01-08");
+  assert.equal(stretched.tasks.find((t) => t.id === "c")?.start, "2027-01-11");
+
+  // 把後續任務往前拖到早於前置結束日：保留依賴但明確回報衝突
+  const conflicted = applyTaskScheduleChange(tasks, "b", { start: "2027-01-03" }, { autoShift: true });
+  assert.equal(conflicted.conflicts.length, 1);
+  assert.equal(detectDependencyConflicts(conflicted.tasks).has("a->b"), true);
+});
+
+test("unscheduled tasks are preserved across normalizeProject and CSV round-trip", () => {
+  const project = createSampleProject("2027-01-15");
+  const unscheduled = project.tasks.filter((t) => !isScheduled(t));
+  assert.ok(unscheduled.length >= 1);
+  const summary = computeProjectSummary(project, "2027-01-15");
+  assert.equal(summary.unscheduledCount, unscheduled.length);
+  assert.ok(summary.overdue.some((t) => t.id === "t-wireframe"));
+  assert.ok(summary.nextMilestone);
+
+  const designSummary = computeGroupSummary("g-design", project.tasks, "2027-01-15");
+  assert.ok(designSummary);
+  assert.equal(designSummary.hasOverdue, true);
+});
+
+test("normalizeProject imports spec JSON schema with milestones, 0..1 progress, phase and owner", () => {
+  const normalized = normalizeProject({
+    title: "Q1 路線圖",
+    tasks: [
+      { id: "t1", title: "需求確認", start: "2027-01-05", end: "2027-01-09", progress: 0.6, phase: "planning", owner: "Jui", dependsOn: [], status: "on-track" },
+      { id: "t2", title: "待排程想法", start: "", durationDays: 3, progress: 0, phase: "planning", dependsOn: [] },
+    ],
+    milestones: [
+      { id: "m1", title: "上線", date: "2027-02-01", done: true, phase: "launch", dependsOn: ["t1"] },
+    ],
+  });
+  assert.ok(normalized);
+  assert.equal(normalized.project.tasks.length, 3);
+  const t1 = normalized.project.tasks.find((t) => t.id === "t1");
+  assert.equal(t1?.name, "需求確認");
+  assert.equal(t1?.durationDays, 5);
+  assert.equal(t1?.progress, 60);
+  assert.equal(t1?.assignee, "Jui");
+  assert.equal(t1?.status, "on-track");
+  const t2 = normalized.project.tasks.find((t) => t.id === "t2");
+  assert.equal(isScheduled(t2), false);
+  const m1 = normalized.project.tasks.find((t) => t.id === "m1");
+  assert.equal(m1?.milestone, true);
+  assert.equal(m1?.progress, 100);
+  assert.ok(GANTT_PHASE_ORDER.length <= 6);
+  assert.ok(GANTT_PHASE_ORDER.includes(taskPhaseColor(t1, normalized.project.groups)));
+});
+
+test("regression: cascading move detects conflicts on shifted dependents against other predecessors", () => {
+  // 重現：將範例「設計評審」提前兩天，「頁面實作」會早於另一個前置「元件庫」完成日
+  const project = createSampleProject("2027-01-15");
+  const designMilestone = project.tasks.find((t) => t.id === "m-design");
+  assert.ok(designMilestone);
+  const shifted = applyTaskScheduleChange(
+    project.tasks,
+    "m-design",
+    { start: addDays(designMilestone.start, -2) },
+    { autoShift: true },
+  );
+  assert.ok(shifted.shiftedCount >= 1);
+  assert.ok(
+    shifted.conflicts.some((msg) => msg.includes("頁面實作") && msg.includes("元件庫")),
+    `預期偵測到「頁面實作」與「元件庫」衝突，實際：${shifted.conflicts.join("; ")}`,
+  );
+  assert.equal(detectDependencyConflicts(shifted.tasks).has("t-components->t-pages"), true);
+});
+
+test("regression: spec JSON with both durationDays and progress=1 imports as 100%, while native progress=1 stays 1%", () => {
+  const spec = normalizeProject({
+    title: "Spec with durationDays",
+    tasks: [
+      { id: "t1", title: "已完成任務", start: "2027-01-05", durationDays: 4, progress: 1, phase: "planning" },
+      { id: "t2", title: "進行中任務", start: "2027-01-09", durationDays: 3, progress: 0.5, phase: "planning" },
+    ],
+    milestones: [
+      { id: "m1", title: "交付", date: "2027-01-15", done: true, phase: "planning" },
+    ],
+  });
+  assert.ok(spec);
+  assert.equal(spec.project.tasks.find((t) => t.id === "t1")?.progress, 100);
+  assert.equal(spec.project.tasks.find((t) => t.id === "t2")?.progress, 50);
+
+  const native = normalizeProject({
+    version: 1,
+    title: "Native format",
+    view: "day",
+    groups: [],
+    tasks: [
+      { id: "n1", name: "剛開始", start: "2027-01-05", durationDays: 4, progress: 1, color: "hanada", dependsOn: [] },
+    ],
+  });
+  assert.ok(native);
+  assert.equal(native.project.tasks.find((t) => t.id === "n1")?.progress, 1);
+});
+
+
